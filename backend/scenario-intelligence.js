@@ -10,23 +10,16 @@ function buildScenarioIntelligence({property,evidence,assessment,propertyIntelli
     ([,v])=>['NOT_CHECKED','UNRESOLVED','CONFLICTING'].includes(v.status)
   );
 
-  const rawCoverage=propertyIntelligence?.evidenceCoverage;
-
-  const coveragePercent=
-    typeof rawCoverage==='number'
-      ? rawCoverage
-      : typeof rawCoverage?.percentage==='number'
-        ? rawCoverage.percentage
-        : typeof rawCoverage?.coveragePercent==='number'
-          ? rawCoverage.coveragePercent
-          : typeof rawCoverage?.dimensionsCovered==='number' &&
-            typeof rawCoverage?.totalDimensions==='number' &&
-            rawCoverage.totalDimensions>0
-              ? Math.round(
-                  (rawCoverage.dimensionsCovered /
-                  rawCoverage.totalDimensions)*100
-                )
-              : 0;
+  // Keep scenario coverage consistent with the Command Center: count dimensions
+  // that have moved beyond NOT_CHECKED, rather than mixing evidence presence
+  // with verification-state coverage.
+  const totalDimensions=Object.keys(dimensions).length;
+  const coveredDimensions=Object.values(dimensions).filter(
+    v=>v.status && v.status!=='NOT_CHECKED'
+  ).length;
+  const coveragePercent=totalDimensions
+    ? Math.round((coveredDimensions/totalDimensions)*100)
+    : 0;
 
   const currentState={
     decision:assessment?.decision||'NOT_CHECKED',
