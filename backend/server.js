@@ -228,7 +228,7 @@ function parseBuyerQuery(q='') {
   const text=String(q).trim(); const low=text.toLowerCase();
   const out={query:text,locations:[],propertyTypes:[],purpose:null,budgetMax:null,sizeMin:null,sizeMax:null,needsFollowUp:[]};
   const locPatterns=[
-    /(?:^|\s)(?:in|at)\s+([a-z][a-z .-]{2,40}?)(?=\s+(?:for|ke|tak|under|below|around|upto|up to|chahiye|hai|mein|me|$))/i,
+    /(?:^|\s)(?:in|at)\s+([a-z][a-z .,-]{2,60}?)(?=\s+(?:for|ke|tak|under|below|around|upto|up to|chahiye|hai|mein|me|$))/i,
     /^([a-z][a-z .-]{2,40}?)\s+(?:mein|me)\b/i,
     /^(.{2,40}?)\s+(?:में|मे)(?=\s|$|[,.-])/u,
     /\b([a-z][a-z .-]{2,40}?)\s+(?:mein|me)\b/i
