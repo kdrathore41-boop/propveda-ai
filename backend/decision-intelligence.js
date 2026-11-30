@@ -6,8 +6,8 @@ function statusOf(items) {
   const s = new Set(items.map(x => x.status || 'NOT_CHECKED'));
   if (s.has('CONFLICTING')) return 'CONFLICTING';
   if (s.has('UNRESOLVED')) return 'UNRESOLVED';
-  if (s.has('NOT_CHECKED')) return 'NOT_CHECKED';
   if (s.has('PARTIALLY_VERIFIED')) return 'PARTIALLY_VERIFIED';
+  if (s.has('NOT_CHECKED')) return 'NOT_CHECKED';
   return 'VERIFIED';
 }
 
