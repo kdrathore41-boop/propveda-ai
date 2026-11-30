@@ -476,7 +476,8 @@ app.post('/api/properties/:id/snapshots', (req,res) => {
   const rows=read('snapshots'); rows.push(row); write('snapshots',rows); audit('PROPERTY_SNAPSHOT_CREATED',p.id,{snapshotId:row.snapshotId,reason:row.reason,integrityHash:row.integrityHash}); res.status(201).json(row);
 });
 app.get('/api/properties/:id/snapshots/compare', (req,res) => {
-  const rows=read('snapshots').filter(x=>x.propertyId===req.params.id); const a=rows.find(x=>x.snapshotId===req.query.from), b=rows.find(x=>x.snapshotId===req.query.to);
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const rows=read('snapshots').filter(x=>x.propertyId===p.id); const a=rows.find(x=>x.snapshotId===req.query.from), b=rows.find(x=>x.snapshotId===req.query.to);
   if(!a||!b)return res.status(400).json({error:'Valid from and to snapshot IDs are required'}); res.json(compareSnapshots(a,b));
 });
 app.get('/api/properties/:id/snapshots/:snapshotId', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p)return res.status(404).json({error:'Property not found'}); const row=read('snapshots').find(x=>x.propertyId===p.id&&x.snapshotId===req.params.snapshotId); if(!row)return res.status(404).json({error:'Snapshot not found'}); res.json(row); });
@@ -647,9 +648,10 @@ app.post('/api/consents/:id/withdraw', (req,res) => {
 });
 
 app.post('/api/properties/:id/report/save', (req,res) => {
-  const r=report(req.params.id); if(!r) return res.status(404).json({error:'Property not found'});
-  const prior=read('reports').filter(x=>x.property?.id===req.params.id); const row={...r,version:prior.length+1,status:'GENERATED',delivery:'IN_APP',createdAt:new Date().toISOString()};
-  const rows=read('reports'); rows.push(row); write('reports',rows); audit('REPORT_GENERATED',req.params.id,{reportId:row.reportId}); crmEvent('REPORT_GENERATED',req.params.id,{reportId:row.reportId}); res.status(201).json(row);
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const r=report(p.id); if(!r) return res.status(404).json({error:'Property report could not be generated'});
+  const prior=read('reports').filter(x=>x.property?.id===p.id); const row={...r,version:prior.length+1,status:'GENERATED',delivery:'IN_APP',createdAt:new Date().toISOString()};
+  const rows=read('reports'); rows.push(row); write('reports',rows); audit('REPORT_GENERATED',p.id,{propertyId:p.id,reportId:row.reportId}); crmEvent('REPORT_GENERATED',p.id,{propertyId:p.id,reportId:row.reportId}); res.status(201).json(row);
 });
 app.get('/api/reports/:reportId', (req,res) => { const row=read('reports').find(x=>x.reportId===req.params.reportId || x.id===req.params.reportId); if(!row) return res.status(404).json({error:'Report not found'}); res.json(row); });
 
