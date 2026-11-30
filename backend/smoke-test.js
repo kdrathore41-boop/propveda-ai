@@ -76,3 +76,15 @@ console.log(`LGD manual lookup behavior: ${lgdPass}/${lgdChecks.length} PASS`);
 if(lgdPass!==lgdChecks.length)process.exit(1);
 
 // ABPAS runtime evidence ingest verification
+
+// Public property reference consistency for report save and audit reads
+const reportSaveRoute=server.split("app.post('/api/properties/:id/report/save'")[1]?.split("\n});")[0]||'';
+const auditReadRoute=server.split("app.get('/api/properties/:id/audit'")[1]?.split("\n\n")[0]||'';
+const reportAuditReferenceChecks=[
+ ['report save resolves public property reference',reportSaveRoute.includes('findPropertyByReference(req.params.id)')&&reportSaveRoute.includes('report(p.id)')],
+ ['report versions use canonical internal ID',reportSaveRoute.includes('x.property?.id===p.id')&&reportSaveRoute.includes("audit('REPORT_GENERATED',p.id")],
+ ['audit read resolves public property reference',auditReadRoute.includes('findPropertyByReference(req.params.id)')&&auditReadRoute.includes('a.entityId === p.id')&&auditReadRoute.includes('a.details?.propertyId === p.id')]
+];
+let reportAuditPass=0;for(const [n,ok] of reportAuditReferenceChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)reportAuditPass++;}
+console.log(`Report/audit public-reference checks: ${reportAuditPass}/${reportAuditReferenceChecks.length} PASS`);
+if(reportAuditPass!==reportAuditReferenceChecks.length)process.exit(1);
