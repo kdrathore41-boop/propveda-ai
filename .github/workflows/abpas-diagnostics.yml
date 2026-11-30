@@ -1,0 +1,29 @@
+name: PropVeda ABPAS Diagnostics
+
+on:
+  push:
+    branches:
+      - fix/abpas-empty-fetch-diagnostics
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "backend/**"
+      - ".github/workflows/abpas-diagnostics.yml"
+
+jobs:
+  backend-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install backend dependencies
+        run: npm install --prefix backend
+      - name: Check backend syntax
+        run: node --check backend/source-connectors.js
+      - name: Run backend smoke tests
+        run: npm run --prefix backend smoke
