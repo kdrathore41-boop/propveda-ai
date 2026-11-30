@@ -1,6 +1,8 @@
 name: PropVeda Backend Checks
 
 on:
+  push:
+    branches: [fix/property-api-reference-consistency]
   pull_request:
     branches: [main]
     paths:
