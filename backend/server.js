@@ -22,7 +22,7 @@ const { buildActionOrchestration } = require('./action-orchestration');
 const { buildPropertyTimeline } = require('./property-timeline');
 const { buildSnapshot, compareSnapshots } = require('./evidence-snapshot');
 const { buildProvenance, verifyProvenance } = require('./provenance');
-const { buildVerificationCase, appendEvent, applyResult, buildWorkspace, STATUSES, RESULTS } = require('./verification-workflow');
+const { buildVerificationCase, appendEvent, applyResult, applyEvidenceResult, buildWorkspace, STATUSES, RESULTS } = require('./verification-workflow');
 const files = {
   properties: path.join(DATA, 'properties.json'),
   evidence: path.join(DATA, 'evidence.json'),
@@ -443,8 +443,14 @@ app.post('/api/properties/:id/verification-cases/:caseId/result', (req,res) => {
   const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const rows=read('verification_cases'); const row=rows.find(x=>x.propertyId===p.id&&x.caseId===req.params.caseId); if(!row) return res.status(404).json({error:'Verification case not found'});
   const result=String(req.body?.result||'').toUpperCase(); if(!RESULTS.includes(result)) return res.status(400).json({error:'Invalid verification result'});
-  applyResult(row,result,req.body?.notes||'',req.body?.confidenceImpact||'UNCHANGED',req.body?.actor||'USER');
-  write('verification_cases',rows); audit('VERIFICATION_RESULT_RECORDED',p.id,{caseId:row.caseId,result,confidenceImpact:row.confidenceImpact,reassessmentRequired:true}); res.json(row);
+  const actor=req.body?.actor||'USER';
+  applyResult(row,result,req.body?.notes||'',req.body?.confidenceImpact||'UNCHANGED',actor);
+  const evidenceRows=read('evidence');
+  const evidenceUpdate=applyEvidenceResult(evidenceRows,row,result,actor);
+  write('evidence',evidenceRows);
+  write('verification_cases',rows);
+  audit('VERIFICATION_RESULT_RECORDED',p.id,{caseId:row.caseId,result,confidenceImpact:row.confidenceImpact,evidenceIds:evidenceUpdate.evidenceIds,evidenceUpdated:evidenceUpdate.updatedCount,reassessmentRequired:true});
+  res.json({...row,evidenceUpdate});
 });
 app.get('/api/properties/:id/verification-cases/:caseId', (req,res) => {
   const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});

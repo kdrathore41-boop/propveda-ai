@@ -12,10 +12,27 @@ function applyResult(row,result,notes='',confidenceImpact='UNCHANGED',actor='SYS
  if(!RESULTS.includes(result)) throw new Error('Invalid verification result');
  row.status=result; row.result=result; row.resultNotes=String(notes||''); row.confidenceImpact=confidenceImpact||'UNCHANGED'; row.reassessmentRequired=true; appendEvent(row,'VERIFICATION_RESULT_RECORDED',actor,{result,notes:row.resultNotes,confidenceImpact:row.confidenceImpact}); return row;
 }
+function applyEvidenceResult(evidenceRows,verificationCase,result,actor='SYSTEM'){
+ if(!RESULTS.includes(result)) throw new Error('Invalid verification result');
+ const ids=new Set(verificationCase.evidenceIds||[]);
+ const statusMap={VERIFIED:'VERIFIED',PARTIALLY_VERIFIED:'PARTIALLY_VERIFIED',UNVERIFIED:'UNRESOLVED',CONFLICT:'CONFLICTING'};
+ const updated=[];
+ for(const evidence of evidenceRows){
+  if(evidence.propertyId!==verificationCase.propertyId||!ids.has(evidence.id)) continue;
+  evidence.status=statusMap[result];
+  evidence.verificationMethod='HUMAN_REVIEW';
+  evidence.verificationResult=result;
+  evidence.verifiedAt=now();
+  evidence.verifiedBy=actor||'SYSTEM';
+  evidence.verificationCaseId=verificationCase.caseId;
+  updated.push(evidence.id);
+ }
+ return {updatedCount:updated.length,evidenceIds:updated,status:statusMap[result]};
+}
 function buildWorkspace({property,cases=[],evidence=[]}){
  const linked=evidence.map(e=>({id:e.id,dimension:e.dimension,status:e.status,confidence:e.confidence,source:e.sourceKey||e.source||null,observation:e.observation||''}));
  const open=cases.filter(c=>['OPEN','IN_REVIEW'].includes(c.status));
  const byStatus=Object.fromEntries(STATUSES.map(s=>[s,cases.filter(c=>c.status===s).length]));
  return {propertyId:property.id,generatedAt:now(),cases:cases.slice().sort((a,b)=>new Date(b.updatedAt||b.createdAt)-new Date(a.updatedAt||a.createdAt)),evidence:linked,summary:{totalCases:cases.length,openCases:open.length,byStatus},nextActions:open.slice(0,8).map(c=>({caseId:c.caseId,priority:c.priority,status:c.status,action:'Review the linked source/evidence and record a verification result.',evidenceIds:c.evidenceIds||[],sourceReference:c.sourceReference||''})),principles:['Verification status describes the recorded review state; it is not a legal opinion or title certificate.','A conflict requires resolution or documented professional review; it is not automatically fraud.','NO EVIDENCE ≠ NEGATIVE EVIDENCE']};
 }
-module.exports={STATUSES,RESULTS,buildVerificationCase,appendEvent,applyResult,buildWorkspace,hash};
+module.exports={STATUSES,RESULTS,buildVerificationCase,appendEvent,applyResult,applyEvidenceResult,buildWorkspace,hash};

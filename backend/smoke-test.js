@@ -103,3 +103,33 @@ const decisionChecks=[
 let decisionPass=0;for(const [n,ok] of decisionChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)decisionPass++;}
 console.log(`Decision intelligence evidence-state tests: ${decisionPass}/${decisionChecks.length} PASS`);
 if(decisionPass!==decisionChecks.length)process.exit(1);
+
+
+// Verification result must update only the evidence linked to its case.
+const {applyEvidenceResult}=require('./verification-workflow');
+const verificationCase={caseId:'case_test',propertyId:'prop_test',evidenceIds:['ev_linked','ev_conflict']};
+const makeEvidenceRows=()=>[
+ {id:'ev_linked',propertyId:'prop_test',status:'NOT_CHECKED'},
+ {id:'ev_conflict',propertyId:'prop_test',status:'NOT_CHECKED'},
+ {id:'ev_other',propertyId:'prop_test',status:'NOT_CHECKED'},
+ {id:'ev_other_property',propertyId:'prop_other',status:'NOT_CHECKED'}
+];
+const verifiedRows=makeEvidenceRows();
+const verifiedUpdate=applyEvidenceResult(verifiedRows,verificationCase,'VERIFIED','reviewer');
+const conflictRows=makeEvidenceRows();
+const conflictUpdate=applyEvidenceResult(conflictRows,verificationCase,'CONFLICT','reviewer');
+const partialRows=makeEvidenceRows();
+const partialUpdate=applyEvidenceResult(partialRows,verificationCase,'PARTIALLY_VERIFIED','reviewer');
+const unverifiedRows=makeEvidenceRows();
+const unverifiedUpdate=applyEvidenceResult(unverifiedRows,verificationCase,'UNVERIFIED','reviewer');
+const evidenceSyncChecks=[
+ ['verification result updates only linked evidence on the same property',verifiedUpdate.updatedCount===2&&verifiedRows[2].status==='NOT_CHECKED'&&verifiedRows[3].status==='NOT_CHECKED'],
+ ['VERIFIED result maps to VERIFIED evidence status',verifiedRows[0].status==='VERIFIED'&&verifiedRows[0].verificationMethod==='HUMAN_REVIEW'],
+ ['PARTIALLY_VERIFIED result maps to PARTIALLY_VERIFIED evidence status',partialUpdate.status==='PARTIALLY_VERIFIED'&&partialRows[1].status==='PARTIALLY_VERIFIED'],
+ ['UNVERIFIED result maps to UNRESOLVED evidence status',unverifiedUpdate.status==='UNRESOLVED'&&unverifiedRows[0].status==='UNRESOLVED'],
+ ['CONFLICT result maps to CONFLICTING evidence status',conflictUpdate.status==='CONFLICTING'&&conflictRows[1].status==='CONFLICTING'],
+ ['verification result preserves linked evidence IDs in response summary',verifiedUpdate.evidenceIds.includes('ev_linked')&&verifiedUpdate.evidenceIds.includes('ev_conflict')]
+];
+let evidenceSyncPass=0;for(const [n,ok] of evidenceSyncChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)evidenceSyncPass++;}
+console.log(`Verification result evidence-sync tests: ${evidenceSyncPass}/${evidenceSyncChecks.length} PASS`);
+if(evidenceSyncPass!==evidenceSyncChecks.length)process.exit(1);
