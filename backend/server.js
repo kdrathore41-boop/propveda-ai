@@ -54,6 +54,7 @@ app.use(express.json({ limit: '1mb' }));
 app.use(express.static(FRONTEND));
 
 function read(name) { return JSON.parse(fs.readFileSync(files[name], 'utf8')); }
+function findPropertyByReference(reference) { const key=String(reference||'').trim(); if(!key) return null; return read('properties').find(p=>p && (p.id===key || p.propertyId===key)) || null; }
 function write(name, value) { fs.writeFileSync(files[name], JSON.stringify(value, null, 2)); }
 function id(prefix) { return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`; }
 function audit(action, entityId, details = {}) {
@@ -475,10 +476,11 @@ app.post('/api/properties/:id/snapshots', (req,res) => {
   const rows=read('snapshots'); rows.push(row); write('snapshots',rows); audit('PROPERTY_SNAPSHOT_CREATED',p.id,{snapshotId:row.snapshotId,reason:row.reason,integrityHash:row.integrityHash}); res.status(201).json(row);
 });
 app.get('/api/properties/:id/snapshots/compare', (req,res) => {
-  const rows=read('snapshots').filter(x=>x.propertyId===req.params.id); const a=rows.find(x=>x.snapshotId===req.query.from), b=rows.find(x=>x.snapshotId===req.query.to);
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const rows=read('snapshots').filter(x=>x.propertyId===p.id); const a=rows.find(x=>x.snapshotId===req.query.from), b=rows.find(x=>x.snapshotId===req.query.to);
   if(!a||!b)return res.status(400).json({error:'Valid from and to snapshot IDs are required'}); res.json(compareSnapshots(a,b));
 });
-app.get('/api/properties/:id/snapshots/:snapshotId', (req,res) => { const row=read('snapshots').find(x=>x.propertyId===req.params.id&&x.snapshotId===req.params.snapshotId); if(!row)return res.status(404).json({error:'Snapshot not found'}); res.json(row); });
+app.get('/api/properties/:id/snapshots/:snapshotId', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p)return res.status(404).json({error:'Property not found'}); const row=read('snapshots').find(x=>x.propertyId===p.id&&x.snapshotId===req.params.snapshotId); if(!row)return res.status(404).json({error:'Snapshot not found'}); res.json(row); });
 
 
 app.get('/api/buyers', (req,res) => { if(!leadAdminAuthorized(req)) return res.status(process.env.LEAD_ADMIN_TOKEN?401:503).json({error:process.env.LEAD_ADMIN_TOKEN?'Admin authorization required.':'Lead data is disabled until LEAD_ADMIN_TOKEN is configured.'}); res.json(read('buyers')); });

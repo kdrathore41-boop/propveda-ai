@@ -76,3 +76,15 @@ console.log(`LGD manual lookup behavior: ${lgdPass}/${lgdChecks.length} PASS`);
 if(lgdPass!==lgdChecks.length)process.exit(1);
 
 // ABPAS runtime evidence ingest verification
+
+// Public property reference consistency for snapshot read routes
+const snapshotCompareRoute=server.split("app.get('/api/properties/:id/snapshots/compare'")[1]?.split("\n});")[0]||'';
+const snapshotDetailRoute=server.split("app.get('/api/properties/:id/snapshots/:snapshotId'")[1]||'';
+const snapshotReferenceChecks=[
+ ['snapshot compare resolves public property reference',snapshotCompareRoute.includes('findPropertyByReference(req.params.id)')&&snapshotCompareRoute.includes('propertyId===p.id')],
+ ['snapshot detail resolves public property reference',snapshotDetailRoute.includes('findPropertyByReference(req.params.id)')&&snapshotDetailRoute.includes('propertyId===p.id')],
+ ['snapshot resolver supports internal and public IDs',server.includes('p.id===key || p.propertyId===key')]
+];
+let snapshotReferencePass=0;for(const [n,ok] of snapshotReferenceChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)snapshotReferencePass++;}
+console.log(`Snapshot public-reference checks: ${snapshotReferencePass}/${snapshotReferenceChecks.length} PASS`);
+if(snapshotReferencePass!==snapshotReferenceChecks.length)process.exit(1);
