@@ -102,7 +102,7 @@ function buildEvidenceGraph({property,evidence,assessment,propertyIntelligence})
 
   const open=Object.entries(assessmentDimensions)
     .filter(([,v])=>
-      ['UNRESOLVED','CONFLICTING','NOT_CHECKED'].includes(v.status)
+      ['UNRESOLVED','CONFLICTING','NOT_CHECKED','PARTIALLY_VERIFIED'].includes(v.status)
     );
 
   addNode(
