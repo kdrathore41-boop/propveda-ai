@@ -91,6 +91,8 @@ const propertyApiChecks=[
  ['GIS list resolves property ID',server.includes("filter(g=>g.propertyId===p.id)")],
  ['report read resolves ID before generation',server.includes("const r=report(p.id)")],
  ['snapshot detail resolves public property ID',server.includes("propertyId===p.id&&x.snapshotId===req.params.snapshotId")],
+ ['snapshot compare resolves public property ID',server.includes("app.get('/api/properties/:id/snapshots/compare'")&&server.includes("const rows=read('snapshots').filter(x=>x.propertyId===p.id)")],
+ ['report save resolves public property ID',server.includes("app.post('/api/properties/:id/report/save'")&&server.includes("const r=report(p.id)")],
  ['audit read resolves public property ID',server.includes("a.entityId===p.id || a.details?.propertyId===p.id")]
 ];
 let propertyApiPass=0;for(const [n,ok] of propertyApiChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)propertyApiPass++;}
