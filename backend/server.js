@@ -332,7 +332,7 @@ app.post('/api/properties/:id/source-check/:key/ingest', async (req,res) => {
 });
 
 app.post('/api/properties/:id/evidence/ingest', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(read('properties'),req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const b=req.body||{}; const sourceKey=String(b.sourceKey||'').toUpperCase(); const source=getSource(sourceKey);
   if(!source) return res.status(400).json({error:'Unknown sourceKey'});
   if(!b.dimension || !b.observation) return res.status(400).json({error:'dimension and observation are required'});
@@ -567,21 +567,23 @@ app.get('/api/properties/:id/evidence/conflicts', (req,res) => {
 });
 
 app.post('/api/properties/:id/evidence', (req, res) => {
-  const props = read('properties');
-  if (!props.some(p => p.id === req.params.id)) return res.status(404).json({ error: 'Property not found' });
+  const p = findPropertyByReference(read('properties'),req.params.id);
+  if (!p) return res.status(404).json({ error: 'Property not found' });
   const b = req.body || {};
   if (!b.dimension || !b.observation || !b.source) return res.status(400).json({ error: 'dimension, observation and source are required' });
   const status = VALID_STATUS.includes(b.status) ? b.status : 'NOT_CHECKED';
   const confidence = VALID_CONFIDENCE.includes(b.confidence) ? b.confidence : 'UNKNOWN';
-  const row = { id: id('ev'), propertyId: req.params.id, dimension: String(b.dimension).toUpperCase(), observation: String(b.observation), source: String(b.source), reference: b.reference || '', observedAt: b.observedAt || new Date().toISOString(), status, confidence, notes: b.notes || '', createdAt: new Date().toISOString() };
-  const rows = read('evidence'); rows.push(row); write('evidence', rows); audit('EVIDENCE_ADDED', row.id, { propertyId: req.params.id, dimension: row.dimension, status }); res.status(201).json(row);
+  const row = { id: id('ev'), propertyId: p.id, dimension: String(b.dimension).toUpperCase(), observation: String(b.observation), source: String(b.source), reference: b.reference || '', observedAt: b.observedAt || new Date().toISOString(), status, confidence, notes: b.notes || '', createdAt: new Date().toISOString() };
+  const rows = read('evidence'); rows.push(row); write('evidence', rows); audit('EVIDENCE_ADDED', row.id, { propertyId: p.id, dimension: row.dimension, status }); res.status(201).json(row);
 });
 app.post('/api/properties/:id/verify', (req, res) => {
+  const p = findPropertyByReference(read('properties'),req.params.id);
+  if (!p) return res.status(404).json({ error: 'Property not found' });
   const rows = read('evidence');
-  const matches = rows.filter(e => e.propertyId === req.params.id);
+  const matches = rows.filter(e => e.propertyId === p.id);
   if (!matches.length) return res.status(400).json({ error: 'No evidence exists for this property' });
   const result = { verifiedAt: new Date().toISOString(), evidenceCount: matches.length, status: matches.some(e => e.status === 'CONFLICTING') ? 'CONFLICTING' : matches.some(e => e.status === 'UNRESOLVED') ? 'UNRESOLVED' : matches.some(e => e.status === 'PARTIALLY_VERIFIED') ? 'PARTIALLY_VERIFIED' : matches.every(e => e.status === 'VERIFIED') ? 'VERIFIED' : 'NOT_CHECKED' };
-  audit('PROPERTY_VERIFIED', req.params.id, result); res.json(result);
+  audit('PROPERTY_VERIFIED', p.id, result); res.json({...result,propertyId:p.id,publicPropertyId:p.propertyId||p.id});
 });
 app.get('/api/properties/:id/assessment', (req, res) => { const a = assessment(req.params.id); if (!a) return res.status(404).json({ error: 'Property not found' }); res.json(a); });
 
