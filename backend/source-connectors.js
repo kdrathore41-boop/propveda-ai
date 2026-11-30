@@ -19,15 +19,27 @@ function parseAbpasLayoutHtml(html,p={}) {
   const matches=String(html||'').split(/<tr\b[^>]*>/i).slice(1);
   const parseCells=tr=>tr.split(/<\/tr>/i)[0].split(/<t[dh]\b[^>]*>/i).slice(1).map(x=>x.split(/<\/t[dh]>/i)[0].replace(/<[^>]+>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCharCode(parseInt(n,16))).replace(/\s+/g,' ').trim());
   const parsed=matches.map(parseCells);
+  const rawHtml=String(html||'');
+  const titleMatch=rawHtml.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  const visibleText=rawHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,' ').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim();
+  const responseDiagnostics={
+    pageTitle:titleMatch?titleMatch[1].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,120):null,
+    bodyTextPreview:visibleText.slice(0,240),
+    scriptCount:(rawHtml.match(/<script\b/gi)||[]).length,
+    formCount:(rawHtml.match(/<form\b/gi)||[]).length,
+    hasCaptchaSignal:/captcha|recaptcha|otp/i.test(visibleText),
+    hasAccessDeniedSignal:/access denied|forbidden|blocked|request rejected/i.test(visibleText),
+    hasJavaScriptShellSignal:/enable javascript|javascript is required|__next|ng-version/i.test(rawHtml)
+  };
   const header=parsed.find(c=>c.length>=6&&/s\.?no\.?|serial/i.test(c[0])&&/ulb/i.test(c[1])&&/colony/i.test(c[4])&&/layout/i.test(c[5]));
-  if(!header) return {ok:false,error:'ABPAS_LAYOUT_RESPONSE_UNRECOGNIZED',parseStatus:'UNRECOGNIZED_HTML',matched:0,totalPublishedRows:null,records:[],diagnostics:{htmlLength:String(html||'').length,trRows:matches.length,headerRecognized:false},note:'The endpoint returned content, but the expected ABPAS Layout Search table could not be identified. Zero parsed rows must not be interpreted as zero published layouts.'};
+  if(!header) return {ok:false,error:'ABPAS_LAYOUT_RESPONSE_UNRECOGNIZED',parseStatus:'UNRECOGNIZED_HTML',matched:0,totalPublishedRows:null,records:[],diagnostics:{htmlLength:rawHtml.length,trRows:matches.length,headerRecognized:false,...responseDiagnostics},note:'The endpoint returned content, but the expected ABPAS Layout Search table could not be identified. Zero parsed rows must not be interpreted as zero published layouts.'};
   const rows=parsed.filter(c=>c.length>=6&&!/s\.?no\.?|serial/i.test(c[0])).map(c=>({sNo:c[0],ulb:c[1],zone:c[2],ward:c[3],colonyName:c[4],layoutName:c[5]}));
   const filters={ulb:p.ulb||p.ULB,zone:p.zone,ward:p.ward,colonyName:p.colonyName||p.colony,layoutName:p.layoutName};
   const normalized=Object.fromEntries(Object.entries(filters).filter(([,v])=>v!==undefined&&v!==null&&String(v).trim()!=='').map(([k,v])=>[k,String(v).trim().toLowerCase()]));
   const filtered=rows.filter(r=>Object.entries(normalized).every(([k,v])=>String(r[k]||'').trim().toLowerCase().includes(v)));
   const hasFilters=Object.keys(normalized).length>0;
   const visible=hasFilters?filtered:rows.slice(0,25);
-  return {ok:true,parseStatus:rows.length?'TABLE_PARSED':'VALID_EMPTY_TABLE',matched:filtered.length,totalPublishedRows:rows.length,appliedFilters:normalized,records:visible.slice(0,50),diagnostics:{htmlLength:String(html||'').length,trRows:matches.length,headerRecognized:true},note:'ABPAS public layout table was recognized. Records are source observations and require property-specific reconciliation.'};
+  return {ok:true,parseStatus:rows.length?'TABLE_PARSED':'VALID_EMPTY_TABLE',matched:filtered.length,totalPublishedRows:rows.length,appliedFilters:normalized,records:visible.slice(0,50),diagnostics:{htmlLength:rawHtml.length,trRows:matches.length,headerRecognized:true,...responseDiagnostics},note:'ABPAS public layout table was recognized. Records are source observations and require property-specific reconciliation.'};
 }
 async function fetchAbpasLayoutRuntime(p={}) {
   const url='https://abpas.mpurban.gov.in/LayoutSketch';
@@ -35,7 +47,7 @@ async function fetchAbpasLayoutRuntime(p={}) {
   if(!response.ok) throw new Error('ABPAS_LAYOUT_HTTP_'+response.status);
   const html=await response.text();
   const parsed=parseAbpasLayoutHtml(html,p);
-  return {sourceKey:'MP_ABPAS',url,observedAt:new Date().toISOString(),method:'PUBLIC_HTML_RUNTIME_FETCH',httpStatus:response.status,query:String(p.colonyName||p.colony||p.layoutName||'').trim().toLowerCase(),...parsed};
+  return {sourceKey:'MP_ABPAS',url,finalUrl:response.url||url,contentType:response.headers.get('content-type')||null,observedAt:new Date().toISOString(),method:'PUBLIC_HTML_RUNTIME_FETCH',httpStatus:response.status,query:String(p.colonyName||p.colony||p.layoutName||'').trim().toLowerCase(),...parsed};
 }
 function buildAbpasLayoutLookup(p={}){const ulb=p.ulb||p.ULB||'JABALPUR',zone=p.zone||'',ward=p.ward||'',colonyName=p.colonyName||p.colony||'',layoutName=p.layoutName||'';return{portal:'https://abpas.mpurban.gov.in/LayoutSketch',mode:'PUBLIC_LAYOUT_SEARCH',ready:Boolean(ulb||zone||ward||colonyName||layoutName),lookup:{ulb,zone,ward,colonyName,layoutName},resultFields:['ulb','zone','ward','colonyName','layoutName','layoutDocumentReference'],riskUse:['LAYOUT_APPROVAL_MATCH','COLONY_LAYOUT_REVIEW','PLANNING_COMPLIANCE_REVIEW'],note:'ABPAS publishes a citizen-facing Layout Search Report; a matching layout record is evidence of the published record, not by itself a title or construction legality conclusion.'};}
 function buildColonizerComplianceLookup(p={}){const district=p.district||'Jabalpur',name=p.promoterName||p.developer||p.colonizerName||'',firmName=p.firmName||p.companyName||'',registrationNumber=p.registrationNumber||p.colonizerRegistrationNumber||'',applicationNumber=p.applicationNumber||'';return{portal:'https://mpurban.gov.in',mode:'PUBLIC_GOVERNMENT_COMPLIANCE_DOCUMENT_SEARCH',ready:Boolean(name||firmName||registrationNumber||applicationNumber||district),lookup:{district,name,firmName,registrationNumber,applicationNumber},evidence:['registrationNumber','name','firmName','status','statusDate','actionReason','reference'],checks:['REGISTRATION_CANCELLATION','BLACKLIST','ILLEGAL_COLONIZATION','MALPRACTICE_OR_FALSE_DOCUMENT_ACTION'],ruleReference:'Rule 14-B of the MP Colonization Rules provides for blacklisting in specified circumstances; PropVeda must record an official order/registry reference before marking a colonizer as blacklisted.'};}
