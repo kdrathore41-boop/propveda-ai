@@ -109,7 +109,7 @@ console.log(`Remaining public-reference checks: ${remainingAliasPass}/${remainin
 if(remainingAliasPass!==remainingAliasChecks.length)process.exit(1);
 
 // Enforce one canonical resolver across every property-scoped API route.
-const propertyRouteBlocks=[...server.matchAll(/app\.(?:get|post|put|patch|delete)\(['"]\/api\/properties\/:id[^'"]*['"][\s\S]*?(?=\napp\.|$)/g)].map(x=>x[0]);
-const propertyRouteFailures=propertyRouteBlocks.filter(x=>!x.includes('findPropertyByReference(req.params.id)'));
-console.log(\`Property-scoped route resolver coverage: \${propertyRouteBlocks.length-propertyRouteFailures.length}/\${propertyRouteBlocks.length} PASS\`);
-if(propertyRouteFailures.length){console.error(propertyRouteFailures.map(x=>x.split('\n')[0]));process.exit(1);}
+const propertyRouteLines=server.split('\n').map((line,index)=>({line,index})).filter(x=>x.line.includes('app.')&&x.line.includes('/api/properties/:id'));
+const propertyRouteFailures=propertyRouteLines.filter(x=>!server.split('\n').slice(x.index,x.index+10).join('\n').includes('findPropertyByReference(req.params.id)'));
+console.log('Property-scoped route resolver coverage: '+(propertyRouteLines.length-propertyRouteFailures.length)+'/'+propertyRouteLines.length+' PASS');
+if(propertyRouteFailures.length){console.error(propertyRouteFailures.map(x=>x.line));process.exit(1);}
