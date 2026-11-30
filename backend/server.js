@@ -54,6 +54,7 @@ app.use(express.json({ limit: '1mb' }));
 app.use(express.static(FRONTEND));
 
 function read(name) { return JSON.parse(fs.readFileSync(files[name], 'utf8')); }
+function findPropertyByReference(reference) { const key=String(reference||'').trim(); if(!key) return null; return read('properties').find(p=>p && (p.id===key || p.propertyId===key)) || null; }
 function write(name, value) { fs.writeFileSync(files[name], JSON.stringify(value, null, 2)); }
 function id(prefix) { return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`; }
 function audit(action, entityId, details = {}) {
@@ -294,7 +295,7 @@ app.get('/api/readiness', (req,res) => res.json({ ...connectorReadiness(), servi
 app.get('/api/sources/:key', (req,res) => { const s=getSource(req.params.key); if(!s) return res.status(404).json({error:'Source not found'}); res.json(s); });
 app.get('/api/connectors', (req,res) => res.json({ generatedAt:new Date().toISOString(), connectors:connectorStatus() }));
 app.post('/api/properties/:id/source-check/:key', async (req,res) => {
-  const property=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);
+  const property=findPropertyByReference(req.params.id);
   if(!property) return res.status(404).json({error:'Property not found'});
   const result=await runConnector(req.params.key, property);
   if(!result.ok) return res.status(404).json(result);
@@ -303,10 +304,10 @@ app.post('/api/properties/:id/source-check/:key', async (req,res) => {
 });
 
 // Normalizes external/manual source observations into the existing Evidence Graph schema.
-app.get('/api/properties/:id/source-check/:key', async (req,res) => {const property=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);if(!property)return res.status(404).json({error:'Property not found'});const result=await runConnector(req.params.key,property);if(!result.ok)return res.status(404).json(result);audit('SOURCE_CHECK_REQUESTED',property.id,{sourceKey:result.source.key,status:result.connector.status,transport:'GET'});res.json({generatedAt:new Date().toISOString(),...result,principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE'});});
+app.get('/api/properties/:id/source-check/:key', async (req,res) => {const property=findPropertyByReference(req.params.id);if(!property)return res.status(404).json({error:'Property not found'});const result=await runConnector(req.params.key,property);if(!result.ok)return res.status(404).json(result);audit('SOURCE_CHECK_REQUESTED',property.id,{sourceKey:result.source.key,status:result.connector.status,transport:'GET'});res.json({generatedAt:new Date().toISOString(),...result,principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE'});});
 
 app.post('/api/properties/:id/source-check/:key/ingest', async (req,res) => {
-  const property=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);
+  const property=findPropertyByReference(req.params.id);
   if(!property) return res.status(404).json({error:'Property not found'});
   const key=String(req.params.key||'').toUpperCase();
   const result=await runConnector(key,property);
@@ -331,7 +332,7 @@ app.post('/api/properties/:id/source-check/:key/ingest', async (req,res) => {
 });
 
 app.post('/api/properties/:id/evidence/ingest', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const b=req.body||{}; const sourceKey=String(b.sourceKey||'').toUpperCase(); const source=getSource(sourceKey);
   if(!source) return res.status(400).json({error:'Unknown sourceKey'});
   if(!b.dimension || !b.observation) return res.status(400).json({error:'dimension and observation are required'});
@@ -343,7 +344,7 @@ app.post('/api/properties/:id/evidence/ingest', (req,res) => {
 });
 
 app.get('/api/properties/:id/timeline', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);
+  const p=findPropertyByReference(req.params.id);
   if(!p) return res.status(404).json({error:'Property not found'});
   const result=buildPropertyTimeline({property:p,evidence:read('evidence').filter(x=>x.propertyId===p.id),reports:read('reports').filter(x=>x.property?.id===p.id),audit:read('audit').filter(x=>x.entityId===p.id || x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),documents:read('documents').filter(x=>x.propertyId===p.id),gis:read('gis').filter(x=>x.propertyId===p.id)});
   write('timeline',read('timeline').filter(x=>x.propertyId!==p.id).concat({propertyId:p.id,snapshot:result,createdAt:new Date().toISOString()}));
@@ -351,7 +352,7 @@ app.get('/api/properties/:id/timeline', (req,res) => {
 });
 
 app.get('/api/properties/:id/evidence-watchtower', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);
+  const p=findPropertyByReference(req.params.id);
   if(!p) return res.status(404).json({error:'Property not found'});
   const evidence=read('evidence').filter(x=>x.propertyId===p.id);
   const assessmentResult=assessment(p.id);
@@ -360,7 +361,7 @@ app.get('/api/properties/:id/evidence-watchtower', (req,res) => {
 });
 
 app.get('/api/properties/:id/decision-reassessment', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);
+  const p=findPropertyByReference(req.params.id);
   if(!p) return res.status(404).json({error:'Property not found'});
   const evidence=read('evidence').filter(x=>x.propertyId===p.id); const a=assessment(p.id); const pi=propertyIntelligence(p.id);
   const wt=buildWatchtower({property:p,evidence,assessment:a,propertyIntelligence:pi});
@@ -369,7 +370,7 @@ app.get('/api/properties/:id/decision-reassessment', (req,res) => {
 });
 
 app.get('/api/properties/:id/action-orchestration', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);
+  const p=findPropertyByReference(req.params.id);
   if(!p) return res.status(404).json({error:'Property not found'});
   const evidence=read('evidence').filter(x=>x.propertyId===p.id); const a=assessment(p.id); const pi=propertyIntelligence(p.id);
   const wt=buildWatchtower({property:p,evidence,assessment:a,propertyIntelligence:pi});
@@ -381,21 +382,21 @@ app.get('/api/properties/:id/action-orchestration', (req,res) => {
 });
 
 app.post('/api/properties/:id/action-orchestration/:actionId/status', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const rows=read('actions'); const row=rows.find(x=>x.propertyId===p.id && x.id===req.params.actionId); if(!row) return res.status(404).json({error:'Action not found'});
   const status=String(req.body?.status||'').toUpperCase(); if(!VALID_ACTION_STATUS.includes(status)) return res.status(400).json({error:'Invalid action status'});
   row.status=status; row.updatedAt=new Date().toISOString(); if(status==='COMPLETED') row.completedAt=row.updatedAt; write('actions',rows); audit('ACTION_STATUS_UPDATED',p.id,{actionId:row.id,status}); res.json(row);
 });
 
 app.get('/api/properties/:id/evidence-graph', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);
+  const p=findPropertyByReference(req.params.id);
   if(!p) return res.status(404).json({error:'Property not found'});
   const evidence=read('evidence').filter(x=>x.propertyId===p.id);
   res.json(buildEvidenceGraph({property:p,evidence,assessment:assessment(p.id),propertyIntelligence:propertyIntelligence(p.id)}));
 });
 
 app.get('/api/properties/:id/scenario-intelligence', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);
+  const p=findPropertyByReference(req.params.id);
   if(!p) return res.status(404).json({error:'Property not found'});
   const evidence=read('evidence').filter(x=>x.propertyId===p.id);
   const assessmentResult=assessment(p.id);
@@ -421,12 +422,12 @@ app.get('/api/portfolio/compare', (req,res) => {
 
 
 app.get('/api/properties/:id/verification-workspace', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);
+  const p=findPropertyByReference(req.params.id);
   if(!p) return res.status(404).json({error:'Property not found'});
   res.json(buildWorkspace({property:p,cases:read('verification_cases').filter(x=>x.propertyId===p.id),evidence:read('evidence').filter(x=>x.propertyId===p.id)}));
 });
 app.post('/api/properties/:id/verification-cases', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);
+  const p=findPropertyByReference(req.params.id);
   if(!p) return res.status(404).json({error:'Property not found'});
   const body=req.body||{}, ev=read('evidence').filter(x=>x.propertyId===p.id);
   const ids=[...new Set(Array.isArray(body.evidenceIds)?body.evidenceIds:[])];
@@ -435,24 +436,24 @@ app.post('/api/properties/:id/verification-cases', (req,res) => {
   const rows=read('verification_cases'); rows.push(row); write('verification_cases',rows); audit('VERIFICATION_CASE_CREATED',p.id,{caseId:row.caseId,evidenceIds:ids,sourceReference:row.sourceReference}); res.status(201).json(row);
 });
 app.post('/api/properties/:id/verification-cases/:caseId/start', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const rows=read('verification_cases'); const row=rows.find(x=>x.propertyId===p.id&&x.caseId===req.params.caseId); if(!row) return res.status(404).json({error:'Verification case not found'});
   row.status='IN_REVIEW'; appendEvent(row,'CASE_REVIEW_STARTED',req.body?.actor||'USER',{}); write('verification_cases',rows); audit('VERIFICATION_CASE_STARTED',p.id,{caseId:row.caseId}); res.json(row);
 });
 app.post('/api/properties/:id/verification-cases/:caseId/result', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const rows=read('verification_cases'); const row=rows.find(x=>x.propertyId===p.id&&x.caseId===req.params.caseId); if(!row) return res.status(404).json({error:'Verification case not found'});
   const result=String(req.body?.result||'').toUpperCase(); if(!RESULTS.includes(result)) return res.status(400).json({error:'Invalid verification result'});
   applyResult(row,result,req.body?.notes||'',req.body?.confidenceImpact||'UNCHANGED',req.body?.actor||'USER');
   write('verification_cases',rows); audit('VERIFICATION_RESULT_RECORDED',p.id,{caseId:row.caseId,result,confidenceImpact:row.confidenceImpact,reassessmentRequired:true}); res.json(row);
 });
 app.get('/api/properties/:id/verification-cases/:caseId', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const row=read('verification_cases').find(x=>x.propertyId===p.id&&x.caseId===req.params.caseId); if(!row) return res.status(404).json({error:'Verification case not found'}); res.json(row);
 });
 
 app.get('/api/properties/:id/provenance', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);
+  const p=findPropertyByReference(req.params.id);
   if(!p) return res.status(404).json({error:'Property not found'});
   const result=buildProvenance({property:p,evidence:read('evidence').filter(x=>x.propertyId===p.id),documents:read('documents').filter(x=>x.propertyId===p.id),gis:read('gis').filter(x=>x.propertyId===p.id),audit:read('audit').filter(x=>x.entityId===p.id || x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),verificationCases:read('verification_cases').filter(x=>x.propertyId===p.id)});
   write('provenance',read('provenance').filter(x=>x.propertyId!==p.id).concat({propertyId:p.id,snapshot:result,createdAt:new Date().toISOString()}));
@@ -460,12 +461,12 @@ app.get('/api/properties/:id/provenance', (req,res) => {
 });
 
 app.get('/api/properties/:id/snapshots', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const rows=read('snapshots').filter(x=>x.propertyId===p.id).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
   res.json({propertyId:p.id,count:rows.length,snapshots:rows.map(x=>({snapshotId:x.snapshotId,createdAt:x.createdAt,reason:x.reason,source:x.source,decision:x.decision,evidenceCount:x.evidenceCount,integrityHash:x.integrityHash,schemaVersion:x.schemaVersion}))});
 });
 app.post('/api/properties/:id/snapshots', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const ev=read('evidence').filter(x=>x.propertyId===p.id), docs=read('documents').filter(x=>x.propertyId===p.id), gis=read('gis').filter(x=>x.propertyId===p.id);
   const a=assessment(p.id), pi=propertyIntelligence(p.id), di=buildDecisionIntelligence(p.id), wt=buildWatchtower({property:p,evidence:ev,assessment:a,propertyIntelligence:pi});
   const dr=buildDecisionReassessment({property:p,evidence:ev,assessment:a,watchtower:wt,scenarioIntelligence:buildScenarioIntelligence({property:p,evidence:ev,assessment:a,propertyIntelligence:pi})});
@@ -475,10 +476,11 @@ app.post('/api/properties/:id/snapshots', (req,res) => {
   const rows=read('snapshots'); rows.push(row); write('snapshots',rows); audit('PROPERTY_SNAPSHOT_CREATED',p.id,{snapshotId:row.snapshotId,reason:row.reason,integrityHash:row.integrityHash}); res.status(201).json(row);
 });
 app.get('/api/properties/:id/snapshots/compare', (req,res) => {
-  const rows=read('snapshots').filter(x=>x.propertyId===req.params.id); const a=rows.find(x=>x.snapshotId===req.query.from), b=rows.find(x=>x.snapshotId===req.query.to);
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const rows=read('snapshots').filter(x=>x.propertyId===p.id); const a=rows.find(x=>x.snapshotId===req.query.from), b=rows.find(x=>x.snapshotId===req.query.to);
   if(!a||!b)return res.status(400).json({error:'Valid from and to snapshot IDs are required'}); res.json(compareSnapshots(a,b));
 });
-app.get('/api/properties/:id/snapshots/:snapshotId', (req,res) => { const row=read('snapshots').find(x=>x.propertyId===req.params.id&&x.snapshotId===req.params.snapshotId); if(!row)return res.status(404).json({error:'Snapshot not found'}); res.json(row); });
+app.get('/api/properties/:id/snapshots/:snapshotId', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p)return res.status(404).json({error:'Property not found'}); const row=read('snapshots').find(x=>x.propertyId===p.id&&x.snapshotId===req.params.snapshotId); if(!row)return res.status(404).json({error:'Snapshot not found'}); res.json(row); });
 
 
 app.get('/api/buyers', (req,res) => { if(!leadAdminAuthorized(req)) return res.status(process.env.LEAD_ADMIN_TOKEN?401:503).json({error:process.env.LEAD_ADMIN_TOKEN?'Admin authorization required.':'Lead data is disabled until LEAD_ADMIN_TOKEN is configured.'}); res.json(read('buyers')); });
@@ -501,15 +503,15 @@ app.post('/api/properties', (req, res) => {
   const rows = read('properties'); rows.push(row); write('properties', rows); audit('PROPERTY_CREATED', row.id, { propertyId: row.propertyId }); res.status(201).json(row);
 });
 app.get('/api/properties/:id', (req, res) => {
-  const row = read('properties').find(p => p.id === req.params.id || p.propertyId === req.params.id);
+  const row = findPropertyByReference(req.params.id);
   if (!row) return res.status(404).json({ error: 'Property not found' });
   res.json(row);
 });
-app.get('/api/properties/:id/evidence', (req, res) => res.json(read('evidence').filter(e => e.propertyId === req.params.id)));
-app.get('/api/properties/:id/intelligence', (req,res) => { const r=propertyIntelligence(req.params.id); if(!r) return res.status(404).json({error:'Property not found'}); res.json(r); });
-app.get('/api/properties/:id/decision-intelligence', (req,res) => { const r=buildDecisionIntelligence(req.params.id); if(!r) return res.status(404).json({error:'Property not found'}); res.json(r); });
+app.get('/api/properties/:id/evidence', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); res.json(read('evidence').filter(e=>e.propertyId===p.id)); });
+app.get('/api/properties/:id/intelligence', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); const r=propertyIntelligence(p.id); res.json(r); });
+app.get('/api/properties/:id/decision-intelligence', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); res.json(buildDecisionIntelligence(p.id)); });
 app.get('/api/properties/:id/transaction-readiness', (req,res) => {
-  const p = read('properties').find(x => x.id === req.params.id || x.propertyId === req.params.id);
+  const p = findPropertyByReference(req.params.id);
   if (!p) return res.status(404).json({error:'Property not found'});
   const evidence = read('evidence').filter(e => e.propertyId === p.id);
   const documents = read('documents').filter(d => d.propertyId === p.id);
@@ -520,7 +522,7 @@ app.get('/api/properties/:id/transaction-readiness', (req,res) => {
 });
 
 app.post('/api/properties/:id/buyer-assistant', (req,res) => {
-  const p = read('properties').find(x => x.id === req.params.id || x.propertyId === req.params.id);
+  const p = findPropertyByReference(req.params.id);
   if (!p) return res.status(404).json({error:'Property not found'});
   const b = req.body || {};
   let buyer = {
@@ -541,7 +543,7 @@ app.post('/api/properties/:id/buyer-assistant', (req,res) => {
 });
 
 app.post('/api/properties/:id/transaction-readiness', (req,res) => {
-  const p = read('properties').find(x => x.id === req.params.id || x.propertyId === req.params.id);
+  const p = findPropertyByReference(req.params.id);
   if (!p) return res.status(404).json({error:'Property not found'});
   const b = req.body || {};
   const evidence = read('evidence').filter(e => e.propertyId === p.id);
@@ -554,61 +556,56 @@ app.post('/api/properties/:id/transaction-readiness', (req,res) => {
   res.json(result);
 });
 
-app.get('/api/properties/:id/evidence/intelligence', (req,res) => {
-  if(!read('properties').some(p=>p.id===req.params.id || p.propertyId===req.params.id)) return res.status(404).json({error:'Property not found'});
-  res.json(evidenceIntelligence(req.params.id));
-});
-app.get('/api/properties/:id/evidence/conflicts', (req,res) => {
-  if(!read('properties').some(p=>p.id===req.params.id || p.propertyId===req.params.id)) return res.status(404).json({error:'Property not found'});
-  res.json(crossCheckEvidence(req.params.id));
-});
+app.get('/api/properties/:id/evidence/intelligence', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); res.json(evidenceIntelligence(p.id)); });
+app.get('/api/properties/:id/evidence/conflicts', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); res.json(crossCheckEvidence(p.id)); });
 
 app.post('/api/properties/:id/evidence', (req, res) => {
-  const props = read('properties');
-  if (!props.some(p => p.id === req.params.id)) return res.status(404).json({ error: 'Property not found' });
+  const p=findPropertyByReference(req.params.id);
+  if (!p) return res.status(404).json({ error: 'Property not found' });
   const b = req.body || {};
   if (!b.dimension || !b.observation || !b.source) return res.status(400).json({ error: 'dimension, observation and source are required' });
   const status = VALID_STATUS.includes(b.status) ? b.status : 'NOT_CHECKED';
   const confidence = VALID_CONFIDENCE.includes(b.confidence) ? b.confidence : 'UNKNOWN';
-  const row = { id: id('ev'), propertyId: req.params.id, dimension: String(b.dimension).toUpperCase(), observation: String(b.observation), source: String(b.source), reference: b.reference || '', observedAt: b.observedAt || new Date().toISOString(), status, confidence, notes: b.notes || '', createdAt: new Date().toISOString() };
-  const rows = read('evidence'); rows.push(row); write('evidence', rows); audit('EVIDENCE_ADDED', row.id, { propertyId: req.params.id, dimension: row.dimension, status }); res.status(201).json(row);
+  const row = { id: id('ev'), propertyId: p.id, dimension: String(b.dimension).toUpperCase(), observation: String(b.observation), source: String(b.source), reference: b.reference || '', observedAt: b.observedAt || new Date().toISOString(), status, confidence, notes: b.notes || '', createdAt: new Date().toISOString() };
+  const rows = read('evidence'); rows.push(row); write('evidence', rows); audit('EVIDENCE_ADDED', row.id, { propertyId: p.id, dimension: row.dimension, status }); res.status(201).json(row);
 });
 app.post('/api/properties/:id/verify', (req, res) => {
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const rows = read('evidence');
-  const matches = rows.filter(e => e.propertyId === req.params.id);
+  const matches = rows.filter(e => e.propertyId === p.id);
   if (!matches.length) return res.status(400).json({ error: 'No evidence exists for this property' });
   const result = { verifiedAt: new Date().toISOString(), evidenceCount: matches.length, status: matches.some(e => e.status === 'CONFLICTING') ? 'CONFLICTING' : matches.some(e => e.status === 'UNRESOLVED') ? 'UNRESOLVED' : matches.some(e => e.status === 'PARTIALLY_VERIFIED') ? 'PARTIALLY_VERIFIED' : matches.every(e => e.status === 'VERIFIED') ? 'VERIFIED' : 'NOT_CHECKED' };
-  audit('PROPERTY_VERIFIED', req.params.id, result); res.json(result);
+  audit('PROPERTY_VERIFIED', p.id, result); res.json({...result,propertyId:p.id,publicPropertyId:p.propertyId||p.id});
 });
-app.get('/api/properties/:id/assessment', (req, res) => { const a = assessment(req.params.id); if (!a) return res.status(404).json({ error: 'Property not found' }); res.json(a); });
+app.get('/api/properties/:id/assessment', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); res.json(assessment(p.id)); });
 
-app.get('/api/properties/:id/documents', (req,res) => res.json(read('documents').filter(d => d.propertyId === req.params.id)));
+app.get('/api/properties/:id/documents', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); res.json(read('documents').filter(d=>d.propertyId===p.id)); });
 app.post('/api/properties/:id/documents', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const b=req.body||{}; if(!b.name || !b.text) return res.status(400).json({error:'name and text are required'});
   const row={id:id('doc'),propertyId:p.id,name:String(b.name),type:DOC_TYPES.includes(String(b.type||'OTHER').toUpperCase())?String(b.type).toUpperCase():'OTHER',text:String(b.text),source:b.source||'USER_PROVIDED',clauses:detectClauses(String(b.text)),status:'REVIEW_REQUIRED',createdAt:new Date().toISOString()};
   const rows=read('documents'); rows.push(row); write('documents',rows); audit('DOCUMENT_ANALYZED',row.id,{propertyId:p.id,clauseCount:row.clauses.length}); res.status(201).json(row);
 });
 
-app.get('/api/properties/:id/gis', (req,res) => res.json(read('gis').filter(g => g.propertyId === req.params.id)));
+app.get('/api/properties/:id/gis', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); res.json(read('gis').filter(g=>g.propertyId===p.id)); });
 app.post('/api/properties/:id/gis', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const b=req.body||{}; if(!b.layer || !b.observation) return res.status(400).json({error:'layer and observation are required'});
   const row={id:id('gis'),propertyId:p.id,layer:String(b.layer).toUpperCase(),observation:String(b.observation),source:b.source||'',reference:b.reference||'',observedAt:b.observedAt||new Date().toISOString(),confidence:VALID_CONFIDENCE.includes(b.confidence)?b.confidence:'UNKNOWN',coordinates:b.coordinates||null,distanceKm:b.coordinates&&p.coordinates?haversineKm(p.coordinates,b.coordinates):null,createdAt:new Date().toISOString()};
   const rows=read('gis'); rows.push(row); write('gis',rows); audit('GIS_EVIDENCE_ADDED',row.id,{propertyId:p.id,layer:row.layer}); res.status(201).json(row);
 });
 
 app.post('/api/properties/:id/gis/distance', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const b=req.body||{}; if(!b.coordinates || p.coordinates==null) return res.status(400).json({error:'Property and target coordinates are required'});
   const distanceKm=haversineKm(p.coordinates,b.coordinates);
   res.json({ provider:'PROPVEDA_GEOMETRY_ADAPTER', authoritative:false, calculation:'HAVERSINE', distanceKm, target:b.label||null,
     note:'Distance is a geometric calculation from supplied coordinates; it is not authoritative land-boundary, road-network, zoning, or ownership evidence.' });
 });
 
-app.get('/api/properties/:id/report', (req,res) => { const r=report(req.params.id); if(!r) return res.status(404).json({error:'Property not found'}); res.json(r); });
+app.get('/api/properties/:id/report', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); const r=report(p.id); if(!r) return res.status(404).json({error:'Property report could not be generated'}); res.json(r); });
 
-app.get('/api/properties/:id/audit', (req, res) => res.json(read('audit').filter(a => a.entityId === req.params.id || a.details?.propertyId === req.params.id)));
+app.get('/api/properties/:id/audit', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); res.json(read('audit').filter(a=>a.entityId===p.id || a.details?.propertyId===p.id)); });
 
 // CRM + consent layer: stores only user-provided contact data and explicit consent.
 function crmEvent(type, entityId, payload = {}) {
@@ -651,9 +648,10 @@ app.post('/api/consents/:id/withdraw', (req,res) => {
 });
 
 app.post('/api/properties/:id/report/save', (req,res) => {
-  const r=report(req.params.id); if(!r) return res.status(404).json({error:'Property not found'});
-  const prior=read('reports').filter(x=>x.property?.id===req.params.id); const row={...r,version:prior.length+1,status:'GENERATED',delivery:'IN_APP',createdAt:new Date().toISOString()};
-  const rows=read('reports'); rows.push(row); write('reports',rows); audit('REPORT_GENERATED',req.params.id,{reportId:row.reportId}); crmEvent('REPORT_GENERATED',req.params.id,{reportId:row.reportId}); res.status(201).json(row);
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const r=report(p.id); if(!r) return res.status(404).json({error:'Property report could not be generated'});
+  const prior=read('reports').filter(x=>x.property?.id===p.id); const row={...r,version:prior.length+1,status:'GENERATED',delivery:'IN_APP',createdAt:new Date().toISOString()};
+  const rows=read('reports'); rows.push(row); write('reports',rows); audit('REPORT_GENERATED',p.id,{propertyId:p.id,reportId:row.reportId}); crmEvent('REPORT_GENERATED',p.id,{propertyId:p.id,reportId:row.reportId}); res.status(201).json(row);
 });
 app.get('/api/reports/:reportId', (req,res) => { const row=read('reports').find(x=>x.reportId===req.params.reportId || x.id===req.params.reportId); if(!row) return res.status(404).json({error:'Report not found'}); res.json(row); });
 

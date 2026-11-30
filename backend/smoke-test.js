@@ -76,3 +76,40 @@ console.log(`LGD manual lookup behavior: ${lgdPass}/${lgdChecks.length} PASS`);
 if(lgdPass!==lgdChecks.length)process.exit(1);
 
 // ABPAS runtime evidence ingest verification
+
+// Property API public-ID regression assertions
+const propertyApiChecks=[
+ ['evidence list uses canonical property ID',server.includes("filter(e=>e.propertyId===p.id)")],
+ ['property intelligence resolves ID before lookup',server.includes("propertyIntelligence(p.id)")],
+ ['decision intelligence resolves ID before lookup',server.includes("buildDecisionIntelligence(p.id)")],
+ ['evidence intelligence uses canonical ID',server.includes("evidenceIntelligence(p.id)")],
+ ['evidence conflicts use canonical ID',server.includes("crossCheckEvidence(p.id)")],
+ ['evidence creation stores canonical ID',server.includes("propertyId: p.id, dimension: String(b.dimension)")],
+ ['verification filters canonical evidence records',server.includes("matches = rows.filter(e => e.propertyId === p.id)")],
+ ['assessment resolves ID before lookup',server.includes("res.json(assessment(p.id))")],
+ ['documents list resolves property ID',server.includes("filter(d=>d.propertyId===p.id)")],
+ ['GIS list resolves property ID',server.includes("filter(g=>g.propertyId===p.id)")],
+ ['report read resolves ID before generation',server.includes("const r=report(p.id)")],
+ ['snapshot detail resolves public property ID',server.includes("propertyId===p.id&&x.snapshotId===req.params.snapshotId")],
+ ['snapshot compare resolves public property ID',server.includes("app.get('/api/properties/:id/snapshots/compare'")&&server.includes("const rows=read('snapshots').filter(x=>x.propertyId===p.id)")],
+ ['report save resolves public property ID',server.includes("app.post('/api/properties/:id/report/save'")&&server.includes("const r=report(p.id)")],
+ ['audit read resolves public property ID',server.includes("a.entityId===p.id || a.details?.propertyId===p.id")]
+];
+let propertyApiPass=0;for(const [n,ok] of propertyApiChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)propertyApiPass++;}
+console.log(`Property API reference checks: ${propertyApiPass}/${propertyApiChecks.length} PASS`);
+if(propertyApiPass!==propertyApiChecks.length)process.exit(1);
+
+const remainingAliasChecks=[
+ ['document creation resolves public property ID',server.includes("app.post('/api/properties/:id/documents'")&&server.includes("const p=findPropertyByReference(req.params.id)")],
+ ['GIS creation resolves public property ID',server.includes("app.post('/api/properties/:id/gis'")&&server.includes("const p=findPropertyByReference(req.params.id)")],
+ ['GIS distance resolves public property ID',server.includes("app.post('/api/properties/:id/gis/distance'")&&server.includes("const p=findPropertyByReference(req.params.id)")]
+];
+let remainingAliasPass=0;for(const [n,ok] of remainingAliasChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)remainingAliasPass++;}
+console.log(`Remaining public-reference checks: ${remainingAliasPass}/${remainingAliasChecks.length} PASS`);
+if(remainingAliasPass!==remainingAliasChecks.length)process.exit(1);
+
+// Enforce one canonical resolver across every property-scoped API route.
+const propertyRouteLines=server.split('\n').map((line,index)=>({line,index})).filter(x=>x.line.includes('app.')&&x.line.includes('/api/properties/:id'));
+const propertyRouteFailures=propertyRouteLines.filter(x=>!server.split('\n').slice(x.index,x.index+10).join('\n').includes('findPropertyByReference(req.params.id)'));
+console.log('Property-scoped route resolver coverage: '+(propertyRouteLines.length-propertyRouteFailures.length)+'/'+propertyRouteLines.length+' PASS');
+if(propertyRouteFailures.length){console.error(propertyRouteFailures.map(x=>x.line));process.exit(1);}
