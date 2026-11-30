@@ -115,12 +115,13 @@ const linkedRows=[
  {id:'ev_other_property',propertyId:'prop_other',status:'NOT_CHECKED'}
 ];
 const verifiedUpdate=applyEvidenceResult(linkedRows,verificationCase,'VERIFIED','reviewer');
+const verifiedStatus=linkedRows[0].status, verifiedMethod=linkedRows[0].verificationMethod;
 const conflictUpdate=applyEvidenceResult(linkedRows,verificationCase,'CONFLICT','reviewer');
 const partialUpdate=applyEvidenceResult(linkedRows,verificationCase,'PARTIALLY_VERIFIED','reviewer');
 const unverifiedUpdate=applyEvidenceResult(linkedRows,verificationCase,'UNVERIFIED','reviewer');
 const evidenceSyncChecks=[
  ['verification result updates only linked evidence on the same property',verifiedUpdate.updatedCount===2&&linkedRows[2].status==='NOT_CHECKED'&&linkedRows[3].status==='NOT_CHECKED'],
- ['VERIFIED result maps to VERIFIED evidence status',linkedRows[0].status==='VERIFIED'&&linkedRows[0].verificationMethod==='HUMAN_REVIEW'],
+ ['VERIFIED result maps to VERIFIED evidence status',verifiedStatus==='VERIFIED'&&verifiedMethod==='HUMAN_REVIEW'],
  ['PARTIALLY_VERIFIED result maps to PARTIALLY_VERIFIED evidence status',partialUpdate.status==='PARTIALLY_VERIFIED'&&linkedRows[1].status==='PARTIALLY_VERIFIED'],
  ['UNVERIFIED result maps to UNRESOLVED evidence status',unverifiedUpdate.status==='UNRESOLVED'&&linkedRows[0].status==='UNRESOLVED'],
  ['CONFLICT result maps to CONFLICTING evidence status',conflictUpdate.status==='CONFLICTING'&&linkedRows[1].status==='CONFLICTING'],
