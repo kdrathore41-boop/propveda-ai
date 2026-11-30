@@ -23,6 +23,7 @@ const { buildPropertyTimeline } = require('./property-timeline');
 const { buildSnapshot, compareSnapshots } = require('./evidence-snapshot');
 const { buildProvenance, verifyProvenance } = require('./provenance');
 const { buildVerificationCase, appendEvent, applyResult, buildWorkspace, STATUSES, RESULTS } = require('./verification-workflow');
+const { findPropertyByReference } = require('./property-reference');
 const files = {
   properties: path.join(DATA, 'properties.json'),
   evidence: path.join(DATA, 'evidence.json'),
@@ -505,9 +506,9 @@ app.get('/api/properties/:id', (req, res) => {
   if (!row) return res.status(404).json({ error: 'Property not found' });
   res.json(row);
 });
-app.get('/api/properties/:id/evidence', (req, res) => res.json(read('evidence').filter(e => e.propertyId === req.params.id)));
-app.get('/api/properties/:id/intelligence', (req,res) => { const r=propertyIntelligence(req.params.id); if(!r) return res.status(404).json({error:'Property not found'}); res.json(r); });
-app.get('/api/properties/:id/decision-intelligence', (req,res) => { const r=buildDecisionIntelligence(req.params.id); if(!r) return res.status(404).json({error:'Property not found'}); res.json(r); });
+app.get('/api/properties/:id/evidence', (req, res) => { const p=findPropertyByReference(read('properties'),req.params.id); res.json(read('evidence').filter(e => e.propertyId === (p?.id || req.params.id))); });
+app.get('/api/properties/:id/intelligence', (req,res) => { const p=findPropertyByReference(read('properties'),req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); res.json(propertyIntelligence(p.id)); });
+app.get('/api/properties/:id/decision-intelligence', (req,res) => { const p=findPropertyByReference(read('properties'),req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); res.json(buildDecisionIntelligence(p.id)); });
 app.get('/api/properties/:id/transaction-readiness', (req,res) => {
   const p = read('properties').find(x => x.id === req.params.id || x.propertyId === req.params.id);
   if (!p) return res.status(404).json({error:'Property not found'});
@@ -555,12 +556,14 @@ app.post('/api/properties/:id/transaction-readiness', (req,res) => {
 });
 
 app.get('/api/properties/:id/evidence/intelligence', (req,res) => {
-  if(!read('properties').some(p=>p.id===req.params.id || p.propertyId===req.params.id)) return res.status(404).json({error:'Property not found'});
-  res.json(evidenceIntelligence(req.params.id));
+  const p=findPropertyByReference(read('properties'),req.params.id);
+  if(!p) return res.status(404).json({error:'Property not found'});
+  res.json(evidenceIntelligence(p.id));
 });
 app.get('/api/properties/:id/evidence/conflicts', (req,res) => {
-  if(!read('properties').some(p=>p.id===req.params.id || p.propertyId===req.params.id)) return res.status(404).json({error:'Property not found'});
-  res.json(crossCheckEvidence(req.params.id));
+  const p=findPropertyByReference(read('properties'),req.params.id);
+  if(!p) return res.status(404).json({error:'Property not found'});
+  res.json(crossCheckEvidence(p.id));
 });
 
 app.post('/api/properties/:id/evidence', (req, res) => {
