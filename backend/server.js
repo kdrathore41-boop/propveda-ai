@@ -580,7 +580,7 @@ app.get('/api/properties/:id/assessment', (req,res) => { const p=findPropertyByR
 
 app.get('/api/properties/:id/documents', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); res.json(read('documents').filter(d=>d.propertyId===p.id)); });
 app.post('/api/properties/:id/documents', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const b=req.body||{}; if(!b.name || !b.text) return res.status(400).json({error:'name and text are required'});
   const row={id:id('doc'),propertyId:p.id,name:String(b.name),type:DOC_TYPES.includes(String(b.type||'OTHER').toUpperCase())?String(b.type).toUpperCase():'OTHER',text:String(b.text),source:b.source||'USER_PROVIDED',clauses:detectClauses(String(b.text)),status:'REVIEW_REQUIRED',createdAt:new Date().toISOString()};
   const rows=read('documents'); rows.push(row); write('documents',rows); audit('DOCUMENT_ANALYZED',row.id,{propertyId:p.id,clauseCount:row.clauses.length}); res.status(201).json(row);
@@ -588,14 +588,14 @@ app.post('/api/properties/:id/documents', (req,res) => {
 
 app.get('/api/properties/:id/gis', (req,res) => { const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'}); res.json(read('gis').filter(g=>g.propertyId===p.id)); });
 app.post('/api/properties/:id/gis', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const b=req.body||{}; if(!b.layer || !b.observation) return res.status(400).json({error:'layer and observation are required'});
   const row={id:id('gis'),propertyId:p.id,layer:String(b.layer).toUpperCase(),observation:String(b.observation),source:b.source||'',reference:b.reference||'',observedAt:b.observedAt||new Date().toISOString(),confidence:VALID_CONFIDENCE.includes(b.confidence)?b.confidence:'UNKNOWN',coordinates:b.coordinates||null,distanceKm:b.coordinates&&p.coordinates?haversineKm(p.coordinates,b.coordinates):null,createdAt:new Date().toISOString()};
   const rows=read('gis'); rows.push(row); write('gis',rows); audit('GIS_EVIDENCE_ADDED',row.id,{propertyId:p.id,layer:row.layer}); res.status(201).json(row);
 });
 
 app.post('/api/properties/:id/gis/distance', (req,res) => {
-  const p=read('properties').find(x=>x.id===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
+  const p=findPropertyByReference(req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const b=req.body||{}; if(!b.coordinates || p.coordinates==null) return res.status(400).json({error:'Property and target coordinates are required'});
   const distanceKm=haversineKm(p.coordinates,b.coordinates);
   res.json({ provider:'PROPVEDA_GEOMETRY_ADAPTER', authoritative:false, calculation:'HAVERSINE', distanceKm, target:b.label||null,
