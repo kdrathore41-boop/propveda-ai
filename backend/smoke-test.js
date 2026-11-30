@@ -74,6 +74,18 @@ const refChecks=[
 ];
 let refPass=0;for(const [n,ok] of refChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)refPass++;}
 console.log(`Property reference resolver: ${refPass}/${refChecks.length} PASS`);
+const evidenceRows=[{id:'ev-1',propertyId:'internal-1',status:'NOT_CHECKED'},{id:'ev-2',propertyId:'internal-1',status:'VERIFIED'}];
+const publicRefProperty=findPropertyByReference(refProperties,'PV-TEST-001');
+const evidenceByPublicRef=evidenceRows.filter(e=>e.propertyId===publicRefProperty?.id);
+const workflowChecks=[
+ ['public reference resolves to canonical evidence ingest target',publicRefProperty?.id==='internal-1'],
+ ['public reference retrieves linked evidence records',evidenceByPublicRef.length===2],
+ ['unknown public reference cannot resolve an evidence target',findPropertyByReference(refProperties,'PV-UNKNOWN')===null]
+];
+let workflowPass=0;for(const [n,ok] of workflowChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)workflowPass++;}
+console.log(`Evidence reference workflow: ${workflowPass}/${workflowChecks.length} PASS`);
+if(workflowPass!==workflowChecks.length)process.exit(1);
+
 if(refPass!==refChecks.length)process.exit(1);
 
 // LGD manual lookup behavior verification
