@@ -1,6 +1,7 @@
 // CI smoke verification
 const fs=require('fs'); const path=require('path'); const base=__dirname; const read=n=>fs.readFileSync(path.join(base,n),'utf8');
 const server=read('server.js'); const workflow=read('verification-workflow.js'); const front=fs.readFileSync(path.join(base,'..','frontend','index.html'),'utf8');
+const {findPropertyByReference}=require('./property-reference');
 const required=[
  ['verification workflow module',workflow.includes('buildVerificationCase')&&workflow.includes('buildWorkspace')],
  ['verification lifecycle',workflow.includes('OPEN')&&workflow.includes('IN_REVIEW')&&workflow.includes('VERIFIED')&&workflow.includes('CONFLICT')],
@@ -61,6 +62,19 @@ const required=[
 ,['buyer profile does not duplicate contact PII',!server.includes("buyer.contact=phone; buyer.email=email")]
 ]; let pass=0; for(const [n,ok] of required){console.log(`${ok?'PASS':'FAIL'}: ${n}`); if(ok)pass++;} console.log(`PropVeda v1.4.1 static smoke test: ${pass}/${required.length} PASS`); if(pass!==required.length)process.exit(1);
 
+
+
+// Canonical property-reference resolver behavior
+const refProperties=[{id:'internal-1',propertyId:'PV-TEST-001'},{id:'internal-2',propertyId:'PV-TEST-002'}];
+const refChecks=[
+ ['property lookup by internal id',findPropertyByReference(refProperties,'internal-1')?.id==='internal-1'],
+ ['property lookup by public reference',findPropertyByReference(refProperties,'PV-TEST-001')?.id==='internal-1'],
+ ['unknown property reference returns null',findPropertyByReference(refProperties,'PV-MISSING')===null],
+ ['blank property reference returns null',findPropertyByReference(refProperties,'   ')===null]
+];
+let refPass=0;for(const [n,ok] of refChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)refPass++;}
+console.log(`Property reference resolver: ${refPass}/${refChecks.length} PASS`);
+if(refPass!==refChecks.length)process.exit(1);
 
 // LGD manual lookup behavior verification
 const {buildLgdDirectoryLookup,connectorStatus}=require('./source-connectors');
