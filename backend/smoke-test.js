@@ -97,7 +97,8 @@ const decisionChecks=[
  ['recorded NOT_CHECKED evidence is not described as absent',titleNeed?.reason==='Evidence is recorded for this dimension but has not been verified.'],
  ['existing evidence IDs are carried into verification actions',titleAction?.type==='VERIFY_EXISTING_EVIDENCE'&&titleAction.evidenceIds.includes('ev_title_test')],
  ['PARTIALLY_VERIFIED evidence remains a required action',partialAction?.type==='COMPLETE_PARTIAL_VERIFICATION'&&partialDecision.whatNeedsVerification.some(x=>x.dimension==='TITLE'&&x.status==='PARTIALLY_VERIFIED')],
- ['dimensions with no evidence request collection',emptyTitle?.type==='COLLECT_EVIDENCE'&&emptyTitle.evidenceIds.length===0]
+ ['dimensions with no evidence request collection',emptyTitle?.type==='COLLECT_EVIDENCE'&&emptyTitle.evidenceIds.length===0],
+ ['partial verification takes precedence when unchecked evidence is also present',decisionIntelligence('prop_test',{id:'prop_test'},[{id:'ev_partial_mix',dimension:'TITLE',status:'PARTIALLY_VERIFIED',confidence:'LOW'},{id:'ev_unchecked_mix',dimension:'TITLE',status:'NOT_CHECKED',confidence:'UNKNOWN'}],testAssessment,{freshness:[],conflicts:{conflictCount:0}}).prioritizedActions.find(x=>x.dimension==='TITLE')?.type==='COMPLETE_PARTIAL_VERIFICATION']
 ];
 let decisionPass=0;for(const [n,ok] of decisionChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)decisionPass++;}
 console.log(`Decision intelligence evidence-state tests: ${decisionPass}/${decisionChecks.length} PASS`);
