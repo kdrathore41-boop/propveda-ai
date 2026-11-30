@@ -76,3 +76,23 @@ console.log(`LGD manual lookup behavior: ${lgdPass}/${lgdChecks.length} PASS`);
 if(lgdPass!==lgdChecks.length)process.exit(1);
 
 // ABPAS runtime evidence ingest verification
+
+// Property API public-ID regression assertions
+const propertyApiChecks=[
+ ['evidence list uses canonical property ID',server.includes("filter(e=>e.propertyId===p.id)")],
+ ['property intelligence resolves ID before lookup',server.includes("propertyIntelligence(p.id)")],
+ ['decision intelligence resolves ID before lookup',server.includes("buildDecisionIntelligence(p.id)")],
+ ['evidence intelligence uses canonical ID',server.includes("evidenceIntelligence(p.id)")],
+ ['evidence conflicts use canonical ID',server.includes("crossCheckEvidence(p.id)")],
+ ['evidence creation stores canonical ID',server.includes("propertyId: p.id, dimension: String(b.dimension)")],
+ ['verification filters canonical evidence records',server.includes("matches = rows.filter(e => e.propertyId === p.id)")],
+ ['assessment resolves ID before lookup',server.includes("res.json(assessment(p.id))")],
+ ['documents list resolves property ID',server.includes("filter(d=>d.propertyId===p.id)")],
+ ['GIS list resolves property ID',server.includes("filter(g=>g.propertyId===p.id)")],
+ ['report read resolves ID before generation',server.includes("const r=report(p.id)")],
+ ['snapshot detail resolves public property ID',server.includes("propertyId===p.id&&x.snapshotId===req.params.snapshotId")],
+ ['audit read resolves public property ID',server.includes("a.entityId===p.id || a.details?.propertyId===p.id")]
+];
+let propertyApiPass=0;for(const [n,ok] of propertyApiChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)propertyApiPass++;}
+console.log(`Property API reference checks: ${propertyApiPass}/${propertyApiChecks.length} PASS`);
+if(propertyApiPass!==propertyApiChecks.length)process.exit(1);
