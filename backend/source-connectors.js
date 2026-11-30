@@ -20,13 +20,13 @@ function parseAbpasLayoutHtml(html,p={}) {
   const parseCells=tr=>tr.split(/<\/tr>/i)[0].split(/<t[dh]\b[^>]*>/i).slice(1).map(x=>x.split(/<\/t[dh]>/i)[0].replace(/<[^>]+>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCharCode(parseInt(n,16))).replace(/\s+/g,' ').trim());
   const parsed=matches.map(parseCells);
   const rawHtml=String(html||'');
-  const titleMatch=rawHtml.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i);
-  const visibleText=rawHtml.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi,' ').replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/\\s+/g,' ').trim();
+  const titleMatch=rawHtml.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  const visibleText=rawHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,' ').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim();
   const responseDiagnostics={
-    pageTitle:titleMatch?titleMatch[1].replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim().slice(0,120):null,
+    pageTitle:titleMatch?titleMatch[1].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,120):null,
     bodyTextPreview:visibleText.slice(0,240),
-    scriptCount:(rawHtml.match(/<script\\b/gi)||[]).length,
-    formCount:(rawHtml.match(/<form\\b/gi)||[]).length,
+    scriptCount:(rawHtml.match(/<script\b/gi)||[]).length,
+    formCount:(rawHtml.match(/<form\b/gi)||[]).length,
     hasCaptchaSignal:/captcha|recaptcha|otp/i.test(visibleText),
     hasAccessDeniedSignal:/access denied|forbidden|blocked|request rejected/i.test(visibleText),
     hasJavaScriptShellSignal:/enable javascript|javascript is required|__next|ng-version/i.test(rawHtml)
