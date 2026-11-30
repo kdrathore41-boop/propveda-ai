@@ -6,8 +6,8 @@ function statusOf(items) {
   const s = new Set(items.map(x => x.status || 'NOT_CHECKED'));
   if (s.has('CONFLICTING')) return 'CONFLICTING';
   if (s.has('UNRESOLVED')) return 'UNRESOLVED';
-  if (s.has('NOT_CHECKED')) return 'NOT_CHECKED';
   if (s.has('PARTIALLY_VERIFIED')) return 'PARTIALLY_VERIFIED';
+  if (s.has('NOT_CHECKED')) return 'NOT_CHECKED';
   return 'VERIFIED';
 }
 
@@ -31,8 +31,8 @@ function decisionIntelligence(propertyId, property, evidence, assessment, eviden
     const status = statusOf(items);
     const confidence = confidenceOf(items);
     const freshness = (evidenceIntel.freshness || []).filter(x => items.some(e => e.id === x.evidenceId));
-    if (['CONFLICTING','UNRESOLVED'].includes(status)) unresolved.push({ dimension:d, status, confidence, reason:'Evidence requires resolution before relying on this dimension.', evidenceIds:items.map(x=>x.id) });
-    else if (status === 'NOT_CHECKED') unknown.push({ dimension:d, status, confidence, reason:'No evidence is currently recorded for this dimension.' });
+    if (['CONFLICTING','UNRESOLVED','PARTIALLY_VERIFIED'].includes(status)) unresolved.push({ dimension:d, status, confidence, reason:status === 'PARTIALLY_VERIFIED' ? 'Evidence is only partially verified; complete the remaining checks before relying on this dimension.' : 'Evidence requires resolution before relying on this dimension.', evidenceIds:items.map(x=>x.id) });
+    else if (status === 'NOT_CHECKED') unknown.push({ dimension:d, status, confidence, evidenceCount:items.length, evidenceIds:items.map(x=>x.id), reason:items.length ? 'Evidence is recorded for this dimension but has not been verified.' : 'No evidence is currently recorded for this dimension.' });
     else if (status === 'VERIFIED') verified.push({ dimension:d, status, confidence, evidenceIds:items.map(x=>x.id) });
     if (freshness.some(x => x.label === 'STALE')) stale.push({ dimension:d, reason:'At least one evidence record is stale.', evidenceIds:items.filter((_,i)=>freshness[i]?.label==='STALE').map(x=>x.id) });
   }
@@ -41,7 +41,9 @@ function decisionIntelligence(propertyId, property, evidence, assessment, eviden
   const add = (dimension, type, action, reason, evidenceIds=[]) => priorities.push({ priority: priorities.length + 1, dimension, type, action, reason, evidenceIds });
   for (const d of PRIORITY_ORDER) {
     const u = unresolved.find(x=>x.dimension===d); const n = unknown.find(x=>x.dimension===d); const s = stale.find(x=>x.dimension===d);
-    if (u) add(d,'RESOLVE_CONFLICT_OR_UNRESOLVED','Resolve and re-verify the relevant evidence before decision use.',u.reason,u.evidenceIds);
+    if (u && u.status === 'PARTIALLY_VERIFIED') add(d,'COMPLETE_PARTIAL_VERIFICATION','Complete the remaining verification checks and record the supporting source/reference.',u.reason,u.evidenceIds);
+    else if (u) add(d,'RESOLVE_CONFLICT_OR_UNRESOLVED','Resolve and re-verify the relevant evidence before decision use.',u.reason,u.evidenceIds);
+    else if (n && n.evidenceCount > 0) add(d,'VERIFY_EXISTING_EVIDENCE','Review the recorded evidence, confirm its source/reference, and explicitly verify it or mark it unresolved.',n.reason,n.evidenceIds);
     else if (n) add(d,'COLLECT_EVIDENCE','Collect authoritative evidence and record its source/reference before relying on this dimension.',n.reason);
     else if (s) add(d,'REFRESH_EVIDENCE','Refresh the relevant source record and re-check verification status.',s.reason,s.evidenceIds);
   }

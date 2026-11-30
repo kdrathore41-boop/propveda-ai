@@ -76,3 +76,30 @@ console.log(`LGD manual lookup behavior: ${lgdPass}/${lgdChecks.length} PASS`);
 if(lgdPass!==lgdChecks.length)process.exit(1);
 
 // ABPAS runtime evidence ingest verification
+
+
+// Decision intelligence evidence-state behavior tests
+const {decisionIntelligence}=require('./decision-intelligence');
+const testAssessment={decision:'HOLD'};
+const sampleEvidence=[
+ {id:'ev_title_test',dimension:'TITLE',status:'NOT_CHECKED',confidence:'UNKNOWN'},
+ {id:'ev_planning_test',dimension:'PLANNING',status:'NOT_CHECKED',confidence:'UNKNOWN'}
+];
+const sampleIntel={freshness:[{evidenceId:'ev_title_test',label:'AGING'},{evidenceId:'ev_planning_test',label:'AGING'}],conflicts:{conflictCount:0}};
+const sampleDecision=decisionIntelligence('prop_test',{id:'prop_test'},sampleEvidence,testAssessment,sampleIntel);
+const titleNeed=sampleDecision.whatNeedsVerification.find(x=>x.dimension==='TITLE');
+const titleAction=sampleDecision.prioritizedActions.find(x=>x.dimension==='TITLE');
+const partialDecision=decisionIntelligence('prop_test',{id:'prop_test'},[{id:'ev_partial_test',dimension:'TITLE',status:'PARTIALLY_VERIFIED',confidence:'LOW'}],testAssessment,{freshness:[],conflicts:{conflictCount:0}});
+const partialAction=partialDecision.prioritizedActions.find(x=>x.dimension==='TITLE');
+const emptyDecision=decisionIntelligence('prop_test',{id:'prop_test'},[],testAssessment,{freshness:[],conflicts:{conflictCount:0}});
+const emptyTitle=emptyDecision.prioritizedActions.find(x=>x.dimension==='TITLE');
+const decisionChecks=[
+ ['recorded NOT_CHECKED evidence is not described as absent',titleNeed?.reason==='Evidence is recorded for this dimension but has not been verified.'],
+ ['existing evidence IDs are carried into verification actions',titleAction?.type==='VERIFY_EXISTING_EVIDENCE'&&titleAction.evidenceIds.includes('ev_title_test')],
+ ['PARTIALLY_VERIFIED evidence remains a required action',partialAction?.type==='COMPLETE_PARTIAL_VERIFICATION'&&partialDecision.whatNeedsVerification.some(x=>x.dimension==='TITLE'&&x.status==='PARTIALLY_VERIFIED')],
+ ['dimensions with no evidence request collection',emptyTitle?.type==='COLLECT_EVIDENCE'&&emptyTitle.evidenceIds.length===0],
+ ['partial verification takes precedence when unchecked evidence is also present',decisionIntelligence('prop_test',{id:'prop_test'},[{id:'ev_partial_mix',dimension:'TITLE',status:'PARTIALLY_VERIFIED',confidence:'LOW'},{id:'ev_unchecked_mix',dimension:'TITLE',status:'NOT_CHECKED',confidence:'UNKNOWN'}],testAssessment,{freshness:[],conflicts:{conflictCount:0}}).prioritizedActions.find(x=>x.dimension==='TITLE')?.type==='COMPLETE_PARTIAL_VERIFICATION']
+];
+let decisionPass=0;for(const [n,ok] of decisionChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)decisionPass++;}
+console.log(`Decision intelligence evidence-state tests: ${decisionPass}/${decisionChecks.length} PASS`);
+if(decisionPass!==decisionChecks.length)process.exit(1);
