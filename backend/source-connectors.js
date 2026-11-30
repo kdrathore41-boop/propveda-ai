@@ -22,9 +22,12 @@ function parseAbpasLayoutHtml(html,p={}) {
   const header=parsed.find(c=>c.length>=6&&/s\.?no\.?|serial/i.test(c[0])&&/ulb/i.test(c[1])&&/colony/i.test(c[4])&&/layout/i.test(c[5]));
   if(!header) return {ok:false,error:'ABPAS_LAYOUT_RESPONSE_UNRECOGNIZED',parseStatus:'UNRECOGNIZED_HTML',matched:0,totalPublishedRows:null,records:[],diagnostics:{htmlLength:String(html||'').length,trRows:matches.length,headerRecognized:false},note:'The endpoint returned content, but the expected ABPAS Layout Search table could not be identified. Zero parsed rows must not be interpreted as zero published layouts.'};
   const rows=parsed.filter(c=>c.length>=6&&!/s\.?no\.?|serial/i.test(c[0])).map(c=>({sNo:c[0],ulb:c[1],zone:c[2],ward:c[3],colonyName:c[4],layoutName:c[5]}));
-  const q=String(p.colonyName||p.colony||p.layoutName||'').trim().toLowerCase();
-  const filtered=q?rows.filter(r=>[r.colonyName,r.layoutName].some(v=>String(v||'').toLowerCase().includes(q))):rows.slice(0,25);
-  return {ok:true,parseStatus:rows.length?'TABLE_PARSED':'VALID_EMPTY_TABLE',matched:filtered.length,totalPublishedRows:rows.length,records:filtered.slice(0,50),diagnostics:{htmlLength:String(html||'').length,trRows:matches.length,headerRecognized:true},note:'ABPAS public layout table was recognized. Records are source observations and require property-specific reconciliation.'};
+  const filters={ulb:p.ulb||p.ULB,zone:p.zone,ward:p.ward,colonyName:p.colonyName||p.colony,layoutName:p.layoutName};
+  const normalized=Object.fromEntries(Object.entries(filters).filter(([,v])=>v!==undefined&&v!==null&&String(v).trim()!=='').map(([k,v])=>[k,String(v).trim().toLowerCase()]));
+  const filtered=rows.filter(r=>Object.entries(normalized).every(([k,v])=>String(r[k]||'').trim().toLowerCase().includes(v)));
+  const hasFilters=Object.keys(normalized).length>0;
+  const visible=hasFilters?filtered:rows.slice(0,25);
+  return {ok:true,parseStatus:rows.length?'TABLE_PARSED':'VALID_EMPTY_TABLE',matched:filtered.length,totalPublishedRows:rows.length,appliedFilters:normalized,records:visible.slice(0,50),diagnostics:{htmlLength:String(html||'').length,trRows:matches.length,headerRecognized:true},note:'ABPAS public layout table was recognized. Records are source observations and require property-specific reconciliation.'};
 }
 async function fetchAbpasLayoutRuntime(p={}) {
   const url='https://abpas.mpurban.gov.in/LayoutSketch';
