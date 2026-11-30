@@ -96,3 +96,12 @@ const propertyApiChecks=[
 let propertyApiPass=0;for(const [n,ok] of propertyApiChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)propertyApiPass++;}
 console.log(`Property API reference checks: ${propertyApiPass}/${propertyApiChecks.length} PASS`);
 if(propertyApiPass!==propertyApiChecks.length)process.exit(1);
+
+const remainingAliasChecks=[
+ ['document creation resolves public property ID',server.includes("app.post('/api/properties/:id/documents'")&&server.includes("const p=findPropertyByReference(req.params.id)")],
+ ['GIS creation resolves public property ID',server.includes("app.post('/api/properties/:id/gis'")&&server.includes("const p=findPropertyByReference(req.params.id)")],
+ ['GIS distance resolves public property ID',server.includes("app.post('/api/properties/:id/gis/distance'")&&server.includes("const p=findPropertyByReference(req.params.id)")]
+];
+let remainingAliasPass=0;for(const [n,ok] of remainingAliasChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)remainingAliasPass++;}
+console.log(`Remaining public-reference checks: ${remainingAliasPass}/${remainingAliasChecks.length} PASS`);
+if(remainingAliasPass!==remainingAliasChecks.length)process.exit(1);
