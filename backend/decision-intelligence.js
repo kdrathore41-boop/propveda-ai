@@ -31,7 +31,7 @@ function decisionIntelligence(propertyId, property, evidence, assessment, eviden
     const status = statusOf(items);
     const confidence = confidenceOf(items);
     const freshness = (evidenceIntel.freshness || []).filter(x => items.some(e => e.id === x.evidenceId));
-    if (['CONFLICTING','UNRESOLVED'].includes(status)) unresolved.push({ dimension:d, status, confidence, reason:'Evidence requires resolution before relying on this dimension.', evidenceIds:items.map(x=>x.id) });
+    if (['CONFLICTING','UNRESOLVED','PARTIALLY_VERIFIED'].includes(status)) unresolved.push({ dimension:d, status, confidence, reason:status === 'PARTIALLY_VERIFIED' ? 'Evidence is only partially verified; complete the remaining checks before relying on this dimension.' : 'Evidence requires resolution before relying on this dimension.', evidenceIds:items.map(x=>x.id) });
     else if (status === 'NOT_CHECKED') unknown.push({ dimension:d, status, confidence, reason:'No evidence is currently recorded for this dimension.' });
     else if (status === 'VERIFIED') verified.push({ dimension:d, status, confidence, evidenceIds:items.map(x=>x.id) });
     if (freshness.some(x => x.label === 'STALE')) stale.push({ dimension:d, reason:'At least one evidence record is stale.', evidenceIds:items.filter((_,i)=>freshness[i]?.label==='STALE').map(x=>x.id) });
