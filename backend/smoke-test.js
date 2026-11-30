@@ -23,7 +23,12 @@ const required=[
  ['frontend workspace panel',front.includes('Human Review Workspace')&&front.includes('Verification Workflow')],
  ['frontend workspace loader',front.includes('loadVerificationWorkspace()')&&front.includes('/verification-workspace')]
 ,
-['buyer data layer',server.includes("buyers.json")&&server.includes("ensureDataFile('buyers')")],
+['partial verification blocks PROCEED decisions',server.includes("['NOT_CHECKED','UNRESOLVED','CONFLICTING','PARTIALLY_VERIFIED'].includes(r.status)")],
+ ['partial verification appears in property gaps',server.includes("statuses.some(x => ['UNRESOLVED','CONFLICTING','PARTIALLY_VERIFIED'].includes(x))")],
+ ['partial verification appears in decision intelligence',read('decision-intelligence.js').includes("['CONFLICTING','UNRESOLVED','PARTIALLY_VERIFIED'].includes(status)")],
+ ['partial verification blocks transaction readiness',read('transaction-readiness.js').includes("['UNRESOLVED','CONFLICTING','NOT_CHECKED','PARTIALLY_VERIFIED'].includes(e.status)")],
+ ['partial verification is open in evidence graph',read('evidence-graph.js').includes("['UNRESOLVED','CONFLICTING','NOT_CHECKED','PARTIALLY_VERIFIED'].includes(v.status)")],
+ ['buyer data layer',server.includes("buyers.json")&&server.includes("ensureDataFile('buyers')")],
 ['natural language discovery parser',server.includes('parseBuyerQuery')&&server.includes('/api/buyers/query')],
 ['discovery endpoint',server.includes("app.get('/api/discovery'")],
 ['matching explain endpoint',server.includes("app.post('/api/matching/explain'")],

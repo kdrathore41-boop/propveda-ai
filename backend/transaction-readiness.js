@@ -9,7 +9,7 @@ function buildTransactionReadiness({ property, evidence, documents, gis, buyerAs
   for (const d of DIMENSIONS) {
     const items = evidenceByDimension[d];
     const verified = items.filter(e => e.status === 'VERIFIED').length;
-    const unresolvedCount = items.filter(e => ['UNRESOLVED','CONFLICTING','NOT_CHECKED'].includes(e.status)).length;
+    const unresolvedCount = items.filter(e => ['UNRESOLVED','CONFLICTING','NOT_CHECKED','PARTIALLY_VERIFIED'].includes(e.status)).length;
     let state = 'NOT_CHECKED';
     if (unresolved.has(d) || unresolvedCount) state = 'REQUIRES_VERIFICATION';
     else if (verified) state = 'SUPPORTED';
