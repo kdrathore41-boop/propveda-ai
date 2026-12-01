@@ -1,4 +1,6 @@
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const { createApiSecurityGuard } = require('./api-security');
 function run(method, path, authorized, query = {}) {
   let nextCalled = false; let statusCode = null; let payload = null;
@@ -43,5 +45,21 @@ const cases = [
  ['portfolio compare read blocked',!run('GET','/api/portfolio/compare',false).nextCalled],
  ['authorized private read allowed',run('GET','/api/reports/report_1',true).nextCalled]
 ];
+cases.push(
+  ['property timeline read blocked',!run('GET','/api/properties/p1/timeline',false).nextCalled],
+  ['evidence watchtower read blocked',!run('GET','/api/properties/p1/evidence-watchtower',false).nextCalled],
+  ['decision reassessment read blocked',!run('GET','/api/properties/p1/decision-reassessment',false).nextCalled],
+  ['action orchestration read blocked',!run('GET','/api/properties/p1/action-orchestration',false).nextCalled],
+  ['verification case detail read blocked',!run('GET','/api/properties/p1/verification-cases/case_1',false).nextCalled],
+  ['provenance read blocked',!run('GET','/api/properties/p1/provenance',false).nextCalled],
+  ['snapshot collection read blocked',!run('GET','/api/properties/p1/snapshots',false).nextCalled],
+  ['evidence intelligence read blocked',!run('GET','/api/properties/p1/evidence/intelligence',false).nextCalled],
+  ['evidence conflicts read blocked',!run('GET','/api/properties/p1/evidence/conflicts',false).nextCalled],
+  ['source check read blocked',!run('GET','/api/properties/p1/source-check/MP_BHULEKH',false).nextCalled]
+);
+const serverSource = fs.readFileSync(path.join(__dirname,'server.js'),'utf8');
+cases.push(['API security guard mounted at root to preserve full request path',
+  serverSource.includes('app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));') &&
+  !serverSource.includes("app.use('/api', createApiSecurityGuard")]);
 for (const [name, ok] of cases) { console.log((ok?'PASS: ':'FAIL: ')+name); assert.ok(ok,name); }
-console.log('API security guard tests: 36/36 PASS');
+console.log('API security guard tests: '+cases.length+'/'+cases.length+' PASS');
