@@ -5,7 +5,7 @@
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
-    "smoke": "node smoke-test.js && node scheme-evidence-graph-test.js"
+    "smoke": "node smoke-test.js && node scheme-evidence-graph-test.js && node decision-gate-test.js"
   },
   "engines": {
     "node": ">=18"
