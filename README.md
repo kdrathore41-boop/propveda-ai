@@ -50,6 +50,8 @@ PropVeda AI is an evidence-first **Property Intelligence Platform**. It is desig
 
 - `GET /api/schemes/jda-scheme-6-sanjeevni-nagar/evidence-graph`
 - Returns the scheme node, recorded evidence, source checks and open verification gaps.
+- The scheme node exposes `schemeLevelVerification`, `developmentStatusEvidenceStatus`, `individualPlotVerification` and `buyDecision` so consumers can display provenance and decision limits together.
+- Missing optional evidence, source-check or gap arrays are handled as empty collections by the graph builder; malformed records without a scheme identity are rejected.
 - The current Sanjeevni Nagar entry is based on a user-provided transcription and is marked `RECORDED_NOT_INDEPENDENTLY_VERIFIED` with LOW confidence.
 - The graph currently reports 2 unavailable source checks and 6 open verification gaps.
 - Scheme-level information does **not** verify an individual plot, its khasra mapping, allotment, title or ownership. Individual plot verification remains `NOT_STARTED`.
