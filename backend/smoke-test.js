@@ -136,7 +136,7 @@ if(evidenceSyncPass!==evidenceSyncChecks.length)process.exit(1);
 
 
 // ABPAS runtime fetch must distinguish a valid empty table from an unrecognized response.
-const {parseAbpasLayoutHtml,extractAbpasClientRouteCandidates}=require('./source-connectors');
+const {parseAbpasLayoutHtml,extractAbpasClientRouteCandidates,extractAbpasRequestCandidates}=require('./source-connectors');
 const abpasHeader='<table><tr><th>S.No</th><th>Ulb</th><th>Zone</th><th>Ward</th><th>Colony Name</th><th>Layout Name</th></tr>';
 const abpasParsed=parseAbpasLayoutHtml(abpasHeader+'<tr><td>1</td><td>JABALPUR</td><td>2</td><td>4</td><td>TEST COLONY</td><td>TEST LAYOUT.pdf</td></tr></table>');
 const abpasEmpty=parseAbpasLayoutHtml(abpasHeader+'<tr><td colspan="6">No data available</td></tr></table>');
@@ -168,9 +168,12 @@ if(abpasRealPass!==abpasRealNameChecks.length)process.exit(1);
 if(abpasPass!==abpasChecks.length)process.exit(1);
 
 const abpasBundleRoutes=extractAbpasClientRouteCandidates('const a="/api/layout/search";const b="/api/colony/list?token=hidden";const c="/assets/logo.svg";');
+const abpasRequestCandidates=extractAbpasRequestCandidates('const page="/layout-update";fetch("/api/layout/search",{method:"GET"});axios.post("/layout-update",payload);fetch("https://evil.example/api/layout",{method:"GET"});');
 const abpasBundleChecks=[
  ['ABPAS bundle inspection extracts only route-like API candidates',abpasBundleRoutes.includes('/api/layout/search')&&abpasBundleRoutes.includes('/api/colony/list')&&!abpasBundleRoutes.some(x=>x.includes('?'))],
- ['ABPAS bundle inspection excludes unrelated asset paths',!abpasBundleRoutes.includes('/assets/logo.svg')]
+ ['ABPAS bundle inspection excludes unrelated asset paths',!abpasBundleRoutes.includes('/assets/logo.svg')],
+ ['ABPAS request diagnostics distinguish request calls from page-route strings',abpasRequestCandidates.some(x=>x.path==='/api/layout/search'&&x.method==='FETCH')&&abpasRequestCandidates.some(x=>x.path==='/layout-update'&&x.method==='POST')],
+ ['ABPAS request diagnostics exclude cross-origin requests',!abpasRequestCandidates.some(x=>x.path.includes('evil.example'))]
 ];
 let abpasBundlePass=0;for(const [n,ok] of abpasBundleChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)abpasBundlePass++;}
 console.log(`ABPAS client bundle route diagnostics: ${abpasBundlePass}/${abpasBundleChecks.length} PASS`);
