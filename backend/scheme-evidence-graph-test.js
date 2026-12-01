@@ -32,4 +32,18 @@ assert(graph.nodes.some(node => node.type === 'EVIDENCE' && node.meta.sourceType
 assert(graph.principles.includes('NO EVIDENCE is not NEGATIVE EVIDENCE.'));
 assert(!graph.principles.some(text => /ownership verified|title verified/i.test(text)));
 
+// Defensive input checks: invalid records fail clearly; optional collections may be absent.
+assert.throws(() => buildSchemeEvidenceGraph(null), /valid scheme research record/i);
+assert.throws(() => buildSchemeEvidenceGraph({ recordId: 'missing-scheme' }), /valid scheme research record/i);
+const minimalGraph = buildSchemeEvidenceGraph({ recordId: 'minimal', scheme: { schemeNumber: 'X', name: 'Test Scheme' } });
+assert.strictEqual(minimalGraph.summary.evidenceCount, 0);
+assert.strictEqual(minimalGraph.summary.openVerificationGaps, 0);
+assert.strictEqual(minimalGraph.summary.unavailableSourceCount, 0);
+assert.strictEqual(minimalGraph.summary.individualPlotVerification, 'NOT_STARTED');
+
+// Building the graph must not modify the source research record.
+const beforeBuild = JSON.stringify(record);
+buildSchemeEvidenceGraph(record);
+assert.strictEqual(JSON.stringify(record), beforeBuild);
+
 console.log('JDA scheme evidence graph tests: PASS');
