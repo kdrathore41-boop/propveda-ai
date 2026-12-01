@@ -12,6 +12,8 @@ const required=[
  ['workflow imported',server.includes("require('./verification-workflow')")],
  ['workflow health module',server.includes('verification_case_workspace')],
  ['workspace endpoint',server.includes('/api/properties/:id/verification-workspace')],
+ ['JDA scheme evidence graph route uses graph builder',server.includes("app.get('/api/schemes/:schemeId/evidence-graph'")&&server.includes('buildSchemeEvidenceGraph(record)')],
+ ['JDA scheme graph route restricts known scheme IDs',server.includes("jda-scheme-6-sanjeevni-nagar")&&server.includes("jda_scheme_6_research")&&server.includes("Scheme research record not found")],
  ['case create endpoint',server.includes('/api/properties/:id/verification-cases')],
  ['case start endpoint',server.includes('/verification-cases/:caseId/start')],
  ['case result endpoint',server.includes('/verification-cases/:caseId/result')],
