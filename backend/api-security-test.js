@@ -22,7 +22,19 @@ const cases = [
  ['buyer-specific discovery blocked',!run('GET','/api/discovery',false,{buyerId:'buyer_1'}).nextCalled],
  ['public discovery without buyer ID allowed',run('GET','/api/discovery',false,{}).nextCalled],
  ['automation queue read blocked',!run('GET','/api/automation/queue',false).nextCalled],
+ ['buyer activity read blocked',!run('GET','/api/buyers/buyer_1/activity',false).nextCalled],
+ ['CRM contacts read blocked',!run('GET','/api/crm/users',false).nextCalled],
+ ['consultations read blocked',!run('GET','/api/consultations',false).nextCalled],
+ ['CRM events read blocked',!run('GET','/api/crm/events',false).nextCalled],
+ ['property evidence read blocked',!run('GET','/api/properties/p1/evidence',false).nextCalled],
+ ['property documents read blocked',!run('GET','/api/properties/p1/documents',false).nextCalled],
+ ['property GIS read blocked',!run('GET','/api/properties/p1/gis',false).nextCalled],
+ ['property report read blocked',!run('GET','/api/properties/p1/report',false).nextCalled],
+ ['verification workspace read blocked',!run('GET','/api/properties/p1/verification-workspace',false).nextCalled],
+ ['snapshot compare read blocked',!run('GET','/api/properties/p1/snapshots/compare',false).nextCalled],
+ ['source check execution read blocked',!run('GET','/api/properties/p1/source-check/MP_BHULEKH',false).nextCalled],
+ ['public scheme graph remains readable',run('GET','/api/schemes/jda-scheme-6-sanjeevni-nagar/evidence-graph',false).nextCalled],
  ['authorized private read allowed',run('GET','/api/reports/report_1',true).nextCalled]
 ];
 for (const [name, ok] of cases) { console.log((ok?'PASS: ':'FAIL: ')+name); assert.ok(ok,name); }
-console.log('API security guard tests: 16/16 PASS');
+console.log('API security guard tests: 29/29 PASS');
