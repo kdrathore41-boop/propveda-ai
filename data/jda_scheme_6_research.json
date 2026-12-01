@@ -1,0 +1,70 @@
+{
+  "recordId": "jda_scheme_6_sanjeevni_nagar",
+  "recordType": "SCHEME_LEVEL_RESEARCH",
+  "jurisdiction": {
+    "authority": "Jabalpur Development Authority",
+    "city": "Jabalpur",
+    "state": "Madhya Pradesh",
+    "country": "India"
+  },
+  "scheme": {
+    "schemeNumber": "6",
+    "name": "Sanjeevni Nagar",
+    "date": "1972-09-08",
+    "areaAcres": 132.47,
+    "developmentStatus": "Fully developed and transferred to Municipal Corporation",
+    "listedUses": [
+      "Residential buildings",
+      "Plots",
+      "Shopping centres",
+      "Educational plots",
+      "Hospitals"
+    ]
+  },
+  "evidence": [
+    {
+      "id": "jda_scheme_register_user_transcription",
+      "dimension": "SCHEME_IDENTITY",
+      "source": "JDA transferred-schemes page, as transcribed by the user in this conversation",
+      "sourceType": "USER_PROVIDED_TRANSCRIPTION",
+      "status": "RECORDED_NOT_INDEPENDENTLY_VERIFIED",
+      "confidence": "LOW",
+      "notes": "The user supplied the exact scheme row. The original page or a downloadable official record has not yet been captured in this repository."
+    }
+  ],
+  "sourceChecks": [
+    {
+      "source": "MP Town Planning legacy Jabalpur page",
+      "url": "http://mptownplan.gov.in/plan_jabalpur.html",
+      "observedResult": "HTTP 404.0 reported by user",
+      "status": "UNAVAILABLE"
+    },
+    {
+      "source": "Other previously shared JDA and Town Planning map/PDF links",
+      "observedResult": "HTTP 404 or old record reported by user",
+      "status": "UNAVAILABLE_OR_STALE",
+      "notes": "Do not treat these links as usable evidence. Exact URLs were not retained here because the user reported several different links with the same failure."
+    }
+  ],
+  "verificationGaps": [
+    "Original approved layout plan",
+    "Plot-wise layout and plot numbering",
+    "Original khasra numbers and khasra-to-plot mapping",
+    "Individual plot allotment and lease records",
+    "Transfer and mutation history",
+    "Documented transfer of scheme assets to Jabalpur Municipal Corporation"
+  ],
+  "nextAction": {
+    "owner": "User / JDA Planning Section",
+    "action": "Contact JDA Planning Section during office hours and ask whether the original approved layout and plot-wise records are available digitally or for inspection.",
+    "status": "PENDING_OFFICE_HOURS",
+    "paymentOrRti": "Do not file RTI or pay fees until availability is confirmed."
+  },
+  "decision": {
+    "schemeLevel": "PARTIAL",
+    "individualPlotVerification": "NOT_STARTED",
+    "buyDecision": "NOT_ASSESSED",
+    "rule": "A scheme-level entry does not verify ownership, boundaries, land use, or title of any individual plot."
+  },
+  "updatedAt": "2026-12-01"
+}
