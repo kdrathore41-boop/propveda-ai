@@ -43,8 +43,8 @@ function parseAbpasLayoutHtml(html,p={}) {
   return {ok:true,parseStatus:rows.length?'TABLE_PARSED':'VALID_EMPTY_TABLE',matched:hasFilters?filtered.length:rows.length,totalPublishedRows:rows.length,appliedFilters:normalized,records:visible.slice(0,50),diagnostics:{htmlLength:rawHtml.length,trRows:matches.length,headerRecognized:true,...responseDiagnostics},note:'ABPAS public layout table was recognized. Records are source observations and require property-specific reconciliation.'};
 }
 function extractAbpasClientRouteCandidates(bundle='') {
-  const strings=[...String(bundle).matchAll(/["']([^"'\\\\]{1,240})["']/g)].map(m=>m[1]);
-  return [...new Set(strings.filter(s=>/^(?:https?:\\/\\/[^/]+)?\\/(?:api|layout|layouts|colony|colonies|search|report|ward|ulb)(?:[/?#._-]|$)/i.test(s)&&/layout|colony|search|report|ward|ulb|api/i.test(s)).map(s=>s.split(/[?#]/)[0]).slice(0,40))];
+  const strings=[...String(bundle).matchAll(/["']([^"']{1,240})["']/g)].map(m=>m[1]).filter(s=>!s.includes('\\'));
+  return [...new Set(strings.filter(s=>/^\/(?:api|layout|layouts|colony|colonies|search|report|ward|ulb)(?:[/?#._-]|$)/i.test(s)&&/layout|colony|search|report|ward|ulb|api/i.test(s)).map(s=>s.split(/[?#]/)[0]).slice(0,40))];
 }
 async function fetchAbpasLayoutRuntime(p={}) {
   const url='https://abpas.mpurban.gov.in/LayoutSketch';
