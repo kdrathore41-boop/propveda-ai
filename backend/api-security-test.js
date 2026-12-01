@@ -73,5 +73,9 @@ const serverSource = fs.readFileSync(path.join(__dirname,'server.js'),'utf8');
 cases.push(['API security guard mounted at root to preserve full request path',
   serverSource.includes('app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));') &&
   !serverSource.includes("app.use('/api', createApiSecurityGuard")]);
+cases.push(['lead rate limiter uses trusted proxy IP, not spoofable raw header',
+  serverSource.includes("app.set('trust proxy', 1);") &&
+  serverSource.includes("const ip=String(req.ip||req.socket.remoteAddress||'unknown');") &&
+  !serverSource.includes("req.headers['x-forwarded-for']")]);
 for (const [name, ok] of cases) { console.log((ok?'PASS: ':'FAIL: ')+name); assert.ok(ok,name); }
 console.log('API security guard tests: '+cases.length+'/'+cases.length+' PASS');
