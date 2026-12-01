@@ -18,8 +18,8 @@ function createApiSecurityGuard({ isAuthorized, publicWritePaths = ['/api/public
   const publicPaths = new Set(publicWritePaths.map(path => String(path).toLowerCase()));
   return function apiSecurityGuard(req, res, next) {
     const requestPath = String(req.path || '');
-    if (!/^\\/api\\//i.test(requestPath)) return next();
-    const normalizedPath = requestPath.replace(/\\/+$/, '').toLowerCase();
+    if (!/^\/api\//i.test(requestPath)) return next();
+    const normalizedPath = requestPath.replace(/\/+$/, '').toLowerCase();
     const method = String(req.method || '').toUpperCase();
     const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
     const isPrivateRead = method === 'GET' && (privateReadPaths.some(pattern => pattern.test(normalizedPath)) || (normalizedPath === '/api/discovery' && Boolean(req.query?.buyerId)));
