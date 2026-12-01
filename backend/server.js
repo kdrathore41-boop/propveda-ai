@@ -47,8 +47,8 @@ const files = {
   lead_submissions: path.join(DATA, 'lead_submissions.json')
 };
 
-const corsOrigin = process.env.CORS_ORIGIN || '*';
-const corsOptions = { origin: corsOrigin.includes(',') ? corsOrigin.split(',').map(x => x.trim()).filter(Boolean) : corsOrigin };
+const corsOrigin = String(process.env.CORS_ORIGIN || '').trim();
+const corsOptions = { origin: corsOrigin ? (corsOrigin.includes(',') ? corsOrigin.split(',').map(x => x.trim()).filter(Boolean) : corsOrigin) : false };
 app.use(cors(corsOptions));
 app.disable('x-powered-by');
 app.use((req,res,next)=>{ res.setHeader('X-Content-Type-Options','nosniff'); res.setHeader('X-Frame-Options','SAMEORIGIN'); res.setHeader('Referrer-Policy','strict-origin-when-cross-origin'); next(); });
