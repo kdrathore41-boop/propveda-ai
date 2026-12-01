@@ -17,6 +17,11 @@ assert.strictEqual(graph.summary.unavailableSourceCount, 2);
 assert.strictEqual(graph.summary.openVerificationGaps, 6);
 assert.strictEqual(graph.summary.verificationStatus, 'PARTIAL');
 assert.strictEqual(graph.summary.individualPlotVerification, 'NOT_STARTED');
+const schemeNode = graph.nodes.find(node => node.type === 'SCHEME');
+assert.strictEqual(schemeNode.meta.schemeLevelVerification, 'PARTIAL');
+assert.strictEqual(schemeNode.meta.developmentStatusEvidenceStatus, 'RECORDED_NOT_INDEPENDENTLY_VERIFIED');
+assert.strictEqual(schemeNode.meta.individualPlotVerification, 'NOT_STARTED');
+assert.strictEqual(schemeNode.meta.buyDecision, 'NOT_ASSESSED');
 
 const nodeIds = new Set(graph.nodes.map(node => node.id));
 for (const edge of graph.edges) {
