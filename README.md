@@ -36,6 +36,7 @@ PropVeda AI is an evidence-first **Property Intelligence Platform**. It is desig
 - `GET /api/readiness`
 - `GET /api/properties/:id/intelligence`
 - `GET /api/properties/:id/verification-workspace`
+- `GET /api/schemes/:schemeId/evidence-graph` (scheme-level evidence only; not individual-plot ownership verification)
 - `GET /api/buyers/:buyerId`
 - `POST /api/buyers`
 - `POST /api/buyers/query`
