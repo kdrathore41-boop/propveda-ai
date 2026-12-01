@@ -16,6 +16,7 @@ const { buildTransactionReadiness } = require('./transaction-readiness');
 const { buildPortfolio, comparePortfolio } = require('./portfolio-intelligence');
 const { buildScenarioIntelligence } = require('./scenario-intelligence');
 const { buildEvidenceGraph } = require('./evidence-graph');
+const { buildSchemeEvidenceGraph } = require('./scheme-evidence-graph');
 const { buildWatchtower } = require('./evidence-watchtower');
 const { buildDecisionReassessment } = require('./decision-reassessment');
 const { buildActionOrchestration } = require('./action-orchestration');
@@ -385,6 +386,17 @@ app.post('/api/properties/:id/action-orchestration/:actionId/status', (req,res) 
   const rows=read('actions'); const row=rows.find(x=>x.propertyId===p.id && x.id===req.params.actionId); if(!row) return res.status(404).json({error:'Action not found'});
   const status=String(req.body?.status||'').toUpperCase(); if(!VALID_ACTION_STATUS.includes(status)) return res.status(400).json({error:'Invalid action status'});
   row.status=status; row.updatedAt=new Date().toISOString(); if(status==='COMPLETED') row.completedAt=row.updatedAt; write('actions',rows); audit('ACTION_STATUS_UPDATED',p.id,{actionId:row.id,status}); res.json(row);
+});
+
+app.get('/api/schemes/:schemeId/evidence-graph', (req,res) => {
+  const allowed = new Set(['jda-scheme-6-sanjeevni-nagar', 'jda_scheme_6_research']);
+  if (!allowed.has(String(req.params.schemeId || '').toLowerCase())) {
+    return res.status(404).json({ error: 'Scheme research record not found' });
+  }
+  const recordPath = path.join(DATA, 'jda_scheme_6_research.json');
+  if (!fs.existsSync(recordPath)) return res.status(404).json({ error: 'Scheme research record not found' });
+  const record = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
+  res.json(buildSchemeEvidenceGraph(record));
 });
 
 app.get('/api/properties/:id/evidence-graph', (req,res) => {
