@@ -14,7 +14,11 @@ function buildSchemeEvidenceGraph(record) {
       authority: record.jurisdiction?.authority || null,
       areaAcres: record.scheme.areaAcres ?? null,
       developmentStatus: record.scheme.developmentStatus || null,
-      recordType: record.recordType || 'SCHEME_LEVEL_RESEARCH'
+      recordType: record.recordType || 'SCHEME_LEVEL_RESEARCH',
+      schemeLevelVerification: record.decision?.schemeLevel || 'NOT_ASSESSED',
+      developmentStatusEvidenceStatus: (Array.isArray(record.evidence) ? record.evidence : []).find(item => item.dimension === 'SCHEME_IDENTITY')?.status || 'NO_EVIDENCE',
+      individualPlotVerification: record.decision?.individualPlotVerification || 'NOT_STARTED',
+      buyDecision: record.decision?.buyDecision || 'NOT_ASSESSED'
     }
   }];
   const edges = [];
