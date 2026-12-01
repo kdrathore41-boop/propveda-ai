@@ -87,5 +87,10 @@ cases.push(
   ['normalized public buyer intake remains available',run('POST','/API/public/buyer-leads/',false).nextCalled],
   ['uppercase buyer-specific discovery remains protected',!run('GET','/API/discovery',false,{buyerId:'buyer_1'}).nextCalled]
 );
+cases.push(
+  ['HEAD request to private property evidence is blocked',!run('HEAD','/api/properties/p1/evidence',false).nextCalled],
+  ['HEAD request to private portfolio intelligence is blocked',!run('HEAD','/api/portfolio/intelligence',false).nextCalled],
+  ['HEAD request to buyer-specific discovery is blocked',!run('HEAD','/api/discovery',false,{buyerId:'buyer_1'}).nextCalled]
+);
 for (const [name, ok] of cases) { console.log((ok?'PASS: ':'FAIL: ')+name); assert.ok(ok,name); }
 console.log('API security guard tests: '+cases.length+'/'+cases.length+' PASS');
