@@ -34,7 +34,7 @@ Registered government/public sources are connector scaffolds unless an authorize
 The JSON data layer is suitable for an MVP/demo workflow, not concurrent production workloads. Before production customer use, migrate persistence to a transactional database, implement authentication/authorization, rate limiting, backups, audit controls and monitoring.
 
 ## Current verification note
-Static source checks: **30/30 PASS**. Live runtime was not verified in the packaging environment because dependency installation timed out. After deployment, confirm `/api/health`, `/api/readiness`, the frontend, buyer discovery, and a sample property intelligence route from the deployed service.
+GitHub Actions backend checks on `main` have passed, including Node.js syntax validation and the backend smoke suite (API security, dashboard admin-auth, decision-gate, and scheme evidence-graph checks). This confirms the committed code passed CI; it does **not** confirm the live Render runtime. After deployment, confirm `/api/health`, `/api/readiness`, the frontend, public buyer discovery, and an authenticated property-intelligence route from the deployed service.
 
 ## Public buyer lead intake and notifications
 - Public form: /buyer-intake.html
