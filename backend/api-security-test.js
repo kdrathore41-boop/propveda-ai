@@ -77,5 +77,9 @@ cases.push(['lead rate limiter uses trusted proxy IP, not spoofable raw header',
   serverSource.includes("app.set('trust proxy', 1);") &&
   serverSource.includes("const ip=String(req.ip||req.socket.remoteAddress||'unknown');") &&
   !serverSource.includes("req.headers['x-forwarded-for']")]);
+cases.push(['admin token comparison checks UTF-8 byte lengths before timing-safe comparison',
+  serverSource.includes("Buffer.from(String(process.env.LEAD_ADMIN_TOKEN || ''), 'utf8')") &&
+  serverSource.includes('supplied.length === expected.length') &&
+  serverSource.includes('timingSafeEqual(supplied, expected)')]);
 for (const [name, ok] of cases) { console.log((ok?'PASS: ':'FAIL: ')+name); assert.ok(ok,name); }
 console.log('API security guard tests: '+cases.length+'/'+cases.length+' PASS');
