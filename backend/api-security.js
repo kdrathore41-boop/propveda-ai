@@ -4,7 +4,13 @@ const PRIVATE_READ_PATHS = [
   /^\/api\/crm\/users\/[^/]+\/interests$/,
   /^\/api\/reports\/[^/]+$/,
   /^\/api\/properties\/[^/]+\/audit$/,
-  /^\/api\/automation\/queue$/
+  /^\/api\/automation\/queue$/,
+  /^\/api\/buyers\/[^/]+\/activity$/,
+  /^\/api\/crm\/users$/,
+  /^\/api\/consultations$/,
+  /^\/api\/crm\/events$/,
+  /^\/api\/properties\/[^/]+\/(?:audit|timeline|evidence-watchtower|decision-reassessment|action-orchestration|verification-workspace|verification-cases(?:\/[^/]+(?:\/start|\/result)?)?|provenance|snapshots(?:\/compare|\/[^/]+)?|evidence(?:\/intelligence|\/conflicts)?|documents|gis|report|transaction-readiness|assessment)$/,
+  /^\/api\/properties\/[^/]+\/source-check\/[^/]+$/
 ];
 
 function createApiSecurityGuard({ isAuthorized, publicWritePaths = ['/api/public/buyer-leads'], privateReadPaths = PRIVATE_READ_PATHS }) {
