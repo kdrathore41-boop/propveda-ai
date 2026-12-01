@@ -698,10 +698,10 @@ app.get('/api/crm/events', (req,res) => { if(!leadAdminAuthorized(req)) return r
 // Public buyer lead intake. Contact details are accepted only with explicit callback consent.
 const leadRateBuckets = new Map();
 function leadAdminAuthorized(req) {
-  const expected = String(process.env.LEAD_ADMIN_TOKEN || '');
-  const supplied = String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  return Boolean(expected && supplied && supplied.length === expected.length &&
-    require('crypto').timingSafeEqual(Buffer.from(supplied), Buffer.from(expected)));
+  const expected = Buffer.from(String(process.env.LEAD_ADMIN_TOKEN || ''), 'utf8');
+  const supplied = Buffer.from(String(req.get('authorization') || '').replace(/^Bearer\\s+/i, ''), 'utf8');
+  return Boolean(expected.length && supplied.length === expected.length &&
+    require('crypto').timingSafeEqual(supplied, expected));
 }
 function cleanLeadText(value, max=120) { return String(value || '').trim().replace(/\s+/g, ' ').slice(0, max); }
 function leadQualification(b) {
