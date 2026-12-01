@@ -216,8 +216,8 @@ function assessment(propertyId) {
       risks[d] = { status, confidence, evidenceCount: rows.length };
     }
   }
-  const unresolved = Object.values(risks).filter(r => ['NOT_CHECKED','UNRESOLVED','CONFLICTING'].includes(r.status)).length;
-  const decision = unresolved === 0 ? 'PROCEED' : unresolved <= 2 ? 'PROCEED_AFTER_VERIFICATION' : unresolved <= 4 ? 'REVIEW_NEGOTIATE' : 'HOLD';
+  const { evaluateAssessmentDecision } = require('./decision-gate');
+  const { unresolved, decision } = evaluateAssessmentDecision(risks);
   return { propertyId, generatedAt: new Date().toISOString(), dimensions: risks, decision, principle: 'NO EVIDENCE ≠ NEGATIVE EVIDENCE' };
 }
 
