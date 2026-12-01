@@ -39,7 +39,7 @@ function parseAbpasLayoutHtml(html,p={}) {
   const filtered=rows.filter(r=>Object.entries(normalized).every(([k,v])=>String(r[k]||'').trim().toLowerCase().includes(v)));
   const hasFilters=Object.keys(normalized).length>0;
   const visible=hasFilters?filtered:rows.slice(0,25);
-  return {ok:true,parseStatus:rows.length?'TABLE_PARSED':'VALID_EMPTY_TABLE',matched:filtered.length,totalPublishedRows:rows.length,appliedFilters:normalized,records:visible.slice(0,50),diagnostics:{htmlLength:rawHtml.length,trRows:matches.length,headerRecognized:true,...responseDiagnostics},note:'ABPAS public layout table was recognized. Records are source observations and require property-specific reconciliation.'};
+  return {ok:true,parseStatus:rows.length?'TABLE_PARSED':'VALID_EMPTY_TABLE',matched:hasFilters?filtered.length:rows.length,totalPublishedRows:rows.length,appliedFilters:normalized,records:visible.slice(0,50),diagnostics:{htmlLength:rawHtml.length,trRows:matches.length,headerRecognized:true,...responseDiagnostics},note:'ABPAS public layout table was recognized. Records are source observations and require property-specific reconciliation.'};
 }
 async function fetchAbpasLayoutRuntime(p={}) {
   const url='https://abpas.mpurban.gov.in/LayoutSketch';
