@@ -56,8 +56,8 @@
 <script>
 if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {})); }
 let property=null,user=null,adminToken='';
-function setAdminToken(){const field=document.getElementById('adminTokenInput');adminToken=String(field?.value||'').trim();document.getElementById('adminAuthStatus').textContent=adminToken?'Token loaded in memory. Protected API access will be attempted.':'Enter the Render admin token.';if(field)field.value='';}
-function clearAdminToken(){adminToken='';const field=document.getElementById('adminTokenInput');if(field)field.value='';document.getElementById('adminAuthStatus').textContent='Admin access locked. Public information remains available.';}
+function setAdminToken(){const field=document.getElementById('adminTokenInput');adminToken=String(field?.value||'').trim();document.getElementById('adminAuthStatus').textContent=adminToken?'Token loaded in memory. Loading protected dashboard data…':'Enter the Render admin token.';if(field)field.value='';if(adminToken){loadAll();loadPortfolio();}}
+function clearAdminToken(){adminToken='';const field=document.getElementById('adminTokenInput');if(field)field.value='';document.getElementById('adminAuthStatus').textContent='Admin access locked. Reloading to clear previously displayed private data.';window.location.reload();}
 async function j(u,o={}){const headers={...(o.headers||{})};if(adminToken)headers.Authorization='Bearer '+adminToken;const r=await fetch(u,{...o,headers});const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d}
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function pct(s){return s==='VERIFIED'?100:s==='PARTIALLY_VERIFIED'?65:s==='UNRESOLVED'?35:s==='CONFLICTING'?20:0}
