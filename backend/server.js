@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 10000;
 const ROOT = path.join(__dirname, '..');
 const DATA = path.join(ROOT, 'data');
@@ -748,7 +749,7 @@ app.post('/api/public/buyer-leads', async (req,res) => {
   const b=req.body||{};
   // Honeypot field for simple bot filtering.
   if (String(b.website||'').trim()) return res.status(202).json({accepted:true,message:'Thank you. Your request has been received.'});
-  const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'unknown').split(',')[0].trim();
+  const ip=String(req.ip||req.socket.remoteAddress||'unknown');
   const now=Date.now(), prior=(leadRateBuckets.get(ip)||[]).filter(t=>now-t<60*60*1000);
   if(prior.length>=8) return res.status(429).json({error:'Too many submissions. Please try again later.'});
   prior.push(now); leadRateBuckets.set(ip,prior);
