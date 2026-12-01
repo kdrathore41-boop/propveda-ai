@@ -3,7 +3,8 @@ const PRIVATE_READ_PATHS = [
   /^\/api\/buyers\/[^/]+\/matches$/,
   /^\/api\/crm\/users\/[^/]+\/interests$/,
   /^\/api\/reports\/[^/]+$/,
-  /^\/api\/properties\/[^/]+\/audit$/
+  /^\/api\/properties\/[^/]+\/audit$/,
+  /^\/api\/automation\/queue$/
 ];
 
 function createApiSecurityGuard({ isAuthorized, publicWritePaths = ['/api/public/buyer-leads'], privateReadPaths = PRIVATE_READ_PATHS }) {
@@ -11,7 +12,7 @@ function createApiSecurityGuard({ isAuthorized, publicWritePaths = ['/api/public
   return function apiSecurityGuard(req, res, next) {
     const method = String(req.method || '').toUpperCase();
     const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
-    const isPrivateRead = method === 'GET' && privateReadPaths.some(pattern => pattern.test(req.path));
+    const isPrivateRead = method === 'GET' && (privateReadPaths.some(pattern => pattern.test(req.path)) || (req.path === '/api/discovery' && Boolean(req.query?.buyerId)));
     if (isWrite && publicPaths.has(req.path)) return next();
     if (!isWrite && !isPrivateRead) return next();
     if (isAuthorized(req)) return next();
