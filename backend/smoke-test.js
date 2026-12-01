@@ -136,7 +136,7 @@ if(evidenceSyncPass!==evidenceSyncChecks.length)process.exit(1);
 
 
 // ABPAS runtime fetch must distinguish a valid empty table from an unrecognized response.
-const {parseAbpasLayoutHtml}=require('./source-connectors');
+const {parseAbpasLayoutHtml,extractAbpasClientRouteCandidates}=require('./source-connectors');
 const abpasHeader='<table><tr><th>S.No</th><th>Ulb</th><th>Zone</th><th>Ward</th><th>Colony Name</th><th>Layout Name</th></tr>';
 const abpasParsed=parseAbpasLayoutHtml(abpasHeader+'<tr><td>1</td><td>JABALPUR</td><td>2</td><td>4</td><td>TEST COLONY</td><td>TEST LAYOUT.pdf</td></tr></table>');
 const abpasEmpty=parseAbpasLayoutHtml(abpasHeader+'<tr><td colspan="6">No data available</td></tr></table>');
@@ -166,3 +166,12 @@ console.log(`ABPAS JDA name and count regression tests: ${abpasRealPass}/${abpas
 if(abpasRealPass!==abpasRealNameChecks.length)process.exit(1);
 
 if(abpasPass!==abpasChecks.length)process.exit(1);
+
+const abpasBundleRoutes=extractAbpasClientRouteCandidates('const a="/api/layout/search";const b="/api/colony/list?token=hidden";const c="/assets/logo.svg";');
+const abpasBundleChecks=[
+ ['ABPAS bundle inspection extracts only route-like API candidates',abpasBundleRoutes.includes('/api/layout/search')&&abpasBundleRoutes.includes('/api/colony/list')&&!abpasBundleRoutes.some(x=>x.includes('?'))],
+ ['ABPAS bundle inspection excludes unrelated asset paths',!abpasBundleRoutes.includes('/assets/logo.svg')]
+];
+let abpasBundlePass=0;for(const [n,ok] of abpasBundleChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)abpasBundlePass++;}
+console.log(`ABPAS client bundle route diagnostics: ${abpasBundlePass}/${abpasBundleChecks.length} PASS`);
+if(abpasBundlePass!==abpasBundleChecks.length)process.exit(1);
