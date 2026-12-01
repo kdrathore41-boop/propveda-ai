@@ -1,4 +1,5 @@
 const PRIVATE_READ_PATHS = [
+  /^\/api\/portfolio\/(?:intelligence|compare)$/,
   /^\/api\/buyers\/[^/]+$/,
   /^\/api\/buyers\/[^/]+\/matches$/,
   /^\/api\/crm\/users\/[^/]+\/interests$/,
@@ -9,7 +10,7 @@ const PRIVATE_READ_PATHS = [
   /^\/api\/crm\/users$/,
   /^\/api\/consultations$/,
   /^\/api\/crm\/events$/,
-  /^\/api\/properties\/[^/]+\/(?:audit|timeline|evidence-watchtower|decision-reassessment|action-orchestration|verification-workspace|verification-cases(?:\/[^/]+(?:\/start|\/result)?)?|provenance|snapshots(?:\/compare|\/[^/]+)?|evidence(?:\/intelligence|\/conflicts)?|documents|gis|report|transaction-readiness|assessment)$/,
+  /^\/api\/properties\/[^/]+\/(?:audit|timeline|evidence-graph|scenario-intelligence|intelligence|decision-intelligence|transaction-readiness|assessment|documents|gis|report|evidence-watchtower|decision-reassessment|action-orchestration|verification-workspace|verification-cases(?:\/[^/]+(?:\/start|\/result)?)?|provenance|snapshots(?:\/compare|\/[^/]+)?|evidence(?:\/intelligence|\/conflicts)?|documents|gis|report|transaction-readiness|assessment)$/,
   /^\/api\/properties\/[^/]+\/source-check\/[^/]+$/
 ];
 
