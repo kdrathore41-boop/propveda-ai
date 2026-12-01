@@ -81,5 +81,11 @@ cases.push(['admin token comparison checks UTF-8 byte lengths before timing-safe
   serverSource.includes("Buffer.from(String(process.env.LEAD_ADMIN_TOKEN || ''), 'utf8')") &&
   serverSource.includes('supplied.length === expected.length') &&
   serverSource.includes('timingSafeEqual(supplied, expected)')]);
+cases.push(
+  ['uppercase API path cannot bypass private-read protection',!run('GET','/API/properties/p1/evidence',false).nextCalled],
+  ['trailing slash cannot bypass private-read protection',!run('GET','/api/properties/p1/evidence/',false).nextCalled],
+  ['normalized public buyer intake remains available',run('POST','/API/public/buyer-leads/',false).nextCalled],
+  ['uppercase buyer-specific discovery remains protected',!run('GET','/API/discovery',false,{buyerId:'buyer_1'}).nextCalled]
+);
 for (const [name, ok] of cases) { console.log((ok?'PASS: ':'FAIL: ')+name); assert.ok(ok,name); }
 console.log('API security guard tests: '+cases.length+'/'+cases.length+' PASS');
