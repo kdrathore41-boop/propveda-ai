@@ -57,6 +57,18 @@ cases.push(
   ['evidence conflicts read blocked',!run('GET','/api/properties/p1/evidence/conflicts',false).nextCalled],
   ['source check read blocked',!run('GET','/api/properties/p1/source-check/MP_BHULEKH',false).nextCalled]
 );
+const priorAdminToken = process.env.LEAD_ADMIN_TOKEN;
+delete process.env.LEAD_ADMIN_TOKEN;
+const missingAdminToken = run('GET','/api/reports/report_1',false);
+process.env.LEAD_ADMIN_TOKEN = 'configured-test-secret';
+const invalidAdminToken = run('GET','/api/reports/report_1',false);
+if (priorAdminToken === undefined) delete process.env.LEAD_ADMIN_TOKEN;
+else process.env.LEAD_ADMIN_TOKEN = priorAdminToken;
+cases.push(
+  ['non-API requests bypass API security guard',run('POST','/contact',false).nextCalled],
+  ['missing admin token fails closed with 503',missingAdminToken.statusCode===503],
+  ['invalid admin token rejected with 401',invalidAdminToken.statusCode===401]
+);
 const serverSource = fs.readFileSync(path.join(__dirname,'server.js'),'utf8');
 cases.push(['API security guard mounted at root to preserve full request path',
   serverSource.includes('app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));') &&
