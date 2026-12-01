@@ -1,9 +1,9 @@
 const assert = require('assert');
 const { createApiSecurityGuard } = require('./api-security');
-function run(method, path, authorized) {
+function run(method, path, authorized, query = {}) {
   let nextCalled = false; let statusCode = null; let payload = null;
   const middleware = createApiSecurityGuard({ isAuthorized: () => authorized });
-  middleware({ method, path }, { status(code) { statusCode = code; return this; }, json(body) { payload = body; return this; } }, () => { nextCalled = true; });
+  middleware({ method, path, query }, { status(code) { statusCode = code; return this; }, json(body) { payload = body; return this; } }, () => { nextCalled = true; });
   return { nextCalled, statusCode, payload };
 }
 const cases = [
@@ -19,7 +19,10 @@ const cases = [
  ['CRM interests read blocked',!run('GET','/api/crm/users/user_1/interests',false).nextCalled],
  ['report read blocked',!run('GET','/api/reports/report_1',false).nextCalled],
  ['property audit read blocked',!run('GET','/api/properties/property_1/audit',false).nextCalled],
+ ['buyer-specific discovery blocked',!run('GET','/api/discovery',false,{buyerId:'buyer_1'}).nextCalled],
+ ['public discovery without buyer ID allowed',run('GET','/api/discovery',false,{}).nextCalled],
+ ['automation queue read blocked',!run('GET','/api/automation/queue',false).nextCalled],
  ['authorized private read allowed',run('GET','/api/reports/report_1',true).nextCalled]
 ];
 for (const [name, ok] of cases) { console.log((ok?'PASS: ':'FAIL: ')+name); assert.ok(ok,name); }
-console.log('API security guard tests: 13/13 PASS');
+console.log('API security guard tests: 16/16 PASS');
