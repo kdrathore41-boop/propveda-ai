@@ -24,6 +24,7 @@ const required=[
  ['audit verification result',server.includes('VERIFICATION_RESULT_RECORDED')],
  ['frontend workspace panel',front.includes('Human Review Workspace')&&front.includes('Verification Workflow')],
  ['JDA Scheme 6 dashboard panel',front.includes('JDA Scheme 6 · Sanjeevni Nagar')&&front.includes('schemeGraphSummary')],
+ ['dashboard labels overview metrics as current-property-only and separates scheme research',front.includes('केवल चुनी हुई Current Property के आँकड़े हैं')&&front.includes('Scheme-level Research panel')],
  ['JDA Scheme 6 dashboard loads evidence API',front.includes("loadSchemeEvidenceGraph()")&&front.includes("/api/schemes/jda-scheme-6-sanjeevni-nagar/evidence-graph")],
  ['JDA dashboard displays verification limits',front.includes('Individual plot verification')&&front.includes('NO EVIDENCE is not NEGATIVE EVIDENCE.')],
  ['JDA dashboard renders recorded evidence source, status, confidence and notes',front.includes('Recorded evidence')&&front.includes('n.meta?.sourceType')&&front.includes('n.meta?.confidence')&&front.includes('n.meta?.notes')],
