@@ -37,3 +37,11 @@ Please confirm whether the following records exist and whether they are availabl
 ## Suggested opening request
 
 "I am researching JDA Scheme No. 6, Sanjeevni Nagar. I would like to know whether the original approved scheme layout, plot-wise plan, khasra mapping and transfer/handover records are available for inspection or certified copies. Please guide me to the correct record section and the official procedure."
+
+## JDA contact details (official website)
+
+- Office: Block No. 7A, JDA Building, Marhatal, Jabalpur.
+- Office phone: 0761-2402832.
+- Email listed on the official contact page: ceojda@gmail.com.
+- Before visiting, call and ask for the Planning Section / custodian of old Scheme No. 6 records, and confirm the appropriate office hours. The website does not publish verified section-specific hours.
+- Source: https://jdajabalpur.org/Web/contact
