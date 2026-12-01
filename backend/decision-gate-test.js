@@ -1,0 +1,14 @@
+const assert = require('assert');
+const { evaluateAssessmentDecision } = require('./decision-gate');
+const dimensions = ['TITLE','LEGAL','FINANCIAL','PLANNING','INFRASTRUCTURE','WATER','DOCUMENT','PROJECT'];
+const allVerified = Object.fromEntries(dimensions.map(d => [d, { status:'VERIFIED' }]));
+assert.deepStrictEqual(evaluateAssessmentDecision(allVerified), { unresolved:0, decision:'PROCEED' });
+const partial = { ...allVerified, TITLE:{ status:'PARTIALLY_VERIFIED' } };
+assert.deepStrictEqual(evaluateAssessmentDecision(partial), { unresolved:1, decision:'PROCEED_AFTER_VERIFICATION' });
+const partialEverywhere = Object.fromEntries(dimensions.map(d => [d, { status:'PARTIALLY_VERIFIED' }]));
+assert.deepStrictEqual(evaluateAssessmentDecision(partialEverywhere), { unresolved:8, decision:'HOLD' });
+const notChecked = { ...allVerified, LEGAL:{ status:'NOT_CHECKED' } };
+assert.notStrictEqual(evaluateAssessmentDecision(notChecked).decision, 'PROCEED');
+const conflict = { ...allVerified, TITLE:{ status:'CONFLICTING' } };
+assert.notStrictEqual(evaluateAssessmentDecision(conflict).decision, 'PROCEED');
+console.log('Decision gate regression tests: 5/5 PASS');
