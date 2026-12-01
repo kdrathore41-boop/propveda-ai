@@ -1,0 +1,30 @@
+// Focused tests for the JDA scheme-level evidence graph.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const { buildSchemeEvidenceGraph } = require('./scheme-evidence-graph');
+
+const recordPath = path.join(__dirname, '..', 'data', 'jda_scheme_6_research.json');
+const record = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
+const graph = buildSchemeEvidenceGraph(record);
+
+assert.strictEqual(graph.schemeId, 'jda_scheme_6_sanjeevni_nagar');
+assert.strictEqual(graph.schemeReference, '6');
+assert.strictEqual(graph.summary.nodeCount, graph.nodes.length);
+assert.strictEqual(graph.summary.edgeCount, graph.edges.length);
+assert.strictEqual(graph.summary.evidenceCount, 1);
+assert.strictEqual(graph.summary.unavailableSourceCount, 2);
+assert.strictEqual(graph.summary.openVerificationGaps, 6);
+assert.strictEqual(graph.summary.verificationStatus, 'PARTIAL');
+assert.strictEqual(graph.summary.individualPlotVerification, 'NOT_STARTED');
+
+const nodeIds = new Set(graph.nodes.map(node => node.id));
+for (const edge of graph.edges) {
+  assert(nodeIds.has(edge.from), `Missing edge source node: ${edge.from}`);
+  assert(nodeIds.has(edge.to), `Missing edge target node: ${edge.to}`);
+}
+assert(graph.nodes.some(node => node.type === 'EVIDENCE' && node.meta.sourceType === 'USER_PROVIDED_TRANSCRIPTION'));
+assert(graph.principles.includes('NO EVIDENCE is not NEGATIVE EVIDENCE.'));
+assert(!graph.principles.some(text => /ownership verified|title verified/i.test(text)));
+
+console.log('JDA scheme evidence graph tests: PASS');
