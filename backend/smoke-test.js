@@ -23,6 +23,9 @@ const required=[
  ['audit case creation',server.includes('VERIFICATION_CASE_CREATED')],
  ['audit verification result',server.includes('VERIFICATION_RESULT_RECORDED')],
  ['frontend workspace panel',front.includes('Human Review Workspace')&&front.includes('Verification Workflow')],
+ ['JDA Scheme 6 dashboard panel',front.includes('JDA Scheme 6 · Sanjeevni Nagar')&&front.includes('schemeGraphSummary')],
+ ['JDA Scheme 6 dashboard loads evidence API',front.includes("loadSchemeEvidenceGraph()")&&front.includes("/api/schemes/jda-scheme-6-sanjeevni-nagar/evidence-graph")],
+ ['JDA dashboard displays verification limits',front.includes('Individual plot verification')&&front.includes('NO EVIDENCE is not NEGATIVE EVIDENCE.')],
  ['frontend workspace loader',front.includes('loadVerificationWorkspace()')&&front.includes('/verification-workspace')]
 ,
 ['buyer data layer',server.includes("buyers.json")&&server.includes("ensureDataFile('buyers')")],
