@@ -151,4 +151,16 @@ const abpasChecks=[
 ];
 let abpasPass=0;for(const [n,ok] of abpasChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)abpasPass++;}
 console.log(`ABPAS parser diagnostics tests: ${abpasPass}/${abpasChecks.length} PASS`);
+
+const abpasJdaHtml=abpasHeader+'<tr><td>1</td><td>JABALPUR</td><td>2</td><td>18</td><td>JDA SCHEME NO. 6</td><td>JDA SCHEME NO. 6</td></tr><tr><td>2</td><td>JABALPUR</td><td>2</td><td>19</td><td>JDA SCHEME NO. 7</td><td>JDA SCHEME NO. 7</td></tr></table>';
+const abpasJdaFiltered=parseAbpasLayoutHtml(abpasJdaHtml,{ulb:'JABALPUR',colonyName:'JDA SCHEME NO. 6',layoutName:'JDA SCHEME NO. 6'});
+const abpasUnfiltered=parseAbpasLayoutHtml(abpasJdaHtml);
+const abpasRealNameChecks=[
+ ['ABPAS JDA Scheme No. 6 fixture matches both Colony and Layout names',abpasJdaFiltered.ok&&abpasJdaFiltered.matched===1&&abpasJdaFiltered.records[0].colonyName==='JDA SCHEME NO. 6'&&abpasJdaFiltered.records[0].layoutName==='JDA SCHEME NO. 6'],
+ ['ABPAS unfiltered preview reports total matched rows rather than zero',abpasUnfiltered.ok&&abpasUnfiltered.matched===2&&abpasUnfiltered.totalPublishedRows===2&&abpasUnfiltered.records.length===2]
+];
+let abpasRealPass=0;for(const [n,ok] of abpasRealNameChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)abpasRealPass++;}
+console.log(`ABPAS JDA name and count regression tests: ${abpasRealPass}/${abpasRealNameChecks.length} PASS`);
+if(abpasRealPass!==abpasRealNameChecks.length)process.exit(1);
+
 if(abpasPass!==abpasChecks.length)process.exit(1);
