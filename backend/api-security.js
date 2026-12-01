@@ -22,7 +22,7 @@ function createApiSecurityGuard({ isAuthorized, publicWritePaths = ['/api/public
     const normalizedPath = requestPath.replace(/\/+$/, '').toLowerCase();
     const method = String(req.method || '').toUpperCase();
     const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
-    const isPrivateRead = method === 'GET' && (privateReadPaths.some(pattern => pattern.test(normalizedPath)) || (normalizedPath === '/api/discovery' && Boolean(req.query?.buyerId)));
+    const isPrivateRead = ['GET', 'HEAD'].includes(method) && (privateReadPaths.some(pattern => pattern.test(normalizedPath)) || (normalizedPath === '/api/discovery' && Boolean(req.query?.buyerId)));
     if (isWrite && publicPaths.has(normalizedPath)) return next();
     if (!isWrite && !isPrivateRead) return next();
     if (isAuthorized(req)) return next();
