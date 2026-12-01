@@ -15,13 +15,15 @@ const PRIVATE_READ_PATHS = [
 ];
 
 function createApiSecurityGuard({ isAuthorized, publicWritePaths = ['/api/public/buyer-leads'], privateReadPaths = PRIVATE_READ_PATHS }) {
-  const publicPaths = new Set(publicWritePaths);
+  const publicPaths = new Set(publicWritePaths.map(path => String(path).toLowerCase()));
   return function apiSecurityGuard(req, res, next) {
-    if (!String(req.path || '').startsWith('/api/')) return next();
+    const requestPath = String(req.path || '');
+    if (!/^\\/api\\//i.test(requestPath)) return next();
+    const normalizedPath = requestPath.replace(/\\/+$/, '').toLowerCase();
     const method = String(req.method || '').toUpperCase();
     const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
-    const isPrivateRead = method === 'GET' && (privateReadPaths.some(pattern => pattern.test(req.path)) || (req.path === '/api/discovery' && Boolean(req.query?.buyerId)));
-    if (isWrite && publicPaths.has(req.path)) return next();
+    const isPrivateRead = method === 'GET' && (privateReadPaths.some(pattern => pattern.test(normalizedPath)) || (normalizedPath === '/api/discovery' && Boolean(req.query?.buyerId)));
+    if (isWrite && publicPaths.has(normalizedPath)) return next();
     if (!isWrite && !isPrivateRead) return next();
     if (isAuthorized(req)) return next();
     const configured = Boolean(String(process.env.LEAD_ADMIN_TOKEN || '').trim());
