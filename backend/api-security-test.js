@@ -34,7 +34,14 @@ const cases = [
  ['snapshot compare read blocked',!run('GET','/api/properties/p1/snapshots/compare',false).nextCalled],
  ['source check execution read blocked',!run('GET','/api/properties/p1/source-check/MP_BHULEKH',false).nextCalled],
  ['public scheme graph remains readable',run('GET','/api/schemes/jda-scheme-6-sanjeevni-nagar/evidence-graph',false).nextCalled],
+ ['property evidence graph read blocked',!run('GET','/api/properties/p1/evidence-graph',false).nextCalled],
+ ['scenario intelligence read blocked',!run('GET','/api/properties/p1/scenario-intelligence',false).nextCalled],
+ ['property intelligence read blocked',!run('GET','/api/properties/p1/intelligence',false).nextCalled],
+ ['decision intelligence read blocked',!run('GET','/api/properties/p1/decision-intelligence',false).nextCalled],
+ ['transaction readiness read blocked',!run('GET','/api/properties/p1/transaction-readiness',false).nextCalled],
+ ['portfolio intelligence read blocked',!run('GET','/api/portfolio/intelligence',false).nextCalled],
+ ['portfolio compare read blocked',!run('GET','/api/portfolio/compare',false).nextCalled],
  ['authorized private read allowed',run('GET','/api/reports/report_1',true).nextCalled]
 ];
 for (const [name, ok] of cases) { console.log((ok?'PASS: ':'FAIL: ')+name); assert.ok(ok,name); }
-console.log('API security guard tests: 29/29 PASS');
+console.log('API security guard tests: 36/36 PASS');
