@@ -26,6 +26,9 @@ const required=[
  ['JDA Scheme 6 dashboard panel',front.includes('JDA Scheme 6 · Sanjeevni Nagar')&&front.includes('schemeGraphSummary')],
  ['JDA Scheme 6 dashboard loads evidence API',front.includes("loadSchemeEvidenceGraph()")&&front.includes("/api/schemes/jda-scheme-6-sanjeevni-nagar/evidence-graph")],
  ['JDA dashboard displays verification limits',front.includes('Individual plot verification')&&front.includes('NO EVIDENCE is not NEGATIVE EVIDENCE.')],
+ ['JDA dashboard renders recorded evidence source, status, confidence and notes',front.includes('Recorded evidence')&&front.includes('n.meta?.sourceType')&&front.includes('n.meta?.confidence')&&front.includes('n.meta?.notes')],
+ ['JDA dashboard renders source-check outcomes and pending gaps',front.includes('Source checks')&&front.includes('n.meta?.observedResult')&&front.includes('Open verification gaps')],
+ ['JDA dashboard escapes evidence and source-check text before HTML rendering',front.includes("esc(n.meta?.notes||'No supporting note recorded.')")&&front.includes("esc(n.meta?.observedResult||'No result recorded')")],
  ['frontend workspace loader',front.includes('loadVerificationWorkspace()')&&front.includes('/verification-workspace')]
 ,
 ['buyer data layer',server.includes("buyers.json")&&server.includes("ensureDataFile('buyers')")],
