@@ -53,7 +53,7 @@ app.disable('x-powered-by');
 app.use((req,res,next)=>{ res.setHeader('X-Content-Type-Options','nosniff'); res.setHeader('X-Frame-Options','SAMEORIGIN'); res.setHeader('Referrer-Policy','strict-origin-when-cross-origin'); next(); });
 app.use(express.json({ limit: '1mb' }));
 const { createApiSecurityGuard } = require('./api-security');
-app.use('/api', createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));
+app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));
 app.use(express.static(FRONTEND));
 
 function read(name) { return JSON.parse(fs.readFileSync(files[name], 'utf8')); }
