@@ -1,0 +1,16 @@
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const html = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'index.html'), 'utf8');
+const checks = [
+  ['admin token input exists', html.includes('id="adminTokenInput"')],
+  ['unlock control exists', html.includes('onclick="setAdminToken()"')],
+  ['lock control exists', html.includes('onclick="clearAdminToken()"')],
+  ['token held in page memory', html.includes("adminToken=''")],
+  ['authorization header attached centrally', html.includes("headers.Authorization='Bearer '+adminToken")],
+  ['existing request headers preserved', html.includes("const headers={...(o.headers||{})}")],
+  ['request options preserved', html.includes('fetch(u,{...o,headers})')],
+  ['no persistent browser storage for admin token', !/localStorage|sessionStorage/.test(html)]
+];
+for (const [name, ok] of checks) { console.log((ok ? 'PASS: ' : 'FAIL: ') + name); assert.ok(ok, name); }
+console.log('Dashboard admin-auth UI checks: 8/8 PASS');
