@@ -92,5 +92,8 @@ cases.push(
   ['HEAD request to private portfolio intelligence is blocked',!run('HEAD','/api/portfolio/intelligence',false).nextCalled],
   ['HEAD request to buyer-specific discovery is blocked',!run('HEAD','/api/discovery',false,{buyerId:'buyer_1'}).nextCalled]
 );
+cases.push(['CORS is disabled by default unless a trusted origin is configured',
+  serverSource.includes("const corsOrigin = String(process.env.CORS_ORIGIN || '').trim();") &&
+  serverSource.includes(': false };')]);
 for (const [name, ok] of cases) { console.log((ok?'PASS: ':'FAIL: ')+name); assert.ok(ok,name); }
 console.log('API security guard tests: '+cases.length+'/'+cases.length+' PASS');
