@@ -46,6 +46,31 @@ function extractAbpasClientRouteCandidates(bundle='') {
   const strings=[...String(bundle).matchAll(/["']([^"']{1,240})["']/g)].map(m=>m[1]).filter(s=>!s.includes('\\'));
   return [...new Set(strings.filter(s=>/^\/(?:api|layout|layouts|colony|colonies|search|report|ward|ulb)(?:[/?#._-]|$)/i.test(s)&&/layout|colony|search|report|ward|ulb|api/i.test(s)).map(s=>s.split(/[?#]/)[0]).slice(0,40))];
 }
+function extractAbpasRequestCandidates(bundle='') {
+  const source=String(bundle||''), found=[];
+  const pattern=/(fetch|axios\.(get|post|put|delete|patch)|\.open)\s*\(\s*(['"\u0060])([^'"\u0060]{1,300})\3/gi;
+  for(const m of source.matchAll(pattern)){
+    const raw=m[4].trim();
+    if(!raw||raw.includes('$'+'{')||raw.startsWith('//')) continue;
+    let path='';
+    try{
+      if(/^https?:\/\//i.test(raw)){
+        const parsed=new URL(raw);
+        if(parsed.origin!=='https://abpas.mpurban.gov.in') continue;
+        path=parsed.pathname;
+      }else if(raw.startsWith('/')) path=raw.split(/[?#]/)[0];
+      else if(/^(?:api|layout|layouts|colony|colonies|search|report|ward|ulb)(?:[/?#._-]|$)/i.test(raw)) path='/'+raw.split(/[?#]/)[0];
+      else continue;
+    }catch(_){continue;}
+    if(!/api|layout|colony|search|report|ward|ulb/i.test(path)) continue;
+    const call=String(m[1]).toLowerCase();
+    const method=call.startsWith('axios.')?call.slice(6).toUpperCase():call==='fetch'?'FETCH':'XHR';
+    found.push({method,path:path.slice(0,240)});
+    if(found.length>=25) break;
+  }
+  const seen=new Set();
+  return found.filter(x=>{const key=x.method+' '+x.path;if(seen.has(key))return false;seen.add(key);return true;});
+}
 async function fetchAbpasLayoutRuntime(p={}) {
   const url='https://abpas.mpurban.gov.in/LayoutSketch';
   const response=await fetch(url,{headers:{'accept':'text/html,application/xhtml+xml','user-agent':'Mozilla/5.0','accept-language':'en-IN,en;q=0.9','referer':'https://abpas.mpurban.gov.in/'},signal:AbortSignal.timeout(15000)});
@@ -59,7 +84,7 @@ async function fetchAbpasLayoutRuntime(p={}) {
       if(assetUrl.origin!==new URL(url).origin) throw new Error('ABPAS_SCRIPT_ORIGIN_MISMATCH');
       const asset=await fetch(assetUrl,{headers:{'accept':'application/javascript,text/javascript,*/*','user-agent':'Mozilla/5.0','referer':url},signal:AbortSignal.timeout(10000)});
       const bundle=asset.ok?await asset.text():'';
-      clientBundleDiagnostics={url:assetUrl.pathname,httpStatus:asset.status,contentType:asset.headers.get('content-type')||null,bundleLength:bundle.length,routeCandidates:asset.ok?extractAbpasClientRouteCandidates(bundle):[],note:'Bounded route-like string candidates only; no cookies, tokens, form values or full bundle are returned.'};
+      clientBundleDiagnostics={url:assetUrl.pathname,httpStatus:asset.status,contentType:asset.headers.get('content-type')||null,bundleLength:bundle.length,routeCandidates:asset.ok?extractAbpasClientRouteCandidates(bundle):[],requestCandidates:asset.ok?extractAbpasRequestCandidates(bundle):[],note:'Bounded route-like string candidates only; no cookies, tokens, form values or full bundle are returned.'};
     }catch(error){clientBundleDiagnostics={ok:false,error:String(error.message||error)};}
   }
   return {sourceKey:'MP_ABPAS',url,finalUrl:response.url||url,contentType:response.headers.get('content-type')||null,observedAt:new Date().toISOString(),method:'PUBLIC_HTML_RUNTIME_FETCH',httpStatus:response.status,query:String(p.colonyName||p.colony||p.layoutName||'').trim().toLowerCase(),...(clientBundleDiagnostics?{clientBundleDiagnostics}:{}),...parsed};
@@ -143,4 +168,4 @@ function buildWaterLookup(p={}){const district=p.district||'Jabalpur',location=p
 function connectorStatus(){return Object.entries(CONNECTORS).map(([key,c])=>{const e=Boolean(AUTHORIZED_ENDPOINTS[key]);const source=getSource(key);const runtimePublicFetch=Boolean(source?.runtimePublicFetch);return{key,registered:true,mode:c.mode,source:source?.name||key,automatedFetch:e,runtimePublicFetch,endpointConfigured:e,status:e?'AUTHORIZED_READY':runtimePublicFetch?'RUNTIME_PUBLIC_FETCH_READY':key==='MP_LGD_DIRECTORY'?'PUBLIC_MANUAL_LOOKUP_AVAILABLE':key==='MP_BHULEKH'?'PUBLIC_CITIZEN_ROUTE_AVAILABLE':key==='MP_SAMPADA'||key==='MP_RERA'||key==='MP_ABPAS'?'CITIZEN_SEARCH_AVAILABLE':key==='MP_REVENUE_CASES'?'PUBLIC_CASE_SERVICE_AVAILABLE':'PUBLIC_DOCUMENT_ROUTE_AVAILABLE'};});}
 async function runConnector(sourceKey,property={}){const key=String(sourceKey||'').toUpperCase(),source=getSource(key),connector=CONNECTORS[key];if(!source||!connector)return{ok:false,error:'Connector not registered'};const base={ok:true,source:{key:source.key,name:source.name,authority:source.authority},connector:connector.execute({property})};if(key==='MP_ABPAS'){try{base.connector.runtimePublicFetch=await fetchAbpasLayoutRuntime(property);}catch(error){base.connector.runtimePublicFetch={ok:false,error:String(error.message||error),method:'PUBLIC_HTML_RUNTIME_FETCH'};}}if(key==='MP_BHULEKH'){try{base.connector.runtimePublicFetch=await fetchBhulekhPortalRuntime();}catch(error){base.connector.runtimePublicFetch={ok:false,error:String(error.message||error),method:'PUBLIC_PORTAL_RUNTIME_FETCH'};}}return base;}
 function connectorReadiness(){const statuses=connectorStatus();return{generatedAt:new Date().toISOString(),total:statuses.length,registered:statuses.filter(x=>x.registered).length,authorizedReady:statuses.filter(x=>x.status==='AUTHORIZED_READY').length,automatedFetch:statuses.filter(x=>x.automatedFetch).length,runtimePublicFetch:statuses.filter(x=>x.runtimePublicFetch).length,publicCitizenRoutes:statuses.filter(x=>x.status!=='AUTHORIZED_READY').length,manualFallback:statuses.filter(x=>!x.automatedFetch&&!x.runtimePublicFetch).length,runtimeReady:statuses.some(x=>x.runtimePublicFetch),productionReady:statuses.some(x=>x.automatedFetch),note:'Public runtime fetch is reported separately from authorized API access. Only verified runtime connectors are marked ready.',connectors:statuses};}
-module.exports={connectorStatus,connectorReadiness,runConnector,buildLgdDirectoryLookup,fetchAbpasLayoutRuntime,parseAbpasLayoutHtml,extractAbpasClientRouteCandidates,buildBhulekhCopyReference,buildSampadaCitizenLookup,buildReraCitizenLookup,buildPlanningLookup,buildAbpasCitizenLookup,buildAbpasLayoutLookup,buildAbpasLayoutEvidence,buildIntegratedTownshipComplianceLookup,buildJabalpurVision2047Lookup,buildUrbanGisGarudLookup,buildENagarLookup,buildAcquisitionLookup,buildRevenueCaseLookup,buildColonizerLookup,buildColonizerComplianceLookup,buildDtcpPermissionLookup,buildEnvironmentPlanLookup,buildMiningDsrLookup,buildRoadCorridorLookup,buildDemarcationLookup,buildWaterLookup,buildBuildingCompletionLookup,buildOccupancyLookup,buildPossessionCertificateLookup,buildPropertyNocLookup,buildPropertyEncumbranceLookup,buildCertifiedPropertyCopyLookup,buildWaterSewerConnectionLookup,buildSugamMunicipalCasesLookup,buildPrivateLandInclusionLookup,buildProposedRoadWidthLookup,buildRealEstateAppellateCasesLookup,buildRcmsMutationLookup,buildRcmsPartitionLookup,buildRcmsRevenueCaseOrderLookup,buildRcmsSeemankanLookup,buildRcmsDiversionLookup};
+module.exports={connectorStatus,connectorReadiness,runConnector,buildLgdDirectoryLookup,fetchAbpasLayoutRuntime,parseAbpasLayoutHtml,extractAbpasClientRouteCandidates,extractAbpasRequestCandidates,buildBhulekhCopyReference,buildSampadaCitizenLookup,buildReraCitizenLookup,buildPlanningLookup,buildAbpasCitizenLookup,buildAbpasLayoutLookup,buildAbpasLayoutEvidence,buildIntegratedTownshipComplianceLookup,buildJabalpurVision2047Lookup,buildUrbanGisGarudLookup,buildENagarLookup,buildAcquisitionLookup,buildRevenueCaseLookup,buildColonizerLookup,buildColonizerComplianceLookup,buildDtcpPermissionLookup,buildEnvironmentPlanLookup,buildMiningDsrLookup,buildRoadCorridorLookup,buildDemarcationLookup,buildWaterLookup,buildBuildingCompletionLookup,buildOccupancyLookup,buildPossessionCertificateLookup,buildPropertyNocLookup,buildPropertyEncumbranceLookup,buildCertifiedPropertyCopyLookup,buildWaterSewerConnectionLookup,buildSugamMunicipalCasesLookup,buildPrivateLandInclusionLookup,buildProposedRoadWidthLookup,buildRealEstateAppellateCasesLookup,buildRcmsMutationLookup,buildRcmsPartitionLookup,buildRcmsRevenueCaseOrderLookup,buildRcmsSeemankanLookup,buildRcmsDiversionLookup};
