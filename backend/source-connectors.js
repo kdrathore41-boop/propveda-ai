@@ -26,6 +26,7 @@ function parseAbpasLayoutHtml(html,p={}) {
     pageTitle:titleMatch?titleMatch[1].replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,120):null,
     bodyTextPreview:visibleText.slice(0,240),
     scriptCount:(rawHtml.match(/<script\b/gi)||[]).length,
+    scriptSources:[...rawHtml.matchAll(/<script\b([^>]*)>/gi)].map(([,attrs])=>{const m=attrs.match(/\bsrc\s*=\s*["']([^"']+)["']/i);return m?m[1].replace(/&amp;/gi,'&').split(/[?#]/)[0].slice(0,240):null;}).filter(Boolean).slice(0,5),
     formCount:(rawHtml.match(/<form\b/gi)||[]).length,
     hasCaptchaSignal:/captcha|recaptcha|otp/i.test(visibleText),
     hasAccessDeniedSignal:/access denied|forbidden|blocked|request rejected/i.test(visibleText),

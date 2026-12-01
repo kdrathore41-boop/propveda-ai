@@ -141,12 +141,14 @@ const abpasHeader='<table><tr><th>S.No</th><th>Ulb</th><th>Zone</th><th>Ward</th
 const abpasParsed=parseAbpasLayoutHtml(abpasHeader+'<tr><td>1</td><td>JABALPUR</td><td>2</td><td>4</td><td>TEST COLONY</td><td>TEST LAYOUT.pdf</td></tr></table>');
 const abpasEmpty=parseAbpasLayoutHtml(abpasHeader+'<tr><td colspan="6">No data available</td></tr></table>');
 const abpasUnknown=parseAbpasLayoutHtml('<html><head><title>Access Denied</title></head><body>Request could not be processed</body></html>');
+const abpasShell=parseAbpasLayoutHtml('<html><head><title>ABPAS 3.0</title><script defer src="/assets/index-abc123.js?build=42"></script></head><body>ABPAS 3.0</body></html>');
 const abpasFiltered=parseAbpasLayoutHtml(abpasHeader+'<tr><td>1</td><td>JABALPUR</td><td>2</td><td>4</td><td>TEST COLONY</td><td>TEST LAYOUT.pdf</td></tr><tr><td>2</td><td>JABALPUR</td><td>3</td><td>5</td><td>OTHER COLONY</td><td>OTHER LAYOUT.pdf</td></tr></table>',{ulb:'JABALPUR',zone:'2',ward:'4',colonyName:'TEST',layoutName:'TEST LAYOUT'});
 const abpasChecks=[
  ['ABPAS recognized layout table extracts published rows',abpasParsed.ok&&abpasParsed.totalPublishedRows===1&&abpasParsed.records[0].colonyName==='TEST COLONY'],
  ['ABPAS recognized empty table is distinguishable from parser failure',abpasEmpty.ok&&abpasEmpty.parseStatus==='VALID_EMPTY_TABLE'&&abpasEmpty.totalPublishedRows===0],
  ['ABPAS unrecognized HTML is not reported as zero published layouts',!abpasUnknown.ok&&abpasUnknown.parseStatus==='UNRECOGNIZED_HTML'&&abpasUnknown.totalPublishedRows===null],
  ['ABPAS unrecognized response exposes safe page diagnostics',abpasUnknown.diagnostics?.pageTitle==='Access Denied'&&abpasUnknown.diagnostics?.hasAccessDeniedSignal===true&&typeof abpasUnknown.diagnostics.bodyTextPreview==='string'],
+ ['ABPAS shell diagnostics expose bounded script paths without query strings',abpasShell.diagnostics?.scriptSources?.length===1&&abpasShell.diagnostics.scriptSources[0]==='/assets/index-abc123.js'],
  ['ABPAS filters combine ULB, Zone, Ward, Colony and Layout fields',abpasFiltered.ok&&abpasFiltered.matched===1&&abpasFiltered.records[0].ward==='4'&&Object.keys(abpasFiltered.appliedFilters).length===5]
 ];
 let abpasPass=0;for(const [n,ok] of abpasChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)abpasPass++;}
