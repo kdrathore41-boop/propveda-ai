@@ -1,6 +1,6 @@
 // CI smoke verification
 const fs=require('fs'); const path=require('path'); const base=__dirname; const read=n=>fs.readFileSync(path.join(base,n),'utf8');
-const server=read('server.js'); const workflow=read('verification-workflow.js'); const front=fs.readFileSync(path.join(base,'..','frontend','index.html'),'utf8');
+const server=read('server.js'); const workflow=read('verification-workflow.js'); const front=fs.readFileSync(path.join(base,'..','frontend','index.html'),'utf8'); const buyerIntake=fs.readFileSync(path.join(base,'..','frontend','buyer-intake.html'),'utf8');
 const required=[
  ['verification workflow module',workflow.includes('buildVerificationCase')&&workflow.includes('buildWorkspace')],
  ['verification lifecycle',workflow.includes('OPEN')&&workflow.includes('IN_REVIEW')&&workflow.includes('VERIFIED')&&workflow.includes('CONFLICT')],
@@ -68,7 +68,9 @@ const required=[
 ,['buyer activity requires admin authorization',server.includes("app.get('/api/buyers/:buyerId/activity', (req,res) => { if(!leadAdminAuthorized(req))")]
 ,['consultation listing requires admin authorization',server.includes("app.get('/api/consultations', (req,res) => { if(!leadAdminAuthorized(req))")]
 ,['buyer profile does not duplicate contact PII',!server.includes("buyer.contact=phone; buyer.email=email")]
-]; let pass=0; for(const [n,ok] of required){console.log(`${ok?'PASS':'FAIL'}: ${n}`); if(ok)pass++;} console.log(`PropVeda v1.4.1 static smoke test: ${pass}/${required.length} PASS`); if(pass!==required.length)process.exit(1);
+,['buyer intake offers all six supported property types',['PLOT','HOUSE','DUPLEX','FARMLAND','FLAT','COMMERCIAL'].every(t=>buyerIntake.includes('value="'+t+'"'))]
+,['buyer lead API preserves every supported selected property type',server.includes("['PLOT','HOUSE','DUPLEX','FARMLAND','FLAT','COMMERCIAL'].includes(x)")&&!server.includes(".slice(0,4):[]")]
+,['buyer lead API removes duplicate property type selections',server.includes("[...new Set(b.propertyTypes.map(x=>String(x).toUpperCase())") ]]; let pass=0; for(const [n,ok] of required){console.log(`${ok?'PASS':'FAIL'}: ${n}`); if(ok)pass++;} console.log(`PropVeda v1.4.1 static smoke test: ${pass}/${required.length} PASS`); if(pass!==required.length)process.exit(1);
 
 
 // LGD manual lookup behavior verification
