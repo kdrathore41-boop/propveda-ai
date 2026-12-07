@@ -95,5 +95,21 @@ cases.push(
 cases.push(['CORS is disabled by default unless a trusted origin is configured',
   serverSource.includes("const corsOrigin = String(process.env.CORS_ORIGIN || '').trim();") &&
   serverSource.includes(': false };')]);
+const projectionStart=serverSource.indexOf('function publicPropertyView(property) {');
+const projectionEnd=serverSource.indexOf('\n}',projectionStart);
+const projectionSource=projectionStart>=0&&projectionEnd>projectionStart?serverSource.slice(projectionStart,projectionEnd+2):'';
+cases.push(
+  ['public property projection exists and explicitly selects safe fields',
+    projectionSource.includes('id:property.id')&&projectionSource.includes('propertyId:property.propertyId')&&
+    projectionSource.includes('name:property.name')&&projectionSource.includes('location:property.location')&&
+    projectionSource.includes('district:property.district')&&projectionSource.includes('khasra:property.khasra')&&
+    projectionSource.includes('project:property.project')],
+  ['public property collection uses safe projection',
+    serverSource.includes("app.get('/api/properties', (req, res) => res.json(read('properties').map(publicPropertyView)));")],
+  ['public property detail uses safe projection',
+    serverSource.includes('res.json(publicPropertyView(row));')],
+  ['public projection does not expose coordinates, developer, or creation timestamp',
+    !/coordinates:|developer:|createdAt:/.test(projectionSource)]
+);
 for (const [name, ok] of cases) { console.log((ok?'PASS: ':'FAIL: ')+name); assert.ok(ok,name); }
 console.log('API security guard tests: '+cases.length+'/'+cases.length+' PASS');
