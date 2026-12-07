@@ -239,6 +239,7 @@ function parseBuyerQuery(q='') {
   ];
   for(const re of locPatterns){ const m=text.match(re); if(m?.[1]){ const value=m[1].trim().replace(/[.,]+$/,''); if(value && !/^(investment|residential|commercial|property|plot|flat|house)$/i.test(value)){ out.locations=[value]; break; } } }
   if(/(?:\bduplex\b|\btriplex\b|डुप्लेक्स)/iu.test(text)) out.propertyTypes=['DUPLEX'];
+  else if(/(?:\bfarmland\b|\bfarm land\b|\bagricultural land\b|\bagriculture\b|kheti\s+ki\s+zameen|\bkrishi\s+bhoomi\b|कृषि भूमि|खेती की जमीन|कृषि जमीन)/iu.test(text)) out.propertyTypes=['FARMLAND'];
   else if(/(?:\bplot\b|\bland\b|\bsite\b|प्लॉट|जमीन|भूमि)/iu.test(text)) out.propertyTypes=['PLOT'];
   else if(/(?:\bflat\b|\bapartment\b|फ्लैट|अपार्टमेंट)/iu.test(text)) out.propertyTypes=['FLAT'];
   else if(/(?:\bhouse\b|\bhome\b|घर)/iu.test(text)) out.propertyTypes=['HOUSE'];
