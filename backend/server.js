@@ -514,7 +514,11 @@ app.get('/api/discovery', (req,res) => { const parsed=req.query.q?parseBuyerQuer
 app.post('/api/matching/explain', (req,res) => { const b=buyerProfile(req.body?.buyer||{}); const ids=arr(req.body?.propertyIds); const rows=read('properties').filter(p=>ids.includes(p.id)||ids.includes(p.propertyId)); res.json({buyer:b,explanations:rows.map(p=>({propertyId:p.propertyId||p.id,explanation:matchBuyer(b,p)||{fit:'LOW_FIT',reasons:[],needsConfirmation:['HARD_FILTER']}}))}); });
 app.post('/api/compare', (req,res) => { const ids=arr(req.body?.propertyIds); const rows=read('properties').filter(p=>ids.includes(p.id)||ids.includes(p.propertyId)); if(rows.length<2)return res.status(400).json({error:'At least two valid propertyIds are required'}); const out=rows.map(p=>{const ev=read('evidence').filter(e=>e.propertyId===p.id); return {propertyId:p.propertyId||p.id,name:p.name,location:p.location,type:p.propertyType||p.type||null,size:p.size||p.area||null,price:p.price??p.askingPrice??null,evidenceCount:ev.length,evidenceStatus:ev.some(e=>e.status==='CONFLICTING')?'CONFLICTING':ev.length?'AVAILABLE':'NOT_CHECKED',lastUpdated:p.updatedAt||p.createdAt||null};}); if(req.body?.buyerId){ const buyer=read('buyers').find(x=>x.buyerId===req.body.buyerId); if(buyer){ const ar=read('buyer_activity'); ar.push({activityId:id('activity'),buyerId:buyer.buyerId,type:'COMPARE',propertyId:null,metadata:{propertyIds:rows.map(x=>x.id)},createdAt:new Date().toISOString(),principle:'Activity is a signal, not proof of purchase intent.'}); write('buyer_activity',ar.slice(-5000)); audit('BUYER_ACTIVITY_RECORDED',buyer.buyerId,{type:'COMPARE',propertyCount:rows.length}); } } res.json({comparison:out,principle:'Comparison presents recorded facts and evidence coverage; it does not rank or select a winner.'}); });
 
-app.get('/api/properties', (req, res) => res.json(read('properties')));
+// Explicit public projection: expose only fields used by the public dashboard.
+function publicPropertyView(property) {
+  return { id:property.id, propertyId:property.propertyId, name:property.name, location:property.location, district:property.district || 'Jabalpur', khasra:property.khasra || '', project:property.project || '' };
+}
+app.get('/api/properties', (req, res) => res.json(read('properties').map(publicPropertyView)));
 app.post('/api/properties', (req, res) => {
   const body = req.body || {};
   if (!body.name || !body.location) return res.status(400).json({ error: 'name and location are required' });
@@ -524,7 +528,7 @@ app.post('/api/properties', (req, res) => {
 app.get('/api/properties/:id', (req, res) => {
   const row = read('properties').find(p => p.id === req.params.id || p.propertyId === req.params.id);
   if (!row) return res.status(404).json({ error: 'Property not found' });
-  res.json(row);
+  res.json(publicPropertyView(row));
 });
 app.get('/api/properties/:id/evidence', (req, res) => res.json(read('evidence').filter(e => e.propertyId === req.params.id)));
 app.get('/api/properties/:id/intelligence', (req,res) => { const r=propertyIntelligence(req.params.id); if(!r) return res.status(404).json({error:'Property not found'}); res.json(r); });
