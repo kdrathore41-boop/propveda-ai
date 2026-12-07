@@ -763,7 +763,7 @@ app.post('/api/public/buyer-leads', async (req,res) => {
   const email=cleanLeadText(b.email,120);
   const budgetMax=Number(String(b.budgetMax||'').replace(/[, ]/g,''));
   const purpose=String(b.purpose||'').toUpperCase();
-  const propertyTypes=Array.isArray(b.propertyTypes)?b.propertyTypes.map(x=>String(x).toUpperCase()).filter(x=>['PLOT','HOUSE','DUPLEX','FARMLAND','FLAT','COMMERCIAL'].includes(x)).slice(0,4):[];
+  const propertyTypes=Array.isArray(b.propertyTypes)?[...new Set(b.propertyTypes.map(x=>String(x).toUpperCase()).filter(x=>['PLOT','HOUSE','DUPLEX','FARMLAND','FLAT','COMMERCIAL'].includes(x)))]:[];
   const location=cleanLeadText(b.location,100);
   const timeline=String(b.timeline||'').toUpperCase();
   const siteVisit=String(b.siteVisit||'').toUpperCase();
