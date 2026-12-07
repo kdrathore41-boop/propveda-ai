@@ -70,7 +70,8 @@ const required=[
 ,['buyer profile does not duplicate contact PII',!server.includes("buyer.contact=phone; buyer.email=email")]
 ,['buyer intake offers all six supported property types',['PLOT','HOUSE','DUPLEX','FARMLAND','FLAT','COMMERCIAL'].every(t=>buyerIntake.includes('value="'+t+'"'))]
 ,['buyer lead API preserves every supported selected property type',server.includes("['PLOT','HOUSE','DUPLEX','FARMLAND','FLAT','COMMERCIAL'].includes(x)")&&!server.includes(".slice(0,4):[]")]
-,['buyer lead API removes duplicate property type selections',server.includes("[...new Set(b.propertyTypes.map(x=>String(x).toUpperCase())") ]]; let pass=0; for(const [n,ok] of required){console.log(`${ok?'PASS':'FAIL'}: ${n}`); if(ok)pass++;} console.log(`PropVeda v1.4.1 static smoke test: ${pass}/${required.length} PASS`); if(pass!==required.length)process.exit(1);
+,['buyer lead API removes duplicate property type selections',server.includes("[...new Set(b.propertyTypes.map(x=>String(x).toUpperCase())")],
+['natural-language discovery recognizes farmland before generic land/plot',server.includes("out.propertyTypes=['FARMLAND']")&&server.includes('\\bfarmland\\b')&&server.indexOf("out.propertyTypes=['FARMLAND']")<server.indexOf("out.propertyTypes=['PLOT']")]]; let pass=0; for(const [n,ok] of required){console.log(`${ok?'PASS':'FAIL'}: ${n}`); if(ok)pass++;} console.log(`PropVeda v1.4.1 static smoke test: ${pass}/${required.length} PASS`); if(pass!==required.length)process.exit(1);
 
 
 // LGD manual lookup behavior verification
