@@ -67,7 +67,7 @@ const required=[
 ['inactive inventory excluded from discovery and buyer matches',(server.match(/inventoryStatus\|\|'ACTIVE'/g)||[]).length>=2],
 ['inventory status changes are audited',server.includes("audit('PROPERTY_INVENTORY_STATUS_CHANGED'")],
 ['demo property identified separately from real inventory',server.includes('function isDemoProperty(property)')&&server.includes("reference==='PV-JBP-DEMO-001'")&&server.includes("recordType:isDemoProperty(property)?'DEMO':'INVENTORY'")],
-['demo records excluded from buyer discovery and saved-buyer matches',(server.match(/filter\(p=>!isDemoProperty\(p\)\)/g)||[]).length>=2],
+['demo records excluded from buyer discovery and saved-buyer matches',(server.match(/filter\\(p=>!isDemoProperty\\(p\\)&&String\\(p\\.inventoryStatus/g)||[]).length>=2],
 ['dashboard explicitly labels demo property as not real inventory',front.includes('DEMO · NOT REAL INVENTORY')],
 ['discovery endpoint',server.includes("app.get('/api/discovery'")],
 ['matching explain endpoint',server.includes("app.post('/api/matching/explain'")],
