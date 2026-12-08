@@ -82,9 +82,10 @@ function renderPropertyManager(rows){
  box.innerHTML=(rows||[]).map(p=>'<div class="riskrow"><div><b>'+esc(p.name)+'</b><div class="small">'+esc(p.propertyId||p.id)+' · '+esc(p.location)+' · '+esc(p.recordType||'INVENTORY')+'</div><div class="small">Status: '+esc(p.inventoryStatus||'ACTIVE')+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="secondary" '+(!adminToken?'disabled':'')+' onclick="openPropertyEditor(\''+esc(p.id)+'\')">Edit</button><button class="secondary" '+(!adminToken?'disabled':'')+' onclick="togglePropertyStatus(\''+esc(p.id)+'\',\''+String(p.inventoryStatus||'ACTIVE').toUpperCase()+'\')">'+(String(p.inventoryStatus||'ACTIVE').toUpperCase()==='INACTIVE'?'Activate':'Pause')+'</button></div></div>').join('')||'<div class="empty">No property records.</div>';
  window.managedPropertyRows=rows||[];
 }
-function openPropertyEditor(id){
+async function openPropertyEditor(id){
  if(!adminToken){document.getElementById('propertyManagerStatus').textContent='Unlock Admin API Access first.';return;}
  const p=(window.managedPropertyRows||[]).find(x=>x.id===id);if(!p)return;
+ try{Object.assign(p,await j('/api/properties/'+encodeURIComponent(id)+'/manage'));}catch(error){document.getElementById('propertyManagerStatus').textContent='Could not load protected details: '+error.message;return;}
  document.getElementById('propertyEditPanel').style.display='block';document.getElementById('propertyEditTitle').textContent='Edit · '+(p.propertyId||p.id);document.getElementById('editPropertyId').value=p.id;
  const values={editName:p.name,editLocation:p.location,editDistrict:p.district,editTehsil:p.tehsil,editKhasra:p.khasra,editProject:p.project,editDeveloper:p.developer,editType:p.propertyType||'',editPrice:p.price??p.askingPrice??'',editSize:p.size??p.area??'',editPurpose:p.purpose||''};
  Object.entries(values).forEach(([key,value])=>{document.getElementById(key).value=value??'';});
