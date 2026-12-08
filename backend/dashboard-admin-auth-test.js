@@ -15,7 +15,7 @@ const checks = [
   ['lock clears private view by reload', html.includes('window.location.reload()')],
   ['no persistent browser storage for admin token', !/localStorage|sessionStorage/.test(html)],
   ['lead inbox renders the actual current status as selected', leadInbox.includes("String(x.status||'NEW').toUpperCase()===s?' selected':'')")],
-  ['lead inbox keeps NEW as fallback only when status is missing', leadInbox.includes("String(x.status||'NEW').toUpperCase()") && leadInbox.includes("map(s=>'<option value=\"')")],
+  ['lead inbox keeps NEW as fallback only when status is missing', leadInbox.includes("String(x.status||'NEW').toUpperCase()") && leadInbox.includes("map(s=>'<option value=\"")],
   ['discovery location text is HTML-escaped', html.includes("(p.locations||[]).map(x=>'Location: '+esc(x))")],
   ['discovery type and purpose text are HTML-escaped', html.includes("(p.propertyTypes||[]).map(x=>'Type: '+esc(x))") && html.includes("p.purpose?'Purpose: '+esc(p.purpose):null")]
 ];
