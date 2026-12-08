@@ -547,6 +547,9 @@ app.post('/api/properties', (req, res) => {
   const numberField=(value,label)=>{ if(value===undefined||value===null||value==='')return {value:null}; const parsed=Number(value); return Number.isFinite(parsed)&&parsed>=0?{value:parsed}:{error:label+' must be a non-negative number'}; };
   const price=numberField(body.price??body.askingPrice,'price'); if(price.error)return res.status(400).json({error:price.error});
   const size=numberField(body.size??body.area,'size'); if(size.error)return res.status(400).json({error:size.error});
+  const purpose=String(body.purpose||'').trim().toUpperCase();
+  const validPurposes=new Set(['SELF_USE','INVESTMENT','COMMERCIAL','FARMHOUSE','GENERAL']);
+  if(purpose&&!validPurposes.has(purpose))return res.status(400).json({error:'purpose must be one of SELF_USE, INVESTMENT, COMMERCIAL, FARMHOUSE, GENERAL'});
   const rows=read('properties');
   const norm=value=>String(value||'').trim().toLowerCase().replace(/\s+/g,' ');
   const khasra=String(body.khasra||'').trim();
@@ -558,7 +561,7 @@ app.post('/api/properties', (req, res) => {
     if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180) return res.status(400).json({error:'coordinates must contain valid latitude and longitude'});
     coordinates={lat,lng};
   }
-  const row = { id: id('prop'), propertyId: `PV-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, name, location, district: String(body.district||'Jabalpur').trim(), tehsil: String(body.tehsil||'').trim(), khasra, coordinates, project: String(body.project||'').trim(), developer: String(body.developer||'').trim(), ...(propertyType?{propertyType}:{}), ...(price.value!==null?{price:price.value}:{}), ...(size.value!==null?{size:size.value}:{}), ...(body.purpose?{purpose:String(body.purpose).trim().toUpperCase()}:{}), createdAt: new Date().toISOString() };
+  const row = { id: id('prop'), propertyId: `PV-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, name, location, district: String(body.district||'Jabalpur').trim(), tehsil: String(body.tehsil||'').trim(), khasra, coordinates, project: String(body.project||'').trim(), developer: String(body.developer||'').trim(), ...(propertyType?{propertyType}:{}), ...(price.value!==null?{price:price.value}:{}), ...(size.value!==null?{size:size.value}:{}), ...(purpose?{purpose}:{}), inventoryStatus:'ACTIVE', recordType:'INVENTORY', createdAt: new Date().toISOString() };
   rows.push(row); write('properties', rows); audit('PROPERTY_CREATED', row.id, { propertyId: row.propertyId }); res.status(201).json(row);
 });
 app.patch('/api/properties/:id', (req,res) => {
