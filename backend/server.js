@@ -561,6 +561,61 @@ app.post('/api/properties', (req, res) => {
   const row = { id: id('prop'), propertyId: `PV-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, name, location, district: String(body.district||'Jabalpur').trim(), tehsil: String(body.tehsil||'').trim(), khasra, coordinates, project: String(body.project||'').trim(), developer: String(body.developer||'').trim(), ...(propertyType?{propertyType}:{}), ...(price.value!==null?{price:price.value}:{}), ...(size.value!==null?{size:size.value}:{}), ...(body.purpose?{purpose:String(body.purpose).trim().toUpperCase()}:{}), createdAt: new Date().toISOString() };
   rows.push(row); write('properties', rows); audit('PROPERTY_CREATED', row.id, { propertyId: row.propertyId }); res.status(201).json(row);
 });
+app.patch('/api/properties/:id', (req,res) => {
+  const body=req.body||{};
+  const allowed=new Set(['name','location','district','tehsil','khasra','project','developer','propertyType','type','price','askingPrice','size','area','purpose','coordinates']);
+  const unknown=Object.keys(body).filter(key=>!allowed.has(key));
+  if(unknown.length) return res.status(400).json({error:'Unsupported property fields',fields:unknown});
+  if(!Object.keys(body).length) return res.status(400).json({error:'At least one property field is required'});
+  const rows=read('properties');
+  const index=rows.findIndex(p=>p.id===req.params.id||p.propertyId===req.params.id);
+  if(index<0) return res.status(404).json({error:'Property not found'});
+  const current=rows[index], updated={...current};
+  const textFields=['name','location','district','tehsil','khasra','project','developer'];
+  for(const key of textFields){
+    if(Object.prototype.hasOwnProperty.call(body,key)){
+      const value=String(body[key]??'').trim();
+      if(['name','location'].includes(key)&&!value) return res.status(400).json({error:key+' cannot be empty'});
+      updated[key]=value;
+    }
+  }
+  if(Object.prototype.hasOwnProperty.call(body,'propertyType')||Object.prototype.hasOwnProperty.call(body,'type')){
+    const type=String(body.propertyType??body.type??'').trim().toUpperCase();
+    if(!['PLOT','HOUSE','DUPLEX','FARMLAND','FLAT','COMMERCIAL'].includes(type)) return res.status(400).json({error:'propertyType must be one of PLOT, HOUSE, DUPLEX, FARMLAND, FLAT, COMMERCIAL'});
+    updated.propertyType=type;
+    delete updated.type;
+  }
+  const numeric=(value,label)=>{if(value===null||value==='')return {value:null};const parsed=Number(value);return Number.isFinite(parsed)&&parsed>=0?{value:parsed}:{error:label+' must be a non-negative number'};};
+  if(Object.prototype.hasOwnProperty.call(body,'price')||Object.prototype.hasOwnProperty.call(body,'askingPrice')){
+    const result=numeric(body.price??body.askingPrice,'price');if(result.error)return res.status(400).json({error:result.error});
+    if(result.value===null){delete updated.price;delete updated.askingPrice;}else{updated.price=result.value;delete updated.askingPrice;}
+  }
+  if(Object.prototype.hasOwnProperty.call(body,'size')||Object.prototype.hasOwnProperty.call(body,'area')){
+    const result=numeric(body.size??body.area,'size');if(result.error)return res.status(400).json({error:result.error});
+    if(result.value===null){delete updated.size;delete updated.area;}else{updated.size=result.value;delete updated.area;}
+  }
+  if(Object.prototype.hasOwnProperty.call(body,'purpose')){
+    const purpose=String(body.purpose??'').trim().toUpperCase();
+    if(purpose&&!['SELF_USE','INVESTMENT','COMMERCIAL','FARMHOUSE','GENERAL'].includes(purpose)) return res.status(400).json({error:'purpose is not supported'});
+    if(purpose)updated.purpose=purpose;else delete updated.purpose;
+  }
+  if(Object.prototype.hasOwnProperty.call(body,'coordinates')){
+    if(body.coordinates===null) updated.coordinates=null;
+    else{
+      const lat=Number(body.coordinates?.lat),lng=Number(body.coordinates?.lng);
+      if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat < -90||lat > 90||lng < -180||lng > 180) return res.status(400).json({error:'coordinates must contain valid latitude and longitude'});
+      updated.coordinates={lat,lng};
+    }
+  }
+  const norm=value=>String(value||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const duplicate=rows.find((p,i)=>i!==index&&norm(p.name)===norm(updated.name)&&norm(p.location)===norm(updated.location)&&norm(p.khasra)===norm(updated.khasra));
+  if(duplicate)return res.status(409).json({error:'A property with the same name, location and khasra already exists',existingPropertyId:duplicate.propertyId||duplicate.id});
+  updated.updatedAt=new Date().toISOString();
+  rows[index]=updated;
+  write('properties',rows);
+  audit('PROPERTY_UPDATED',updated.id,{changedFields:Object.keys(body).filter(key=>allowed.has(key))});
+  res.json({property:publicPropertyView(updated),updatedAt:updated.updatedAt});
+});
 app.patch('/api/properties/:id/status', (req,res) => {
   const requested=String(req.body?.status||'').trim().toUpperCase();
   if(!['ACTIVE','INACTIVE'].includes(requested)) return res.status(400).json({error:'status must be ACTIVE or INACTIVE'});
