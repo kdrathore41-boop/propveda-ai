@@ -543,7 +543,7 @@ app.post('/api/properties', (req, res) => {
   const price=numberField(body.price??body.askingPrice,'price'); if(price.error)return res.status(400).json({error:price.error});
   const size=numberField(body.size??body.area,'size'); if(size.error)return res.status(400).json({error:size.error});
   const rows=read('properties');
-  const norm=value=>String(value||'').trim().toLowerCase().replace(/\\s+/g,' ');
+  const norm=value=>String(value||'').trim().toLowerCase().replace(/\s+/g,' ');
   const khasra=String(body.khasra||'').trim();
   const duplicate=rows.find(p=>norm(p.name)===norm(name)&&norm(p.location)===norm(location)&&norm(p.khasra)===norm(khasra));
   if(duplicate)return res.status(409).json({error:'A property with the same name, location and khasra already exists',existingPropertyId:duplicate.propertyId||duplicate.id});
