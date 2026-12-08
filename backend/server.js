@@ -280,7 +280,8 @@ function evaluateBuyerPriorities(priorities,p,tokens){
 function matchBuyer(b,p) {
   const reasons=[], needs=[]; const price=n(p.price ?? p.askingPrice); const size=n(p.size ?? p.area);
   const loc=String(p.location||'').toLowerCase(); const type=String(p.propertyType||p.type||'').toUpperCase();
-  if(b.budgetMax!=null){ if(price==null) needs.push('PROPERTY_PRICE_CONFIRMATION'); else if(price>b.budgetMax) return null; else reasons.push({factor:'BUDGET',state:'MATCH'}); }\n  if(b.budgetBand&&!b.budgetMax){ reasons.push({factor:'BUDGET_BAND',state:'NOT_CONFIGURED',value:b.budgetBand}); needs.push('BUDGET_BAND_CONFIRMATION'); }
+  if(b.budgetMax!=null){ if(price==null) needs.push('PROPERTY_PRICE_CONFIRMATION'); else if(price>b.budgetMax) return null; else reasons.push({factor:'BUDGET',state:'MATCH'}); }
+  if(b.budgetBand&&!b.budgetMax){ reasons.push({factor:'BUDGET_BAND',state:'NOT_CONFIGURED',value:b.budgetBand}); needs.push('BUDGET_BAND_CONFIRMATION'); }
   if(b.locations?.length){ const hit=b.locations.some(x=>loc.includes(String(x).toLowerCase())); if(!hit) return null; reasons.push({factor:'LOCATION',state:'MATCH'}); }
   if(b.propertyTypes?.length){ if(!type) needs.push('PROPERTY_TYPE_CONFIRMATION'); else if(!b.propertyTypes.includes(type)) return null; else reasons.push({factor:'PROPERTY_TYPE',state:'MATCH'}); }
   if(b.sizeMin!=null||b.sizeMax!=null){ if(size==null) needs.push('SIZE_CONFIRMATION'); else { if(b.sizeMin!=null&&size<b.sizeMin)return null; if(b.sizeMax!=null&&size>b.sizeMax)return null; reasons.push({factor:'SIZE',state:'MATCH'}); } }
@@ -291,8 +292,8 @@ function matchBuyer(b,p) {
   const priorities=arr(b.priorities).map(x=>String(x).toUpperCase()).filter(Boolean);
   if(priorities.length){ const checks=evaluateBuyerPriorities(priorities,p,tokens); const hits=checks.filter(x=>x.state==='MATCH').map(x=>x.priority); reasons.push({factor:'PREFERENCES',state:hits.length===priorities.length?'MATCH':hits.length?'PARTIAL_MATCH':'NOT_CONFIRMED',matched:hits,checks}); if(hits.length<priorities.length) needs.push('PREFERENCES_CONFIRMATION'); }
   const ev=read('evidence').filter(e=>e.propertyId===p.id); if(ev.length) reasons.push({factor:'EVIDENCE',state:'AVAILABLE',count:ev.length}); else needs.push('EVIDENCE_NOT_CHECKED');
-  const matched=reasons.filter(x=>x.state==='MATCH').length; const fit=matched>=3?'STRONG_FIT':matched>=1?'PARTIAL_FIT':'LOW_FIT';
-  return {propertyId:p.id,fit,reasons,needsConfirmation:needs,principle:'Fit is explanatory, not a quality score or commercial ranking.'};
+  const matched=reasons.filter(x=>['BUDGET','LOCATION','PROPERTY_TYPE','SIZE','PURPOSE','PREFERENCES'].includes(x.factor)&&x.state==='MATCH').length; const required=[b.budgetMax!=null||Boolean(b.budgetBand),Boolean(b.locations?.length),Boolean(b.propertyTypes?.length),b.sizeMin!=null||b.sizeMax!=null,b.purpose&&b.purpose!=='GENERAL',priorities.length>0].filter(Boolean).length; const pending=needs.filter(x=>x!=='EVIDENCE_NOT_CHECKED').length; const fit=required>0&&matched===required&&pending===0?'STRONG_FIT':matched>0?'PARTIAL_FIT':'LOW_FIT';
+  return {propertyId:p.id,fit,reasons,needsConfirmation:needs,fitBasis:{matchedCriteria:matched,requestedCriteria:required,pendingConfirmations:pending},principle:'Fit measures only the completeness of confirmed buyer-preference matches. It is not a property quality, title, safety, legal verification, or investment score. Evidence availability does not mean evidence is verified.'};
 }
 function sortDiscovery(rows, sort='relevant') {
   const copy=[...rows];
