@@ -1,0 +1,51 @@
+name: PropVeda Runtime Verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - ".github/workflows/propveda-runtime.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm install --no-audit --no-fund
+      - name: Run regression suite
+        working-directory: backend
+        run: npm run smoke
+      - name: Start application
+        working-directory: backend
+        run: |
+          npm start > /tmp/propveda-server.log 2>&1 &
+          echo $! > /tmp/propveda-server.pid
+      - name: Check live health endpoint
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3000/api/health; then
+              echo "Health endpoint passed"
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/propveda-server.log
+          exit 1
+      - name: Stop application
+        if: always()
+        run: |
+          if [ -f /tmp/propveda-server.pid ]; then kill "$(cat /tmp/propveda-server.pid)" || true; fi
