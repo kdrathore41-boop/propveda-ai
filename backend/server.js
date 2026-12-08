@@ -112,7 +112,7 @@ function evidenceFreshness(e) {
   const age=Math.max(0, Math.floor((Date.now()-d.getTime())/86400000));
   return { label: age<=30?'FRESH':age<=180?'AGING':'STALE', ageDays:age };
 }
-function normalizeObservation(value) { return String(value||'').trim().toLowerCase().replace(/\\s+/g,' '); }
+function normalizeObservation(value) { return String(value||'').trim().toLowerCase().replace(/\s+/g,' '); }
 function crossCheckEvidence(propertyId) {
   const rows=read('evidence').filter(e=>e.propertyId===propertyId);
   const groups={};
