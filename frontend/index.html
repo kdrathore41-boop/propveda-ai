@@ -55,7 +55,19 @@
 <div><label>Purpose</label><select id="newPurpose"><option value="">Not specified</option><option>SELF_USE</option><option>INVESTMENT</option><option>COMMERCIAL</option><option>FARMHOUSE</option><option>GENERAL</option></select></div>
 <div class="full"><div class="mutedbox">यह record केवल inventory entry है। इससे title, ownership, approvals या documents verified नहीं माने जाएंगे। Supporting evidence अलग से दर्ज और verify करना होगा।</div></div>
 <div class="full"><div class="row"><button type="submit">Create Inventory Record</button><button type="button" class="secondary" onclick="closeCreatePropertyForm()">Cancel</button></div></div>
-</form><div id="propertyCreateMessage" class="small" role="status" aria-live="polite"></div></div><div id="evidenceEntryPanel" style="display:none;margin:14px 0;padding-top:12px;border-top:1px solid var(--line)">
+</form><div id="propertyCreateMessage" class="small" role="status" aria-live="polite"></div></div><div id="documentEntryPanel" style="display:none;margin:14px 0;padding-top:12px;border-top:1px solid var(--line)">
+<h3 id="documentEntryTitle">Add Property Document</h3>
+<form class="formgrid" onsubmit="savePropertyDocument(event)">
+<input type="hidden" id="documentPropertyId">
+<div><label>Document Name *</label><input id="managedDocumentName" required maxlength="200" placeholder="Sale deed / layout approval / allotment"></div>
+<div><label>Document Type *</label><select id="managedDocumentType"><option>AGREEMENT</option><option>SALE_DEED</option><option>ALLOTMENT</option><option>RERA</option><option>TITLE_RECORD</option><option>APPROVAL</option><option>OTHER</option></select></div>
+<div><label>Source / Issuing Authority</label><input id="managedDocumentSource" maxlength="300" placeholder="Issuing authority / user provided"></div>
+<div><label>Reference / URL / Document No.</label><input id="managedDocumentReference" maxlength="500"></div>
+<div class="full"><label>Document Text *</label><textarea id="managedDocumentText" required rows="5" maxlength="200000" placeholder="Paste extracted text for clause screening"></textarea></div>
+<div class="full"><div class="mutedbox">Document text is stored for clause screening. Status will remain REVIEW_REQUIRED; automated clause flags are not legal verification. PDF/file upload is not available in this workflow.</div></div>
+<div class="full"><div class="row"><button type="submit">Save & Analyze Document</button><button type="button" class="secondary" onclick="closeDocumentEntry()">Cancel</button></div></div>
+</form><div id="documentEntryMessage" class="small" role="status" aria-live="polite"></div>
+<div id="managedDocumentList"></div></div><div id="evidenceEntryPanel" style="display:none;margin:14px 0;padding-top:12px;border-top:1px solid var(--line)">
 <h3 id="evidenceEntryTitle">Add Property Evidence</h3>
 <form class="formgrid" onsubmit="savePropertyEvidence(event)">
 <input type="hidden" id="evidencePropertyId">
@@ -101,6 +113,27 @@ function clearAdminToken(){adminToken='';const field=document.getElementById('ad
 async function j(u,o={}){const headers={...(o.headers||{})};if(adminToken)headers.Authorization='Bearer '+adminToken;const r=await fetch(u,{...o,headers});const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d}
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function pct(s){return s==='VERIFIED'?100:s==='PARTIALLY_VERIFIED'?65:s==='UNRESOLVED'?35:s==='CONFLICTING'?20:0}
+function openDocumentEntry(id,name){
+ if(!adminToken){document.getElementById('propertyManagerStatus').textContent='Unlock Admin API Access first.';return;}
+ document.getElementById('documentPropertyId').value=id;document.getElementById('documentEntryTitle').textContent='Add Document · '+name;
+ document.getElementById('documentEntryPanel').style.display='block';document.getElementById('documentEntryMessage').textContent='Document will be stored as REVIEW_REQUIRED. Clause flags need human review.';
+ document.getElementById('managedDocumentList').textContent='Loading document records…';
+ document.getElementById('documentEntryPanel').scrollIntoView({behavior:'smooth',block:'start'});loadManagedDocuments(id);
+}
+function closeDocumentEntry(){document.getElementById('documentEntryPanel').style.display='none';}
+async function loadManagedDocuments(id){
+ const box=document.getElementById('managedDocumentList');if(!adminToken){box.textContent='Admin unlock required.';return;}
+ try{const rows=await j('/api/properties/'+encodeURIComponent(id)+'/documents');box.innerHTML='<h4>Stored Documents</h4>'+(rows||[]).map(d=>'<div class="riskrow"><div><b>'+esc(d.name)+'</b><div class="small">'+esc(d.type)+' · '+esc(d.source||'Source not stated')+' · '+esc(d.reference||'No reference')+'</div><div class="small">'+(d.clauses||[]).length+' clause flag(s)</div></div><span class="status warn">'+esc(d.status||'REVIEW_REQUIRED')+'</span></div>').join('')||'<div class="empty">No document records for this property.</div>';}
+ catch(error){box.textContent='Could not load documents: '+error.message;}
+}
+async function savePropertyDocument(event){
+ event.preventDefault();if(!adminToken)return;
+ const val=id=>document.getElementById(id).value.trim(),propertyId=val('documentPropertyId');
+ const body={name:val('managedDocumentName'),type:val('managedDocumentType'),source:val('managedDocumentSource'),reference:val('managedDocumentReference'),text:val('managedDocumentText')};
+ const msg=document.getElementById('documentEntryMessage');msg.textContent='Saving and analyzing document text…';
+ try{const result=await j('/api/properties/'+encodeURIComponent(propertyId)+'/documents',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});msg.textContent='Document saved: '+result.id+' · '+result.clauses.length+' clause flag(s) · REVIEW_REQUIRED';event.target.reset();document.getElementById('documentPropertyId').value=propertyId;await loadManagedDocuments(propertyId);await loadAll();}
+ catch(error){msg.textContent='Could not save document: '+error.message;}
+}
 function openEvidenceEntry(id,name){
  if(!adminToken){document.getElementById('propertyManagerStatus').textContent='Unlock Admin API Access first.';return;}
  document.getElementById('evidencePropertyId').value=id;document.getElementById('evidenceEntryTitle').textContent='Add Evidence · '+name;
@@ -131,7 +164,7 @@ async function createManagedProperty(event){
 function renderPropertyManager(rows){
  const box=document.getElementById('propertyManagerList'),status=document.getElementById('propertyManagerStatus');if(!box||!status)return;
  status.textContent=adminToken?'Admin unlocked':'View only · Admin locked';const addButton=document.getElementById('newPropertyButton');if(addButton)addButton.disabled=!adminToken;
- box.innerHTML=(rows||[]).map(p=>'<div class="riskrow"><div><b>'+esc(p.name)+'</b><div class="small">'+esc(p.propertyId||p.id)+' · '+esc(p.location)+' · '+esc(p.recordType||'INVENTORY')+'</div><div class="small">Status: '+esc(p.inventoryStatus||'ACTIVE')+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="secondary" '+(!adminToken?'disabled':'')+' onclick="openPropertyEditor(\''+esc(p.id)+'\')">Edit</button><button class="secondary" '+(!adminToken?'disabled':'')+' onclick="openEvidenceEntry(\\''+esc(p.id)+'\\',\\''+esc(p.name)+'\\')">Add Evidence</button><button class="secondary" '+(!adminToken?'disabled':'')+' onclick="togglePropertyStatus(\''+esc(p.id)+'\',\''+String(p.inventoryStatus||'ACTIVE').toUpperCase()+'\')">'+(String(p.inventoryStatus||'ACTIVE').toUpperCase()==='INACTIVE'?'Activate':'Pause')+'</button></div></div>').join('')||'<div class="empty">No property records.</div>';
+ box.innerHTML=(rows||[]).map(p=>'<div class="riskrow"><div><b>'+esc(p.name)+'</b><div class="small">'+esc(p.propertyId||p.id)+' · '+esc(p.location)+' · '+esc(p.recordType||'INVENTORY')+'</div><div class="small">Status: '+esc(p.inventoryStatus||'ACTIVE')+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="secondary" '+(!adminToken?'disabled':'')+' onclick="openPropertyEditor(\''+esc(p.id)+'\')">Edit</button><button class="secondary" '+(!adminToken?'disabled':'')+' onclick="openEvidenceEntry(\\''+esc(p.id)+'\\',\\''+esc(p.name)+'\\')">Add Evidence</button><button class="secondary" '+(!adminToken?'disabled':'')+' onclick="openDocumentEntry(\\''+esc(p.id)+'\\',\\''+esc(p.name)+'\\')">Add Document</button><button class="secondary" '+(!adminToken?'disabled':'')+' onclick="togglePropertyStatus(\''+esc(p.id)+'\',\''+String(p.inventoryStatus||'ACTIVE').toUpperCase()+'\')">'+(String(p.inventoryStatus||'ACTIVE').toUpperCase()==='INACTIVE'?'Activate':'Pause')+'</button></div></div>').join('')||'<div class="empty">No property records.</div>';
  window.managedPropertyRows=rows||[];
 }
 async function openPropertyEditor(id){
