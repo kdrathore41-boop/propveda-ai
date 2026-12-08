@@ -44,7 +44,18 @@
 <section class="grid2"><div class="card"><div class="eyebrow">Current Property</div><div id="property"><div class="empty">Loading property…</div></div></div><div class="card"><h2>Intelligence Pulse</h2><div class="score"><div class="ring"><b id="supportPct">—</b></div><div><b id="supportLabel">Evidence support</b><div class="small">Coverage across decision dimensions</div></div></div><div class="bar"><i id="supportBar" style="width:0%"></i></div><div class="footerNote">Coverage is not a legal clearance or guarantee.</div></div></section>
 <section class="card" id="propertyManager" style="margin-top:12px">
 <div class="row"><div><div class="eyebrow">Admin Workspace</div><h2>Property Management</h2><div class="small">Inventory records · Edit details · Activate or pause discovery</div></div><span class="status" id="propertyManagerStatus">Loading</span></div>
-<div id="propertyManagerList" class="tablelike"><div class="empty">Loading property records…</div></div>
+<div style="margin:12px 0"><button type="button" onclick="openCreatePropertyForm()" id="newPropertyButton" disabled>+ Add New Property</button><span class="small" style="margin-left:8px">Admin Token required · New records start as ACTIVE INVENTORY, never VERIFIED.</span></div>
+<div id="propertyCreatePanel" style="display:none;margin:12px 0;padding-top:12px;border-top:1px solid var(--line)">
+<h3>Add Property to Inventory</h3><form class="formgrid" onsubmit="createManagedProperty(event)">
+<div><label>Property / Project Name *</label><input id="newName" required maxlength="160"></div><div><label>Location *</label><input id="newLocation" required maxlength="200"></div>
+<div><label>District</label><input id="newDistrict" value="Jabalpur" maxlength="100"></div><div><label>Tehsil</label><input id="newTehsil" maxlength="100"></div>
+<div><label>Khasra / Survey No.</label><input id="newKhasra" maxlength="120"></div><div><label>Project</label><input id="newProject" maxlength="160"></div>
+<div><label>Developer / Owner Name</label><input id="newDeveloper" maxlength="160"></div><div><label>Property Type</label><select id="newType"><option value="">Not specified</option><option>PLOT</option><option>HOUSE</option><option>DUPLEX</option><option>FARMLAND</option><option>FLAT</option><option>COMMERCIAL</option></select></div>
+<div><label>Price (₹)</label><input id="newPrice" type="number" min="0" step="any"></div><div><label>Size (sq ft)</label><input id="newSize" type="number" min="0" step="any"></div>
+<div><label>Purpose</label><select id="newPurpose"><option value="">Not specified</option><option>SELF_USE</option><option>INVESTMENT</option><option>COMMERCIAL</option><option>FARMHOUSE</option><option>GENERAL</option></select></div>
+<div class="full"><div class="mutedbox">यह record केवल inventory entry है। इससे title, ownership, approvals या documents verified नहीं माने जाएंगे। Supporting evidence अलग से दर्ज और verify करना होगा।</div></div>
+<div class="full"><div class="row"><button type="submit">Create Inventory Record</button><button type="button" class="secondary" onclick="closeCreatePropertyForm()">Cancel</button></div></div>
+</form><div id="propertyCreateMessage" class="small" role="status" aria-live="polite"></div></div><div id="propertyManagerList" class="tablelike"><div class="empty">Loading property records…</div></div>
 <div id="propertyEditPanel" style="display:none;margin-top:14px;border-top:1px solid var(--line);padding-top:14px">
 <h3 id="propertyEditTitle">Edit Property</h3>
 <form class="formgrid" onsubmit="saveManagedProperty(event)">
@@ -76,9 +87,20 @@ function clearAdminToken(){adminToken='';const field=document.getElementById('ad
 async function j(u,o={}){const headers={...(o.headers||{})};if(adminToken)headers.Authorization='Bearer '+adminToken;const r=await fetch(u,{...o,headers});const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d}
 function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 function pct(s){return s==='VERIFIED'?100:s==='PARTIALLY_VERIFIED'?65:s==='UNRESOLVED'?35:s==='CONFLICTING'?20:0}
+function openCreatePropertyForm(){if(!adminToken){document.getElementById('propertyManagerStatus').textContent='Unlock Admin API Access first.';return;}document.getElementById('propertyCreatePanel').style.display='block';document.getElementById('propertyCreateMessage').textContent='';document.getElementById('propertyCreatePanel').scrollIntoView({behavior:'smooth',block:'start'});}
+function closeCreatePropertyForm(){document.getElementById('propertyCreatePanel').style.display='none';}
+async function createManagedProperty(event){
+ event.preventDefault();if(!adminToken)return;
+ const value=id=>document.getElementById(id).value.trim();
+ const body={name:value('newName'),location:value('newLocation'),district:value('newDistrict'),tehsil:value('newTehsil'),khasra:value('newKhasra'),project:value('newProject'),developer:value('newDeveloper'),propertyType:value('newType'),purpose:value('newPurpose')};
+ const price=value('newPrice'),size=value('newSize');if(price!=='')body.price=Number(price);if(size!=='')body.size=Number(size);
+ const msg=document.getElementById('propertyCreateMessage');msg.textContent='Creating inventory record…';
+ try{const result=await j('/api/properties',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});msg.textContent='Created '+(result.propertyId||result.id)+'. This is an inventory record, not a verification result.';event.target.reset();document.getElementById('newDistrict').value='Jabalpur';await refreshManagedProperties();}
+ catch(error){msg.textContent='Creation failed: '+error.message;}
+}
 function renderPropertyManager(rows){
  const box=document.getElementById('propertyManagerList'),status=document.getElementById('propertyManagerStatus');if(!box||!status)return;
- status.textContent=adminToken?'Admin unlocked':'View only · Admin locked';
+ status.textContent=adminToken?'Admin unlocked':'View only · Admin locked';const addButton=document.getElementById('newPropertyButton');if(addButton)addButton.disabled=!adminToken;
  box.innerHTML=(rows||[]).map(p=>'<div class="riskrow"><div><b>'+esc(p.name)+'</b><div class="small">'+esc(p.propertyId||p.id)+' · '+esc(p.location)+' · '+esc(p.recordType||'INVENTORY')+'</div><div class="small">Status: '+esc(p.inventoryStatus||'ACTIVE')+'</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="secondary" '+(!adminToken?'disabled':'')+' onclick="openPropertyEditor(\''+esc(p.id)+'\')">Edit</button><button class="secondary" '+(!adminToken?'disabled':'')+' onclick="togglePropertyStatus(\''+esc(p.id)+'\',\''+String(p.inventoryStatus||'ACTIVE').toUpperCase()+'\')">'+(String(p.inventoryStatus||'ACTIVE').toUpperCase()==='INACTIVE'?'Activate':'Pause')+'</button></div></div>').join('')||'<div class="empty">No property records.</div>';
  window.managedPropertyRows=rows||[];
 }
