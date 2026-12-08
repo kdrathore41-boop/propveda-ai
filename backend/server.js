@@ -534,7 +534,7 @@ function isDemoProperty(property) {
   return property?.isDemo===true || property?.recordType==='DEMO' || idValue==='PROP_DEMO_001' || reference==='PV-JBP-DEMO-001';
 }
 function publicPropertyView(property) {
-  return { id:property.id, propertyId:property.propertyId, name:property.name, location:property.location, district:property.district || 'Jabalpur', khasra:property.khasra || '', project:property.project || '', recordType:isDemoProperty(property)?'DEMO':'INVENTORY' };
+  return { id:property.id, propertyId:property.propertyId, name:property.name, location:property.location, district:property.district || 'Jabalpur', khasra:property.khasra || '', project:property.project || '', inventoryStatus:property.inventoryStatus||'ACTIVE', recordType:isDemoProperty(property)?'DEMO':'INVENTORY' };
 }
 app.get('/api/properties', (req, res) => res.json(read('properties').map(publicPropertyView)));
 app.post('/api/properties', (req, res) => {
@@ -627,6 +627,7 @@ app.patch('/api/properties/:id/status', (req,res) => {
   audit('PROPERTY_INVENTORY_STATUS_CHANGED',rows[index].id,{status:requested});
   res.json({propertyId:rows[index].propertyId||rows[index].id,inventoryStatus:requested});
 });
+app.get('/api/properties/:id/manage', (req,res) => { const row=read('properties').find(p=>p.id===req.params.id||p.propertyId===req.params.id); if(!row)return res.status(404).json({error:'Property not found'}); res.json(row); });
 app.get('/api/properties/:id', (req, res) => {
   const row = read('properties').find(p => p.id === req.params.id || p.propertyId === req.params.id);
   if (!row) return res.status(404).json({ error: 'Property not found' });
