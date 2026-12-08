@@ -716,9 +716,15 @@ app.get('/api/properties/:id/assessment', (req, res) => { const a = assessment(r
 app.get('/api/properties/:id/documents', (req,res) => res.json(read('documents').filter(d => d.propertyId === req.params.id)));
 app.post('/api/properties/:id/documents', (req,res) => {
   const p=read('properties').find(x=>x.id===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
-  const b=req.body||{}; if(!b.name || !b.text) return res.status(400).json({error:'name and text are required'});
-  const row={id:id('doc'),propertyId:p.id,name:String(b.name),type:DOC_TYPES.includes(String(b.type||'OTHER').toUpperCase())?String(b.type).toUpperCase():'OTHER',text:String(b.text),source:b.source||'USER_PROVIDED',clauses:detectClauses(String(b.text)),status:'REVIEW_REQUIRED',createdAt:new Date().toISOString()};
-  const rows=read('documents'); rows.push(row); write('documents',rows); audit('DOCUMENT_ANALYZED',row.id,{propertyId:p.id,clauseCount:row.clauses.length}); res.status(201).json(row);
+  const b=req.body||{}, name=String(b.name||'').trim(), documentText=String(b.text||'').trim();
+  if(!name||!documentText) return res.status(400).json({error:'name and text are required'});
+  if(name.length>200||documentText.length>200000) return res.status(400).json({error:'Document name must be at most 200 characters and text at most 200000 characters'});
+  const source=String(b.source||'USER_PROVIDED').trim(),reference=String(b.reference||'').trim();
+  if(source.length>300||reference.length>500) return res.status(400).json({error:'Source must be at most 300 characters and reference at most 500 characters'});
+  const type=String(b.type||'OTHER').toUpperCase();
+  if(!DOC_TYPES.includes(type)) return res.status(400).json({error:'Unsupported document type'});
+  const row={id:id('doc'),propertyId:p.id,name,type,text:documentText,source,reference,clauses:detectClauses(documentText),status:'REVIEW_REQUIRED',createdAt:new Date().toISOString()};
+  const rows=read('documents'); rows.push(row); write('documents',rows); audit('DOCUMENT_ANALYZED',row.id,{propertyId:p.id,clauseCount:row.clauses.length,type:row.type}); res.status(201).json(row);
 });
 
 app.get('/api/properties/:id/gis', (req,res) => res.json(read('gis').filter(g => g.propertyId === req.params.id)));
