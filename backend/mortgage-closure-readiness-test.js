@@ -34,4 +34,14 @@ const notVerified = buildMortgageClosureReadiness([
 assert.strictEqual(notVerified.state, 'PARTIALLY_SUPPORTED');
 assert.strictEqual(notVerified.stages[0].state, 'NOT_CHECKED');
 
-console.log('Mortgage closure readiness tests: 5/5 PASS');
+const { buildTransactionReadiness } = require('./transaction-readiness');
+const report = buildTransactionReadiness({
+  property:{ id:'prop-test', propertyId:'PV-TEST' },
+  evidence:[{ id:'repayment-api', dimension:'MORTGAGE_CLOSURE', closureStage:'LOAN_REPAYMENT', status:'VERIFIED', source:'Lender' }],
+  documents:[], gis:[], buyerAssistant:null, decisionIntelligence:null
+});
+assert.strictEqual(report.mortgageClosure.state, 'PARTIALLY_SUPPORTED');
+assert(report.blockers.some(item => item.dimension === 'MORTGAGE_CLOSURE'));
+assert.strictEqual(report.readiness.totalDimensions, 8);
+
+console.log('Mortgage closure readiness tests: 6/6 PASS');
