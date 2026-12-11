@@ -701,7 +701,12 @@ app.post('/api/properties/:id/evidence', (req, res) => {
   if (!b.dimension || !b.observation || !b.source) return res.status(400).json({ error: 'dimension, observation and source are required' });
   const status = VALID_STATUS.includes(b.status) ? b.status : 'NOT_CHECKED';
   const confidence = VALID_CONFIDENCE.includes(b.confidence) ? b.confidence : 'UNKNOWN';
-  const row = { id: id('ev'), propertyId: req.params.id, dimension: String(b.dimension).toUpperCase(), observation: String(b.observation), source: String(b.source), reference: b.reference || '', observedAt: b.observedAt || new Date().toISOString(), status, confidence, notes: b.notes || '', createdAt: new Date().toISOString() };
+  const closureStage = String(b.closureStage || '').toUpperCase();
+  const validClosureStages = ['LOAN_REPAYMENT','RECONVEYANCE','LENDER_TRANSMISSION','REGISTRATION_FILING'];
+  if (closureStage && (String(b.dimension).toUpperCase() !== 'MORTGAGE_CLOSURE' || !validClosureStages.includes(closureStage))) return res.status(400).json({ error: 'Invalid mortgage closure stage' });
+  const documentDate = String(b.documentDate || '').trim();
+  if (documentDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(documentDate)) return res.status(400).json({ error: 'documentDate must use YYYY-MM-DD format' });
+  const row = { id: id('ev'), propertyId: req.params.id, dimension: String(b.dimension).toUpperCase(), observation: String(b.observation), source: String(b.source), reference: b.reference || '', observedAt: b.observedAt || new Date().toISOString(), status, confidence, notes: b.notes || '', ...(closureStage ? { closureStage } : {}), ...(documentDate ? { documentDate } : {}), createdAt: new Date().toISOString() };
   const rows = read('evidence'); rows.push(row); write('evidence', rows); audit('EVIDENCE_ADDED', row.id, { propertyId: req.params.id, dimension: row.dimension, status }); res.status(201).json(row);
 });
 app.post('/api/properties/:id/verify', (req, res) => {
