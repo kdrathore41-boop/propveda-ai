@@ -1,6 +1,6 @@
 // CI smoke verification
 const fs=require('fs'); const path=require('path'); const base=__dirname; const read=n=>fs.readFileSync(path.join(base,n),'utf8');
-const server=read('server.js'); const workflow=read('verification-workflow.js'); const front=fs.readFileSync(path.join(base,'..','frontend','index.html'),'utf8'); const buyerIntake=fs.readFileSync(path.join(base,'..','frontend','buyer-intake.html'),'utf8');
+const server=read('server.js'); const workflow=read('verification-workflow.js'); const front=fs.readFileSync(path.join(base,'..','frontend','index.html'),'utf8'); const buyerIntake=fs.readFileSync(path.join(base,'..','frontend','buyer-intake.html'),'utf8'); const leadInbox=fs.readFileSync(path.join(base,'..','frontend','lead-inbox.html'),'utf8');
 const required=[
  ['verification workflow module',workflow.includes('buildVerificationCase')&&workflow.includes('buildWorkspace')],
  ['verification lifecycle',workflow.includes('OPEN')&&workflow.includes('IN_REVIEW')&&workflow.includes('VERIFIED')&&workflow.includes('CONFLICT')],
@@ -90,7 +90,10 @@ const required=[
 ,['public buyer intake endpoint',server.includes("app.post('/api/public/buyer-leads'")]
 ,['buyer lead validation and consent',server.includes("b.consent!==true")&&server.includes("Please enter a valid 10-digit Indian mobile number")]
 ,['buyer lead CRM persistence',server.includes("lead_submissions.json")&&server.includes("QUALIFIED_BUYER_LEAD_RECEIVED")]
-,['token-protected lead inbox',server.includes("app.get('/api/lead-inbox'")&&server.includes("leadAdminAuthorized")]
+,['Barela/Katangi project preference is captured by the public form',buyerIntake.includes('id="preferredProject"')&&['BARELA','KATANGI','BOTH','NOT_SURE'].every(v=>buyerIntake.includes('value="'+v+'"'))&&buyerIntake.includes('preferredProject:document.getElementById(\'preferredProject\').value')],
+['project preference is validated and saved to each CRM lead',server.includes("const preferredProject=String(b.preferredProject||'NOT_SPECIFIED')")&&server.includes("!['BARELA','KATANGI','BOTH','NOT_SURE','NOT_SPECIFIED'].includes(preferredProject)")&&server.includes('budgetMax,purpose,location,preferredProject,propertyTypes,timeline,siteVisit')],
+['admin lead inbox displays the preferred project',leadInbox.includes('<b>Project:</b>')&&leadInbox.includes('x.preferredProject')],
+['token-protected lead inbox',server.includes("app.get('/api/lead-inbox'")&&server.includes("leadAdminAuthorized")]
 ,['lead status lifecycle',server.includes("VISIT_SCHEDULED")&&server.includes("CLOSED_WON")&&server.includes("LEAD_STATUS_UPDATED")]
 ,['WhatsApp Cloud API template sender',server.includes("notifyLeadOnWhatsApp")&&server.includes("messaging_product:'whatsapp'")&&server.includes("WHATSAPP_TEMPLATE_NAME")]
 ,['WhatsApp configuration status endpoint',server.includes("app.get('/api/lead-capture/status'")]
