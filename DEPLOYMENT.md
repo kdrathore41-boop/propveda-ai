@@ -39,7 +39,7 @@ GitHub Actions backend checks on `main` have passed, including Node.js syntax va
 ## Public buyer lead intake and notifications
 - Public form: /buyer-intake.html
 - Admin inbox: /lead-inbox.html
-- POST /api/public/buyer-leads validates contact and buying requirements, requires explicit callback consent, stores the CRM contact + buyer profile + lead, and records a CRM/audit event.
+- POST /api/public/buyer-leads validates contact and buying requirements, accepts `preferredProject` (`BARELA`, `KATANGI`, `BOTH`, or `NOT_SURE`; omitted legacy clients are recorded as `NOT_SPECIFIED`), requires explicit callback consent, stores the CRM contact + buyer profile + lead, and records a CRM/audit event.
 - GET /api/lead-inbox and PATCH /api/lead-inbox/:leadId require Authorization: Bearer <LEAD_ADMIN_TOKEN>. Set LEAD_ADMIN_TOKEN in Render before using the inbox. Do not put this token in frontend source or send it to buyers.
 - CRM contact lists, buyer profile lists/details, buyer activity, consultations and CRM event lists are also protected by LEAD_ADMIN_TOKEN because they can contain personal information. Public lead submissions remain available without the admin token but require explicit callback consent.
 - GET /api/lead-capture/status reports whether WhatsApp and the protected inbox are configured without revealing credentials.
