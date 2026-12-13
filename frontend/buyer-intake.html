@@ -2,7 +2,7 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08111f">
-<title>PropVeda — Buyer Requirement</title>
+<title>Amvexa Realities — Buyer Enquiry</title>
 <style>
 :root{color-scheme:dark;--bg:#08111f;--panel:#102036;--line:#28415c;--text:#edf4ff;--muted:#9aacc3;--accent:#64d7c7;--blue:#8fa7ff}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#18365a 0,transparent 34%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Roboto,Arial}
@@ -11,7 +11,7 @@ main{width:min(760px,100%);margin:auto;padding:18px 14px 42px}.brand{display:fle
 @media(max-width:560px){main{padding:12px 10px 28px}.card{padding:15px}h1{font-size:22px}.grid{grid-template-columns:1fr}.full{grid-column:auto}}
 </style></head>
 <body><main>
-<div class="brand"><div class="mark">PV</div><div><b>PropVeda AI</b><small>Real-Estate Intelligence · A product of Amvexa Tech Holdings Private Limited</small></div></div>
+<div class="brand"><div class="mark">PV</div><div><b>AMVEXA REALITIES</b><small>Property Enquiries · Powered by PropVeda AI</small></div></div>
 <section class="card">
 <div class="eyebrow">Buyer Intelligence · One Frame · One Input</div>
 <h1>आपको कैसी प्रॉपर्टी चाहिए?</h1>
@@ -24,6 +24,7 @@ main{width:min(760px,100%);margin:auto;padding:18px 14px 42px}.brand{display:fle
 <div><label for="budgetMax">अधिकतम बजट (₹) *</label><input id="budgetMax" name="budgetMax" type="number" min="100000" max="1000000000" step="50000" inputmode="numeric" placeholder="जैसे 3500000" required></div>
 <div><label for="purpose">खरीदने का उद्देश्य *</label><select id="purpose" name="purpose" required><option value="">चुनें</option><option value="SELF_USE">खुद के उपयोग के लिए</option><option value="INVESTMENT">निवेश</option><option value="COMMERCIAL">व्यावसायिक</option><option value="FARMHOUSE">फार्महाउस / वीकेंड</option><option value="GENERAL">अभी विकल्प देख रहा/रही हूँ</option></select></div>
 <div class="full"><label for="location">पसंदीदा लोकेशन / शहर *</label><input id="location" name="location" maxlength="100" placeholder="जैसे Jabalpur, Tilhari, Barela" required></div>
+<div class="full"><label for="preferredProject">किस प्रोजेक्ट में रुचि है? *</label><select id="preferredProject" name="preferredProject" required><option value="">प्रोजेक्ट चुनें</option><option value="BARELA">Barela</option><option value="KATANGI">Katangi</option><option value="BOTH">दोनों प्रोजेक्ट</option><option value="NOT_SURE">अभी तय नहीं</option></select></div>
 <div class="full"><fieldset><legend>प्रॉपर्टी का प्रकार चुनें * (एक या अधिक)</legend><div class="checks">
 <label><input type="checkbox" name="propertyTypes" value="PLOT"> प्लॉट</label><label><input type="checkbox" name="propertyTypes" value="HOUSE"> मकान</label><label><input type="checkbox" name="propertyTypes" value="DUPLEX"> डुप्लेक्स</label><label><input type="checkbox" name="propertyTypes" value="FARMLAND"> कृषि / फार्म लैंड</label><label><input type="checkbox" name="propertyTypes" value="FLAT"> फ्लैट</label><label><input type="checkbox" name="propertyTypes" value="COMMERCIAL"> कमर्शियल</label>
 </div></fieldset></div>
@@ -45,7 +46,7 @@ form.addEventListener('submit',async e=>{
  e.preventDefault(); notice.className='notice'; notice.textContent='';
  const selected=[...form.querySelectorAll('input[name="propertyTypes"]:checked')].map(x=>x.value);
  if(!selected.length){notice.className='notice err';notice.textContent='कृपया कम-से-कम एक प्रॉपर्टी प्रकार चुनें।';return;}
- const data={name:document.getElementById('name').value,phone:document.getElementById('phone').value,email:document.getElementById('email').value,budgetMax:document.getElementById('budgetMax').value,purpose:document.getElementById('purpose').value,location:document.getElementById('location').value,propertyTypes:selected,timeline:document.getElementById('timeline').value,siteVisit:document.getElementById('siteVisit').value,priorities:document.getElementById('priorities').value?document.getElementById('priorities').value.split(',').map(x=>x.trim()).filter(Boolean):[],consent:document.getElementById('consent').checked,website:document.getElementById('website').value};
+ const data={name:document.getElementById('name').value,phone:document.getElementById('phone').value,email:document.getElementById('email').value,budgetMax:document.getElementById('budgetMax').value,purpose:document.getElementById('purpose').value,location:document.getElementById('location').value,preferredProject:document.getElementById('preferredProject').value,propertyTypes:selected,timeline:document.getElementById('timeline').value,siteVisit:document.getElementById('siteVisit').value,priorities:document.getElementById('priorities').value?document.getElementById('priorities').value.split(',').map(x=>x.trim()).filter(Boolean):[],consent:document.getElementById('consent').checked,website:document.getElementById('website').value};
  btn.disabled=true;btn.textContent='भेजा जा रहा है…';
  try{
   const r=await fetch('/api/public/buyer-leads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});

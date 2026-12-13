@@ -882,6 +882,7 @@ app.post('/api/public/buyer-leads', async (req,res) => {
   const purpose=String(b.purpose||'').toUpperCase();
   const propertyTypes=Array.isArray(b.propertyTypes)?[...new Set(b.propertyTypes.map(x=>String(x).toUpperCase()).filter(x=>['PLOT','HOUSE','DUPLEX','FARMLAND','FLAT','COMMERCIAL'].includes(x)))]:[];
   const location=cleanLeadText(b.location,100);
+  const preferredProject=String(b.preferredProject||'NOT_SPECIFIED').trim().toUpperCase();
   const timeline=String(b.timeline||'').toUpperCase();
   const siteVisit=String(b.siteVisit||'').toUpperCase();
   if(name.length<2) return res.status(400).json({error:'Please enter your name.'});
@@ -890,6 +891,7 @@ app.post('/api/public/buyer-leads', async (req,res) => {
   if(!Number.isFinite(budgetMax)||budgetMax<100000||budgetMax>1000000000) return res.status(400).json({error:'Please enter a realistic maximum budget in rupees.'});
   if(!['SELF_USE','INVESTMENT','COMMERCIAL','FARMHOUSE','GENERAL'].includes(purpose)) return res.status(400).json({error:'Please select your purchase purpose.'});
   if(!location) return res.status(400).json({error:'Please enter a preferred location.'});
+  if(!['BARELA','KATANGI','BOTH','NOT_SURE','NOT_SPECIFIED'].includes(preferredProject)) return res.status(400).json({error:'Please select a valid project preference.'});
   if(!propertyTypes.length) return res.status(400).json({error:'Please select at least one property type.'});
   if(!['WITHIN_7_DAYS','WITHIN_30_DAYS','WITHIN_3_MONTHS','RESEARCHING'].includes(timeline)) return res.status(400).json({error:'Please select your buying timeline.'});
   if(!['YES','AFTER_CALL','NOT_YET'].includes(siteVisit)) return res.status(400).json({error:'Please select your site-visit preference.'});
@@ -918,15 +920,15 @@ app.post('/api/public/buyer-leads', async (req,res) => {
   const consents=read('consents'); consents.push(consent); write('consents',consents);
   const lead={
     leadId,crmUserId:user.id,buyerId:buyer.buyerId,name,phone,email,
-    budgetMax,purpose,location,propertyTypes,timeline,siteVisit,
+    budgetMax,purpose,location,preferredProject,propertyTypes,timeline,siteVisit,
     priorities:buyer.priorities,consentId:consent.id,consentGrantedAt:createdAt,
     qualification,qualificationNote:qualification==='HOT'?'Near-term timeline and site-visit intent reported by buyer; verify by phone.':qualification==='WARM'?'Some buying intent reported; confirm budget and visit readiness by phone.':'Early-stage enquiry; nurture before scheduling a visit.',
     source:'PROPVEDA_PUBLIC_FORM',status:'NEW',createdAt,updatedAt:createdAt,
     whatsappNotification:{status:'PENDING',sentAt:null}
   };
   const leads=read('lead_submissions'); leads.push(lead); write('lead_submissions',leads.slice(-2000));
-  crmEvent('QUALIFIED_BUYER_LEAD_RECEIVED',leadId,{crmUserId:user.id,buyerId:buyer.buyerId,qualification,source:lead.source});
-  audit('PUBLIC_BUYER_LEAD_RECEIVED',leadId,{crmUserId:user.id,buyerId:buyer.buyerId,qualification,consentId:consent.id});
+  crmEvent('QUALIFIED_BUYER_LEAD_RECEIVED',leadId,{crmUserId:user.id,buyerId:buyer.buyerId,qualification,preferredProject,source:lead.source});
+  audit('PUBLIC_BUYER_LEAD_RECEIVED',leadId,{crmUserId:user.id,buyerId:buyer.buyerId,qualification,preferredProject,consentId:consent.id});
   const notification=await notifyLeadOnWhatsApp(lead);
   lead.whatsappNotification=notification; lead.updatedAt=new Date().toISOString();
   const saved=read('lead_submissions'); const index=saved.findIndex(x=>x.leadId===leadId);
