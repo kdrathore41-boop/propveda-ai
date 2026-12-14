@@ -820,7 +820,7 @@ app.get('/api/crm/events', (req,res) => { if(!leadAdminAuthorized(req)) return r
 const leadRateBuckets = new Map();
 function leadAdminAuthorized(req) {
   const expected = Buffer.from(String(process.env.LEAD_ADMIN_TOKEN || ''), 'utf8');
-  const supplied = Buffer.from(String(req.get('authorization') || '').replace(/^Bearer\\s+/i, ''), 'utf8');
+  const supplied = Buffer.from(String(req.get('authorization') || '').replace(/^Bearer\s+/i, ''), 'utf8');
   return Boolean(expected.length && supplied.length === expected.length &&
     require('crypto').timingSafeEqual(supplied, expected));
 }
