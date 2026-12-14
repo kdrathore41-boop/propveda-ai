@@ -819,10 +819,22 @@ app.get('/api/crm/events', (req,res) => { if(!leadAdminAuthorized(req)) return r
 // Public buyer lead intake. Contact details are accepted only with explicit callback consent.
 const leadRateBuckets = new Map();
 function leadAdminAuthorized(req) {
-  const expected = Buffer.from(String(process.env.LEAD_ADMIN_TOKEN || ''), 'utf8');
-  const supplied = Buffer.from(String(req.get('authorization') || '').replace(/^Bearer\s+/i, ''), 'utf8');
-  return Boolean(expected.length && supplied.length === expected.length &&
+  const expectedValue = String(process.env.LEAD_ADMIN_TOKEN || '').trim();
+  const authorization = String(req.get('authorization') || '').trim();
+  const hasBearerPrefix = /^Bearer\s+/i.test(authorization);
+  const suppliedValue = (hasBearerPrefix ? authorization.replace(/^Bearer\s+/i, '') : authorization).trim();
+  const expected = Buffer.from(expectedValue, 'utf8');
+  const supplied = Buffer.from(suppliedValue, 'utf8');
+  return Boolean(expected.length && hasBearerPrefix && supplied.length === expected.length &&
     require('crypto').timingSafeEqual(supplied, expected));
+}
+function leadAuthDiagnostics(req) {
+  const authorization = String(req.get('authorization') || '').trim();
+  return {
+    tokenConfigured: Boolean(String(process.env.LEAD_ADMIN_TOKEN || '').trim()),
+    authorizationHeaderReceived: Boolean(authorization),
+    bearerPrefixReceived: /^Bearer\s+/i.test(authorization)
+  };
 }
 function cleanLeadText(value, max=120) { return String(value || '').trim().replace(/\s+/g, ' ').slice(0, max); }
 function leadQualification(b) {
@@ -941,12 +953,12 @@ app.post('/api/public/buyer-leads', async (req,res) => {
   });
 });
 app.get('/api/lead-inbox', (req,res) => {
-  if(!leadAdminAuthorized(req)) return res.status(process.env.LEAD_ADMIN_TOKEN?401:503).json({error:process.env.LEAD_ADMIN_TOKEN?'Admin authorization required.':'Lead inbox is disabled until LEAD_ADMIN_TOKEN is configured.'});
+  if(!leadAdminAuthorized(req)) return res.status(String(process.env.LEAD_ADMIN_TOKEN || '').trim()?401:503).json({error:String(process.env.LEAD_ADMIN_TOKEN || '').trim()?'Admin authorization required.':'Lead inbox is disabled until LEAD_ADMIN_TOKEN is configured.',diagnostics:leadAuthDiagnostics(req)});
   const leads=read('lead_submissions').slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
   res.json({count:leads.length,leads});
 });
 app.patch('/api/lead-inbox/:leadId', (req,res) => {
-  if(!leadAdminAuthorized(req)) return res.status(process.env.LEAD_ADMIN_TOKEN?401:503).json({error:process.env.LEAD_ADMIN_TOKEN?'Admin authorization required.':'Lead inbox is disabled until LEAD_ADMIN_TOKEN is configured.'});
+  if(!leadAdminAuthorized(req)) return res.status(String(process.env.LEAD_ADMIN_TOKEN || '').trim()?401:503).json({error:String(process.env.LEAD_ADMIN_TOKEN || '').trim()?'Admin authorization required.':'Lead inbox is disabled until LEAD_ADMIN_TOKEN is configured.',diagnostics:leadAuthDiagnostics(req)});
   const status=String(req.body?.status||'').toUpperCase();
   if(!['NEW','CONTACTED','QUALIFIED','VISIT_SCHEDULED','CLOSED_WON','CLOSED_LOST','NURTURE'].includes(status)) return res.status(400).json({error:'Invalid lead status.'});
   const rows=read('lead_submissions'); const lead=rows.find(x=>x.leadId===req.params.leadId);
