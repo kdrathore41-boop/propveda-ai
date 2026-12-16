@@ -1079,6 +1079,7 @@ app.patch('/api/site-visits/:visitId', async (req,res) => {
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Internal server error' }); });
 app.get('*', (req, res) => res.sendFile(path.join(FRONTEND, 'index.html')));
 async function startServer() {
+  if (supabaseLeadStore.partiallyConfigured) throw new Error('Set both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, or leave both unset.');
   if (supabaseLeadStore.configured) {
     const migration = await supabaseLeadStore.importLegacyIfEmpty(read('lead_submissions'), read('site_visits'));
     if (migration.imported) console.log('Imported legacy lead data into Supabase:', migration.leads, 'leads,', migration.visits, 'visits');
