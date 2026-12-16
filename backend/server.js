@@ -998,9 +998,11 @@ app.post('/api/lead-inbox/:leadId/site-visits', (req,res) => {
   if (parsedAt.getTime() < Date.now() - 60000) return res.status(400).json({ error: 'Visit time must be in the future.' });
   const rows = read('site_visits');
   const now = new Date().toISOString();
+  const activeVisits = read('site_visits').filter(x => x.leadId === lead.leadId && ['SCHEDULED','CONFIRMED'].includes(x.status));
+  const previousLeadStatus = activeVisits[0]?.previousLeadStatus || (lead.status === 'VISIT_SCHEDULED' ? 'QUALIFIED' : lead.status);
   const visit = {
     visitId: id('visit'), leadId: lead.leadId, project, scheduledAt: parsedAt.toISOString(),
-    status: 'SCHEDULED', assignedTo: cleanVisitText(b.assignedTo, 80),
+    status: 'SCHEDULED', previousLeadStatus, assignedTo: cleanVisitText(b.assignedTo, 80),
     notes: cleanVisitText(b.notes, 500), feedback: '',
     createdAt: now, updatedAt: now
   };
@@ -1026,6 +1028,18 @@ app.patch('/api/site-visits/:visitId', (req,res) => {
   if (b.status === undefined && b.feedback === undefined && b.assignedTo === undefined && b.notes === undefined)
     return res.status(400).json({ error: 'Provide at least one visit field to update.' });
   visit.updatedAt = new Date().toISOString(); write('site_visits', rows);
+  if (['COMPLETED','CANCELLED','NO_SHOW'].includes(visit.status)) {
+    const hasActiveVisit = rows.some(x => x.leadId === visit.leadId && ['SCHEDULED','CONFIRMED'].includes(x.status));
+    const leads = read('lead_submissions');
+    const lead = leads.find(x => x.leadId === visit.leadId);
+    if (!hasActiveVisit && lead && lead.status === 'VISIT_SCHEDULED') {
+      const allowedRestoreStatuses = new Set(['NEW','CONTACTED','QUALIFIED','CLOSED_WON','CLOSED_LOST','NURTURE']);
+      const restoredStatus = allowedRestoreStatuses.has(visit.previousLeadStatus) ? visit.previousLeadStatus : 'QUALIFIED';
+      lead.status = restoredStatus; lead.updatedAt = visit.updatedAt; write('lead_submissions', leads);
+      crmEvent('SITE_VISIT_LEAD_STATUS_RESTORED', lead.leadId, { visitId: visit.visitId, status: restoredStatus });
+      audit('SITE_VISIT_LEAD_STATUS_RESTORED', lead.leadId, { visitId: visit.visitId, status: restoredStatus });
+    }
+  }
   crmEvent('SITE_VISIT_UPDATED', visit.leadId, { visitId: visit.visitId, status: visit.status });
   audit('SITE_VISIT_UPDATED', visit.leadId, { visitId: visit.visitId, status: visit.status });
   res.json(visit);
