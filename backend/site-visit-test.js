@@ -1,0 +1,22 @@
+// Site visit management regression checks.
+const fs = require('fs');
+const path = require('path');
+const read = p => fs.readFileSync(path.join(__dirname, p), 'utf8');
+const server = read('server.js');
+const security = read('api-security.js');
+const checks = [
+  ['site visit storage is initialized', server.includes("site_visits: path.join(DATA, 'site_visits.json')") && server.includes("ensureDataFile('site_visits')")],
+  ['site visit list endpoint is present', server.includes("app.get('/api/lead-inbox/:leadId/site-visits'")],
+  ['site visit creation endpoint is present', server.includes("app.post('/api/lead-inbox/:leadId/site-visits'")],
+  ['site visit update endpoint is present', server.includes("app.patch('/api/site-visits/:visitId'")],
+  ['site visit reads are protected by API security middleware', security.includes('/api/lead-inbox\\/[^/]+\\/site-visits')],
+  ['visit project is limited to Barela and Katangi', server.includes("!['BARELA','KATANGI'].includes(project)")],
+  ['visit scheduling validates future timezone-aware date and time', server.includes('Visit time must be in the future.') && server.includes('Provide a valid visit date and time with timezone.')],
+  ['visit lifecycle states are constrained', server.includes("['SCHEDULED','CONFIRMED','COMPLETED','CANCELLED','NO_SHOW']")],
+  ['scheduling updates the lead status and audit trail', server.includes("lead.status = 'VISIT_SCHEDULED'") && server.includes("audit('SITE_VISIT_SCHEDULED'")],
+  ['visit feedback and assignment can be updated', server.includes('visit.feedback = cleanVisitText') && server.includes('visit.assignedTo = cleanVisitText')]
+];
+let passed = 0;
+for (const [name, ok] of checks) { console.log((ok ? 'PASS: ' : 'FAIL: ') + name); if (ok) passed++; }
+console.log('Site visit checks: ' + passed + '/' + checks.length);
+if (passed !== checks.length) process.exit(1);
