@@ -16,6 +16,10 @@ const cases = [
  ['public buyer intake exception',run('POST','/api/public/buyer-leads',false).nextCalled],
  ['unauthorized property mutation blocked',!run('POST','/api/properties',false).nextCalled],
  ['unauthorized lead status mutation blocked',!run('PATCH','/api/lead-inbox/id',false).nextCalled],
+ ['unauthorized site visit creation blocked',!run('POST','/api/lead-inbox/lead_1/site-visits',false).nextCalled],
+ ['unauthorized site visit update blocked',!run('PATCH','/api/site-visits/visit_1',false).nextCalled],
+ ['unauthorized site visit history read blocked',!run('GET','/api/lead-inbox/lead_1/site-visits',false).nextCalled],
+ ['authorized site visit history read allowed',run('GET','/api/lead-inbox/lead_1/site-visits',true).nextCalled],
  ['unauthorized delete blocked',!run('DELETE','/api/evidence/id',false).nextCalled],
  ['authorized mutation allowed',run('POST','/api/properties',true).nextCalled],
  ['buyer PII read blocked',!run('GET','/api/buyers/buyer_1',false).nextCalled],
@@ -80,7 +84,8 @@ cases.push(['lead rate limiter uses trusted proxy IP, not spoofable raw header',
   serverSource.includes("const ip=String(req.ip||req.socket.remoteAddress||'unknown');") &&
   !serverSource.includes("req.headers['x-forwarded-for']")]);
 cases.push(['admin token comparison checks UTF-8 byte lengths before timing-safe comparison',
-  serverSource.includes("Buffer.from(String(process.env.LEAD_ADMIN_TOKEN || ''), 'utf8')") &&
+  serverSource.includes("const expected = Buffer.from(expectedValue, 'utf8');") &&
+  serverSource.includes("const supplied = Buffer.from(suppliedValue, 'utf8');") &&
   serverSource.includes('supplied.length === expected.length') &&
   serverSource.includes('timingSafeEqual(supplied, expected)')]);
 cases.push(
