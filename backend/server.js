@@ -1020,6 +1020,10 @@ app.patch('/api/site-visits/:visitId', (req,res) => {
   if (b.status !== undefined) {
     const status = String(b.status).trim().toUpperCase();
     if (!SITE_VISIT_STATUSES.has(status)) return res.status(400).json({ error: 'Invalid site visit status.' });
+    const closedStatuses = new Set(['COMPLETED','CANCELLED','NO_SHOW']);
+    const activeStatuses = new Set(['SCHEDULED','CONFIRMED']);
+    if (closedStatuses.has(visit.status) && activeStatuses.has(status))
+      return res.status(409).json({ error: 'A closed site visit cannot be reopened. Schedule a new visit instead.' });
     visit.status = status;
   }
   if (b.feedback !== undefined) visit.feedback = cleanVisitText(b.feedback, 1000);
