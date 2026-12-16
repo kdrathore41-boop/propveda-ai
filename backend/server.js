@@ -1034,7 +1034,7 @@ app.post('/api/lead-inbox/:leadId/site-visits', async (req,res) => {
     createdAt:now,updatedAt:now
   };
   await persistVisit(visit);
-  lead.status='VISIT_SCHEDULED'; lead.updatedAt=now; await persistLead(lead);
+  lead.status = 'VISIT_SCHEDULED'; lead.updatedAt=now; await persistLead(lead);
   crmEvent('SITE_VISIT_SCHEDULED',lead.leadId,{visitId:visit.visitId,project,scheduledAt:visit.scheduledAt});
   audit('SITE_VISIT_SCHEDULED',lead.leadId,{visitId:visit.visitId,project,scheduledAt:visit.scheduledAt});
   res.status(201).json(visit);
@@ -1048,13 +1048,13 @@ app.patch('/api/site-visits/:visitId', async (req,res) => {
     if(!SITE_VISIT_STATUSES.has(status)) return res.status(400).json({error:'Invalid site visit status.'});
     const closedStatuses=new Set(['COMPLETED','CANCELLED','NO_SHOW']);
     const activeStatuses=new Set(['SCHEDULED','CONFIRMED']);
-    if(closedStatuses.has(visit.status)&&activeStatuses.has(status))
+    if(closedStatuses.has(visit.status) && activeStatuses.has(status))
       return res.status(409).json({error:'A closed site visit cannot be reopened. Schedule a new visit instead.'});
     visit.status=status;
   }
-  if(b.feedback!==undefined) visit.feedback=cleanVisitText(b.feedback,1000);
-  if(b.assignedTo!==undefined) visit.assignedTo=cleanVisitText(b.assignedTo,80);
-  if(b.notes!==undefined) visit.notes=cleanVisitText(b.notes,500);
+  if(b.feedback!==undefined) visit.feedback = cleanVisitText(b.feedback,1000);
+  if(b.assignedTo!==undefined) visit.assignedTo = cleanVisitText(b.assignedTo,80);
+  if(b.notes!==undefined) visit.notes = cleanVisitText(b.notes,500);
   if(b.status===undefined&&b.feedback===undefined&&b.assignedTo===undefined&&b.notes===undefined)
     return res.status(400).json({error:'Provide at least one visit field to update.'});
   visit.updatedAt=new Date().toISOString(); await persistVisit(visit);
