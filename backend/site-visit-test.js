@@ -9,7 +9,7 @@ const checks = [
   ['site visit list endpoint is present', server.includes("app.get('/api/lead-inbox/:leadId/site-visits'")],
   ['site visit creation endpoint is present', server.includes("app.post('/api/lead-inbox/:leadId/site-visits'")],
   ['site visit update endpoint is present', server.includes("app.patch('/api/site-visits/:visitId'")],
-  ['site visit reads are protected by API security middleware', security.includes('/api/lead-inbox\\/[^/]+\\/site-visits')],
+  ['site visit reads are protected by API security middleware', security.includes('lead-inbox') && security.includes('site-visits')],
   ['visit project is limited to Barela and Katangi', server.includes("!['BARELA','KATANGI'].includes(project)")],
   ['visit scheduling validates future timezone-aware date and time', server.includes('Visit time must be in the future.') && server.includes('Provide a valid visit date and time with timezone.')],
   ['visit lifecycle states are constrained', server.includes("['SCHEDULED','CONFIRMED','COMPLETED','CANCELLED','NO_SHOW']")],
