@@ -44,7 +44,8 @@ const files = {
   consents: path.join(DATA, 'consents.json'),
   buyers: path.join(DATA, 'buyers.json'),
   buyer_activity: path.join(DATA, 'buyer_activity.json'),
-  lead_submissions: path.join(DATA, 'lead_submissions.json')
+  lead_submissions: path.join(DATA, 'lead_submissions.json'),
+  site_visits: path.join(DATA, 'site_visits.json')
 };
 
 const corsOrigin = String(process.env.CORS_ORIGIN || '').trim();
@@ -96,6 +97,7 @@ ensureDataFile('consents');
 ensureDataFile('buyers');
 ensureDataFile('buyer_activity');
 ensureDataFile('lead_submissions');
+ensureDataFile('site_visits');
 
 function detectClauses(text='') {
   return CLAUSE_PATTERNS.filter(x => x.pattern.test(text)).map(x => ({ code:x.code, label:x.label, matched:true, action:x.action }));
@@ -966,6 +968,67 @@ app.patch('/api/lead-inbox/:leadId', (req,res) => {
   lead.status=status; lead.updatedAt=new Date().toISOString(); write('lead_submissions',rows);
   crmEvent('LEAD_STATUS_UPDATED',lead.leadId,{status}); audit('LEAD_STATUS_UPDATED',lead.leadId,{status});
   res.json({leadId:lead.leadId,status:lead.status,updatedAt:lead.updatedAt});
+});
+
+
+
+// Admin-only site visit management linked to qualified buyer leads.
+const SITE_VISIT_STATUSES = new Set(['SCHEDULED','CONFIRMED','COMPLETED','CANCELLED','NO_SHOW']);
+const cleanVisitText = (value, max=160) => String(value || '').trim().replace(/\\s+/g, ' ').slice(0, max);
+app.get('/api/lead-inbox/:leadId/site-visits', (req,res) => {
+  const lead = read('lead_submissions').find(x => x.leadId === req.params.leadId);
+  if (!lead) return res.status(404).json({ error: 'Lead not found.' });
+  const visits = read('site_visits').filter(x => x.leadId === lead.leadId)
+    .sort((a,b) => String(a.scheduledAt).localeCompare(String(b.scheduledAt)));
+  res.json({ leadId: lead.leadId, count: visits.length, visits });
+});
+app.post('/api/lead-inbox/:leadId/site-visits', (req,res) => {
+  const leads = read('lead_submissions');
+  const lead = leads.find(x => x.leadId === req.params.leadId);
+  if (!lead) return res.status(404).json({ error: 'Lead not found.' });
+  const b = req.body || {};
+  const project = String(b.project || '').trim().toUpperCase();
+  const scheduledAt = String(b.scheduledAt || '').trim();
+  const parsedAt = new Date(scheduledAt);
+  if (!['BARELA','KATANGI'].includes(project)) return res.status(400).json({ error: 'Select Barela or Katangi for the visit.' });
+  if (['BARELA','KATANGI'].includes(lead.preferredProject) && lead.preferredProject !== project)
+    return res.status(400).json({ error: 'Selected project does not match this lead preference.' });
+  if (!scheduledAt || Number.isNaN(parsedAt.getTime()) || !/(Z|[+-]\\d{2}:?\\d{2})$/i.test(scheduledAt))
+    return res.status(400).json({ error: 'Provide a valid visit date and time with timezone.' });
+  if (parsedAt.getTime() < Date.now() - 60000) return res.status(400).json({ error: 'Visit time must be in the future.' });
+  const rows = read('site_visits');
+  const now = new Date().toISOString();
+  const visit = {
+    visitId: id('visit'), leadId: lead.leadId, project, scheduledAt: parsedAt.toISOString(),
+    status: 'SCHEDULED', assignedTo: cleanVisitText(b.assignedTo, 80),
+    notes: cleanVisitText(b.notes, 500), feedback: '',
+    createdAt: now, updatedAt: now
+  };
+  rows.push(visit); write('site_visits', rows.slice(-5000));
+  lead.status = 'VISIT_SCHEDULED'; lead.updatedAt = now; write('lead_submissions', leads);
+  crmEvent('SITE_VISIT_SCHEDULED', lead.leadId, { visitId: visit.visitId, project, scheduledAt: visit.scheduledAt });
+  audit('SITE_VISIT_SCHEDULED', lead.leadId, { visitId: visit.visitId, project, scheduledAt: visit.scheduledAt });
+  res.status(201).json(visit);
+});
+app.patch('/api/site-visits/:visitId', (req,res) => {
+  const rows = read('site_visits');
+  const visit = rows.find(x => x.visitId === req.params.visitId);
+  if (!visit) return res.status(404).json({ error: 'Site visit not found.' });
+  const b = req.body || {};
+  if (b.status !== undefined) {
+    const status = String(b.status).trim().toUpperCase();
+    if (!SITE_VISIT_STATUSES.has(status)) return res.status(400).json({ error: 'Invalid site visit status.' });
+    visit.status = status;
+  }
+  if (b.feedback !== undefined) visit.feedback = cleanVisitText(b.feedback, 1000);
+  if (b.assignedTo !== undefined) visit.assignedTo = cleanVisitText(b.assignedTo, 80);
+  if (b.notes !== undefined) visit.notes = cleanVisitText(b.notes, 500);
+  if (b.status === undefined && b.feedback === undefined && b.assignedTo === undefined && b.notes === undefined)
+    return res.status(400).json({ error: 'Provide at least one visit field to update.' });
+  visit.updatedAt = new Date().toISOString(); write('site_visits', rows);
+  crmEvent('SITE_VISIT_UPDATED', visit.leadId, { visitId: visit.visitId, status: visit.status });
+  audit('SITE_VISIT_UPDATED', visit.leadId, { visitId: visit.visitId, status: visit.status });
+  res.json(visit);
 });
 
 
