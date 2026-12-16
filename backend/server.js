@@ -962,7 +962,7 @@ app.get('/api/lead-inbox', (req,res) => {
 app.patch('/api/lead-inbox/:leadId', (req,res) => {
   if(!leadAdminAuthorized(req)) return res.status(String(process.env.LEAD_ADMIN_TOKEN || '').trim()?401:503).json({error:String(process.env.LEAD_ADMIN_TOKEN || '').trim()?'Admin authorization required.':'Lead inbox is disabled until LEAD_ADMIN_TOKEN is configured.',diagnostics:leadAuthDiagnostics(req)});
   const status=String(req.body?.status||'').toUpperCase();
-  if(!['NEW','CONTACTED','QUALIFIED','VISIT_SCHEDULED','CLOSED_WON','CLOSED_LOST','NURTURE'].includes(status)) return res.status(400).json({error:'Invalid lead status.'});
+  if(!['NEW','CONTACTED','QUALIFIED','CLOSED_WON','CLOSED_LOST','NURTURE'].includes(status)) return res.status(400).json({error:status==='VISIT_SCHEDULED'?'Schedule a real site visit to set this status.':'Invalid lead status.'});
   const rows=read('lead_submissions'); const lead=rows.find(x=>x.leadId===req.params.leadId);
   if(!lead) return res.status(404).json({error:'Lead not found.'});
   lead.status=status; lead.updatedAt=new Date().toISOString(); write('lead_submissions',rows);
