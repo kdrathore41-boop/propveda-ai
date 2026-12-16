@@ -2,7 +2,7 @@ name: PropVeda Runtime Verification
 
 on:
   push:
-    branches: [main, feature/site-visit-management]
+    branches: [main, feature/site-visit-management, feature/supabase-durable-leads-mainline]
     paths:
       - "backend/**"
       - "frontend/**"

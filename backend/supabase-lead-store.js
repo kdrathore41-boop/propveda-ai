@@ -1,0 +1,113 @@
+'use strict';
+
+class SupabaseLeadStore {
+  constructor({ url = process.env.SUPABASE_URL, serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY, fetchImpl = global.fetch } = {}) {
+    this.url = String(url || '').replace(/\/+$/, '');
+    this.serviceRoleKey = String(serviceRoleKey || '');
+    this.fetchImpl = fetchImpl;
+  }
+
+  get configured() {
+    return Boolean(this.url && this.serviceRoleKey);
+  }
+
+  get partiallyConfigured() {
+    return Boolean(this.url) !== Boolean(this.serviceRoleKey);
+  }
+
+  async request(tablePath, options = {}) {
+    if (!this.configured) throw new Error('Supabase is not configured.');
+    if (typeof this.fetchImpl !== 'function') throw new Error('Node.js fetch is unavailable; use Node 18 or newer.');
+    const response = await this.fetchImpl(this.url + '/rest/v1/' + tablePath, {
+      ...options,
+      headers: {
+        apikey: this.serviceRoleKey,
+        Authorization: 'Bearer ' + this.serviceRoleKey,
+        'Content-Type': 'application/json',
+        ...(options.headers || {})
+      }
+    });
+    const body = await response.text();
+    if (!response.ok) {
+      const error = new Error('Supabase request failed (' + response.status + '): ' + body.slice(0, 500));
+      error.status = response.status;
+      throw error;
+    }
+    return body ? JSON.parse(body) : null;
+  }
+
+  async listLeads() {
+    const rows = await this.request('lead_submissions?select=payload&order=created_at.desc');
+    return rows.map(row => row.payload);
+  }
+
+  async getLead(leadId) {
+    const rows = await this.request('lead_submissions?select=payload&lead_id=eq.' + encodeURIComponent(leadId) + '&limit=1');
+    return rows.length ? rows[0].payload : null;
+  }
+
+  async saveLead(lead) {
+    await this.request('lead_submissions?on_conflict=lead_id', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({
+        lead_id: lead.leadId,
+        payload: lead,
+        created_at: lead.createdAt,
+        updated_at: lead.updatedAt || new Date().toISOString()
+      })
+    });
+    return lead;
+  }
+
+  async listVisits(leadId) {
+    const filter = leadId ? '&lead_id=eq.' + encodeURIComponent(leadId) : '';
+    const rows = await this.request('site_visits?select=*&order=scheduled_at.asc' + filter);
+    return rows.map(row => ({
+      visitId: row.visit_id, leadId: row.lead_id, project: row.project,
+      scheduledAt: row.scheduled_at, status: row.status,
+      previousLeadStatus: row.previous_lead_status, assignedTo: row.assigned_to,
+      notes: row.notes, feedback: row.feedback,
+      createdAt: row.created_at, updatedAt: row.updated_at
+    }));
+  }
+
+  async getVisit(visitId) {
+    const rows = await this.request('site_visits?select=*&visit_id=eq.' + encodeURIComponent(visitId) + '&limit=1');
+    if (!rows.length) return null;
+    const row = rows[0];
+    return {
+      visitId: row.visit_id, leadId: row.lead_id, project: row.project,
+      scheduledAt: row.scheduled_at, status: row.status,
+      previousLeadStatus: row.previous_lead_status, assignedTo: row.assigned_to,
+      notes: row.notes, feedback: row.feedback,
+      createdAt: row.created_at, updatedAt: row.updated_at
+    };
+  }
+
+  async saveVisit(visit) {
+    await this.request('site_visits?on_conflict=visit_id', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({
+        visit_id: visit.visitId, lead_id: visit.leadId, project: visit.project,
+        scheduled_at: visit.scheduledAt, status: visit.status,
+        previous_lead_status: visit.previousLeadStatus || 'QUALIFIED',
+        assigned_to: visit.assignedTo || '', notes: visit.notes || '',
+        feedback: visit.feedback || '', created_at: visit.createdAt,
+        updated_at: visit.updatedAt || new Date().toISOString()
+      })
+    });
+    return visit;
+  }
+
+  async importLegacyIfEmpty(leads, visits) {
+    const existing = await this.request('lead_submissions?select=lead_id&limit=1');
+    if (existing.length) return { imported: false, reason: 'database_not_empty' };
+    for (const lead of leads) await this.saveLead(lead);
+    for (const visit of visits) await this.saveVisit(visit);
+    return { imported: Boolean(leads.length || visits.length), leads: leads.length, visits: visits.length };
+  }
+}
+
+module.exports = { SupabaseLeadStore };
