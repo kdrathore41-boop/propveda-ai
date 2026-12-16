@@ -18,7 +18,6 @@ PropVeda AI is an evidence-first **Property Intelligence Platform**. It is desig
 - Controlled discovery sorting: relevant, price ascending, size, recently updated and evidence availability.
 - Buyer activity signals: SEARCH, VIEW, SAVE, COMPARE, ENQUIRY and CONSULTATION. Activity is a signal, not proof of purchase intent.
 - Side-by-side property comparison using recorded facts and evidence coverage; it does not select a winner.
-
 - Public buyer lead capture with explicit callback consent, Barela / Katangi / both / undecided project preference, and budget / purpose / location / property type / timeline / site-visit qualification.
 - Token-protected lead inbox for CRM follow-up and lead status tracking.
 - Optional WhatsApp Cloud API template notification to an admin number; requires deployment environment configuration and an approved Meta template.
@@ -57,7 +56,8 @@ PropVeda AI is an evidence-first **Property Intelligence Platform**. It is desig
 - Scheme-level information does **not** verify an individual plot, its khasra mapping, allotment, title or ownership. Individual plot verification remains `NOT_STARTED`.
 - `NO EVIDENCE` must never be interpreted as `NEGATIVE EVIDENCE`.
 
-## Runtime
+## Runtime and storage
+
 Node.js 18+ is required.
 
 ```bash
@@ -65,7 +65,13 @@ npm install
 npm start
 ```
 
-The MVP uses JSON storage for portability. Before production customer use, migrate persistence to a transactional database and add authentication/authorization, rate limiting, backups, secret management, monitoring and appropriate file-upload controls.
+**Current persistence boundary (16 Dec 2026):**
+- Public lead submissions and site visits use Supabase Postgres when both `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are configured on the backend.
+- The backend-only service-role key is used for database requests. The two tables, `public.lead_submissions` and `public.site_visits`, have Row Level Security enabled and no anon/authenticated policies.
+- If both Supabase environment variables are absent, the lead/site-visit adapter falls back to the existing JSON storage. Legacy JSON leads and visits are imported only when the Supabase lead table is empty.
+- This is a **partial persistence migration**, not a full database migration. Other application modules may still use JSON storage.
+
+Before production customer use, complete persistence migration for remaining modules as appropriate, configure and test database backups and restore, review authentication/authorization and rate limits, and add monitoring, audit controls and appropriate file-upload controls. Do not expose the service-role key or admin tokens in frontend code or commit them to GitHub.
 
 ## Verification status
 The package has passed the included **30/30 static smoke checks**. Dependency installation/live server execution was not completed in the packaging environment because `npm install` timed out; therefore deployment-environment runtime verification remains a deployment step, not a claimed local verification.
