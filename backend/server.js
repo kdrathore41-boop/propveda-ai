@@ -974,7 +974,7 @@ app.patch('/api/lead-inbox/:leadId', (req,res) => {
 
 // Admin-only site visit management linked to qualified buyer leads.
 const SITE_VISIT_STATUSES = new Set(['SCHEDULED','CONFIRMED','COMPLETED','CANCELLED','NO_SHOW']);
-const cleanVisitText = (value, max=160) => String(value || '').trim().replace(/\\s+/g, ' ').slice(0, max);
+const cleanVisitText = (value, max=160) => String(value || '').trim().replace(/\s+/g, ' ').slice(0, max);
 app.get('/api/lead-inbox/:leadId/site-visits', (req,res) => {
   const lead = read('lead_submissions').find(x => x.leadId === req.params.leadId);
   if (!lead) return res.status(404).json({ error: 'Lead not found.' });
@@ -993,7 +993,7 @@ app.post('/api/lead-inbox/:leadId/site-visits', (req,res) => {
   if (!['BARELA','KATANGI'].includes(project)) return res.status(400).json({ error: 'Select Barela or Katangi for the visit.' });
   if (['BARELA','KATANGI'].includes(lead.preferredProject) && lead.preferredProject !== project)
     return res.status(400).json({ error: 'Selected project does not match this lead preference.' });
-  if (!scheduledAt || Number.isNaN(parsedAt.getTime()) || !/(Z|[+-]\\d{2}:?\\d{2})$/i.test(scheduledAt))
+  if (!scheduledAt || Number.isNaN(parsedAt.getTime()) || !/(Z|[+-]\d{2}:?\d{2})$/i.test(scheduledAt))
     return res.status(400).json({ error: 'Provide a valid visit date and time with timezone.' });
   if (parsedAt.getTime() < Date.now() - 60000) return res.status(400).json({ error: 'Visit time must be in the future.' });
   const rows = read('site_visits');
