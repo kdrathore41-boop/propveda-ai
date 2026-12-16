@@ -40,7 +40,7 @@ class LeadIdempotencyStore {
     });
     if (inserted.length) return { state: 'NEW' };
 
-    const rows = await this.request('?select=idempotency_key,request_hash,status,response& idempotency_key=eq.' + encodeURIComponent(key));
+    const rows = await this.request('?select=idempotency_key,request_hash,status,response&idempotency_key=eq.' + encodeURIComponent(key));
     const existing = rows[0];
     if (!existing) throw new Error('Unable to confirm idempotency reservation.');
     if (existing.request_hash !== requestHash) return { state: 'CONFLICT' };
