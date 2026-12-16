@@ -2,7 +2,7 @@ name: PropVeda Runtime Verification
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/site-visit-management]
     paths:
       - "backend/**"
       - "frontend/**"
