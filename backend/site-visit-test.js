@@ -14,6 +14,7 @@ const checks = [
   ['visit project is limited to Barela and Katangi', server.includes("!['BARELA','KATANGI'].includes(project)")],
   ['visit scheduling validates future timezone-aware date and time', server.includes('Visit time must be in the future.') && server.includes('Provide a valid visit date and time with timezone.')],
   ['visit lifecycle states are constrained', server.includes("['SCHEDULED','CONFIRMED','COMPLETED','CANCELLED','NO_SHOW']")],
+  ['closed visits cannot be reopened as active visits', server.includes('A closed site visit cannot be reopened. Schedule a new visit instead.') && server.includes("closedStatuses.has(visit.status) && activeStatuses.has(status)")],
   ['scheduling updates the lead status and audit trail', server.includes("lead.status = 'VISIT_SCHEDULED'") && server.includes("audit('SITE_VISIT_SCHEDULED'")],
   ['visit stores the lead status to restore after the final active visit', server.includes('previousLeadStatus') && server.includes('activeVisits[0]?.previousLeadStatus')],
   ['closing the final active visit restores the lead status and records history', server.includes("['COMPLETED','CANCELLED','NO_SHOW']") && server.includes('!hasActiveVisit') && server.includes("crmEvent('SITE_VISIT_LEAD_STATUS_RESTORED'") && server.includes("audit('SITE_VISIT_LEAD_STATUS_RESTORED'")],
