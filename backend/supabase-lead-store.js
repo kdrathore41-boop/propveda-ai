@@ -11,6 +11,10 @@ class SupabaseLeadStore {
     return Boolean(this.url && this.serviceRoleKey);
   }
 
+  get partiallyConfigured() {
+    return Boolean(this.url) !== Boolean(this.serviceRoleKey);
+  }
+
   async request(tablePath, options = {}) {
     if (!this.configured) throw new Error('Supabase is not configured.');
     if (typeof this.fetchImpl !== 'function') throw new Error('Node.js fetch is unavailable; use Node 18 or newer.');
