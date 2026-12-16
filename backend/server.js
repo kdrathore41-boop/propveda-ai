@@ -25,6 +25,7 @@ const { buildPropertyTimeline } = require('./property-timeline');
 const { buildSnapshot, compareSnapshots } = require('./evidence-snapshot');
 const { buildProvenance, verifyProvenance } = require('./provenance');
 const { buildVerificationCase, appendEvent, applyResult, applyEvidenceResult, buildWorkspace, STATUSES, RESULTS } = require('./verification-workflow');
+const { SupabaseLeadStore } = require('./supabase-lead-store');
 const files = {
   properties: path.join(DATA, 'properties.json'),
   evidence: path.join(DATA, 'evidence.json'),
@@ -98,6 +99,37 @@ ensureDataFile('buyers');
 ensureDataFile('buyer_activity');
 ensureDataFile('lead_submissions');
 ensureDataFile('site_visits');
+
+const supabaseLeadStore = new SupabaseLeadStore();
+async function listLeads() { return supabaseLeadStore.configured ? supabaseLeadStore.listLeads() : read('lead_submissions'); }
+async function getLead(leadId) {
+  if (supabaseLeadStore.configured) return supabaseLeadStore.getLead(leadId);
+  return read('lead_submissions').find(x => x.leadId === leadId) || null;
+}
+async function persistLead(lead) {
+  if (supabaseLeadStore.configured) return supabaseLeadStore.saveLead(lead);
+  const rows = read('lead_submissions');
+  const index = rows.findIndex(x => x.leadId === lead.leadId);
+  if (index >= 0) rows[index] = lead; else rows.push(lead);
+  write('lead_submissions', rows.slice(-2000));
+  return lead;
+}
+async function listVisits(leadId) {
+  if (supabaseLeadStore.configured) return supabaseLeadStore.listVisits(leadId);
+  return read('site_visits').filter(x => !leadId || x.leadId === leadId);
+}
+async function getVisit(visitId) {
+  if (supabaseLeadStore.configured) return supabaseLeadStore.getVisit(visitId);
+  return read('site_visits').find(x => x.visitId === visitId) || null;
+}
+async function persistVisit(visit) {
+  if (supabaseLeadStore.configured) return supabaseLeadStore.saveVisit(visit);
+  const rows = read('site_visits');
+  const index = rows.findIndex(x => x.visitId === visit.visitId);
+  if (index >= 0) rows[index] = visit; else rows.push(visit);
+  write('site_visits', rows.slice(-5000));
+  return visit;
+}
 
 function detectClauses(text='') {
   return CLAUSE_PATTERNS.filter(x => x.pattern.test(text)).map(x => ({ code:x.code, label:x.label, matched:true, action:x.action }));
@@ -882,7 +914,6 @@ app.get('/api/lead-capture/status', (req,res) => res.json({
 }));
 app.post('/api/public/buyer-leads', async (req,res) => {
   const b=req.body||{};
-  // Honeypot field for simple bot filtering.
   if (String(b.website||'').trim()) return res.status(202).json({accepted:true,message:'Thank you. Your request has been received.'});
   const ip=String(req.ip||req.socket.remoteAddress||'unknown');
   const now=Date.now(), prior=(leadRateBuckets.get(ip)||[]).filter(t=>now-t<60*60*1000);
@@ -940,13 +971,12 @@ app.post('/api/public/buyer-leads', async (req,res) => {
     source:'PROPVEDA_PUBLIC_FORM',status:'NEW',createdAt,updatedAt:createdAt,
     whatsappNotification:{status:'PENDING',sentAt:null}
   };
-  const leads=read('lead_submissions'); leads.push(lead); write('lead_submissions',leads.slice(-2000));
+  await persistLead(lead);
   crmEvent('QUALIFIED_BUYER_LEAD_RECEIVED',leadId,{crmUserId:user.id,buyerId:buyer.buyerId,qualification,preferredProject,source:lead.source});
   audit('PUBLIC_BUYER_LEAD_RECEIVED',leadId,{crmUserId:user.id,buyerId:buyer.buyerId,qualification,preferredProject,consentId:consent.id});
   const notification=await notifyLeadOnWhatsApp(lead);
   lead.whatsappNotification=notification; lead.updatedAt=new Date().toISOString();
-  const saved=read('lead_submissions'); const index=saved.findIndex(x=>x.leadId===leadId);
-  if(index>=0){saved[index]=lead;write('lead_submissions',saved);}
+  await persistLead(lead);
   crmEvent('LEAD_WHATSAPP_NOTIFICATION_'+notification.status,leadId,{qualification,errorCode:notification.errorCode||null});
   res.status(201).json({
     accepted:true,leadReference:leadId,qualification,
@@ -954,102 +984,111 @@ app.post('/api/public/buyer-leads', async (req,res) => {
     notificationStatus:notification.status==='SENT'?'SENT':notification.status==='FAILED'?'RETRY_REQUIRED':'PENDING_CONFIGURATION'
   });
 });
-app.get('/api/lead-inbox', (req,res) => {
+app.get('/api/lead-inbox', async (req,res) => {
   if(!leadAdminAuthorized(req)) return res.status(String(process.env.LEAD_ADMIN_TOKEN || '').trim()?401:503).json({error:String(process.env.LEAD_ADMIN_TOKEN || '').trim()?'Admin authorization required.':'Lead inbox is disabled until LEAD_ADMIN_TOKEN is configured.',diagnostics:leadAuthDiagnostics(req)});
-  const leads=read('lead_submissions').slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+  const leads=await listLeads();
+  leads.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
   res.json({count:leads.length,leads});
 });
-app.patch('/api/lead-inbox/:leadId', (req,res) => {
+app.patch('/api/lead-inbox/:leadId', async (req,res) => {
   if(!leadAdminAuthorized(req)) return res.status(String(process.env.LEAD_ADMIN_TOKEN || '').trim()?401:503).json({error:String(process.env.LEAD_ADMIN_TOKEN || '').trim()?'Admin authorization required.':'Lead inbox is disabled until LEAD_ADMIN_TOKEN is configured.',diagnostics:leadAuthDiagnostics(req)});
   const status=String(req.body?.status||'').toUpperCase();
   if(!['NEW','CONTACTED','QUALIFIED','CLOSED_WON','CLOSED_LOST','NURTURE'].includes(status)) return res.status(400).json({error:status==='VISIT_SCHEDULED'?'Schedule a real site visit to set this status.':'Invalid lead status.'});
-  const rows=read('lead_submissions'); const lead=rows.find(x=>x.leadId===req.params.leadId);
+  const lead=await getLead(req.params.leadId);
   if(!lead) return res.status(404).json({error:'Lead not found.'});
-  lead.status=status; lead.updatedAt=new Date().toISOString(); write('lead_submissions',rows);
+  lead.status=status; lead.updatedAt=new Date().toISOString(); await persistLead(lead);
   crmEvent('LEAD_STATUS_UPDATED',lead.leadId,{status}); audit('LEAD_STATUS_UPDATED',lead.leadId,{status});
   res.json({leadId:lead.leadId,status:lead.status,updatedAt:lead.updatedAt});
 });
 
-
-
 // Admin-only site visit management linked to qualified buyer leads.
 const SITE_VISIT_STATUSES = new Set(['SCHEDULED','CONFIRMED','COMPLETED','CANCELLED','NO_SHOW']);
 const cleanVisitText = (value, max=160) => String(value || '').trim().replace(/\s+/g, ' ').slice(0, max);
-app.get('/api/lead-inbox/:leadId/site-visits', (req,res) => {
-  const lead = read('lead_submissions').find(x => x.leadId === req.params.leadId);
-  if (!lead) return res.status(404).json({ error: 'Lead not found.' });
-  const visits = read('site_visits').filter(x => x.leadId === lead.leadId)
-    .sort((a,b) => String(a.scheduledAt).localeCompare(String(b.scheduledAt)));
-  res.json({ leadId: lead.leadId, count: visits.length, visits });
+app.get('/api/lead-inbox/:leadId/site-visits', async (req,res) => {
+  const lead=await getLead(req.params.leadId);
+  if(!lead) return res.status(404).json({error:'Lead not found.'});
+  const visits=await listVisits(lead.leadId);
+  visits.sort((a,b)=>String(a.scheduledAt).localeCompare(String(b.scheduledAt)));
+  res.json({leadId:lead.leadId,count:visits.length,visits});
 });
-app.post('/api/lead-inbox/:leadId/site-visits', (req,res) => {
-  const leads = read('lead_submissions');
-  const lead = leads.find(x => x.leadId === req.params.leadId);
-  if (!lead) return res.status(404).json({ error: 'Lead not found.' });
-  const b = req.body || {};
-  const project = String(b.project || '').trim().toUpperCase();
-  const scheduledAt = String(b.scheduledAt || '').trim();
-  const parsedAt = new Date(scheduledAt);
-  if (!['BARELA','KATANGI'].includes(project)) return res.status(400).json({ error: 'Select Barela or Katangi for the visit.' });
-  if (['BARELA','KATANGI'].includes(lead.preferredProject) && lead.preferredProject !== project)
-    return res.status(400).json({ error: 'Selected project does not match this lead preference.' });
-  if (!scheduledAt || Number.isNaN(parsedAt.getTime()) || !/(Z|[+-]\d{2}:?\d{2})$/i.test(scheduledAt))
-    return res.status(400).json({ error: 'Provide a valid visit date and time with timezone.' });
-  if (parsedAt.getTime() < Date.now() - 60000) return res.status(400).json({ error: 'Visit time must be in the future.' });
-  const rows = read('site_visits');
-  const now = new Date().toISOString();
-  const activeVisits = read('site_visits').filter(x => x.leadId === lead.leadId && ['SCHEDULED','CONFIRMED'].includes(x.status));
-  const previousLeadStatus = activeVisits[0]?.previousLeadStatus || (lead.status === 'VISIT_SCHEDULED' ? 'QUALIFIED' : lead.status);
-  const visit = {
-    visitId: id('visit'), leadId: lead.leadId, project, scheduledAt: parsedAt.toISOString(),
-    status: 'SCHEDULED', previousLeadStatus, assignedTo: cleanVisitText(b.assignedTo, 80),
-    notes: cleanVisitText(b.notes, 500), feedback: '',
-    createdAt: now, updatedAt: now
+app.post('/api/lead-inbox/:leadId/site-visits', async (req,res) => {
+  const lead=await getLead(req.params.leadId);
+  if(!lead) return res.status(404).json({error:'Lead not found.'});
+  const b=req.body||{};
+  const project=String(b.project||'').trim().toUpperCase();
+  const scheduledAt=String(b.scheduledAt||'').trim();
+  const parsedAt=new Date(scheduledAt);
+  if(!['BARELA','KATANGI'].includes(project)) return res.status(400).json({error:'Select Barela or Katangi for the visit.'});
+  if(['BARELA','KATANGI'].includes(lead.preferredProject)&&lead.preferredProject!==project)
+    return res.status(400).json({error:'Selected project does not match this lead preference.'});
+  if(!scheduledAt||Number.isNaN(parsedAt.getTime())||!/(Z|[+-]\d{2}:?\d{2})$/i.test(scheduledAt))
+    return res.status(400).json({error:'Provide a valid visit date and time with timezone.'});
+  if(parsedAt.getTime()<Date.now()-60000) return res.status(400).json({error:'Visit time must be in the future.'});
+  const now=new Date().toISOString();
+  const activeVisits=(await listVisits(lead.leadId)).filter(x=>['SCHEDULED','CONFIRMED'].includes(x.status));
+  const previousLeadStatus=activeVisits[0]?.previousLeadStatus||(lead.status==='VISIT_SCHEDULED'?'QUALIFIED':lead.status);
+  const visit={
+    visitId:id('visit'),leadId:lead.leadId,project,scheduledAt:parsedAt.toISOString(),
+    status:'SCHEDULED',previousLeadStatus,assignedTo:cleanVisitText(b.assignedTo,80),
+    notes:cleanVisitText(b.notes,500),feedback:'',
+    createdAt:now,updatedAt:now
   };
-  rows.push(visit); write('site_visits', rows.slice(-5000));
-  lead.status = 'VISIT_SCHEDULED'; lead.updatedAt = now; write('lead_submissions', leads);
-  crmEvent('SITE_VISIT_SCHEDULED', lead.leadId, { visitId: visit.visitId, project, scheduledAt: visit.scheduledAt });
-  audit('SITE_VISIT_SCHEDULED', lead.leadId, { visitId: visit.visitId, project, scheduledAt: visit.scheduledAt });
+  await persistVisit(visit);
+  lead.status='VISIT_SCHEDULED'; lead.updatedAt=now; await persistLead(lead);
+  crmEvent('SITE_VISIT_SCHEDULED',lead.leadId,{visitId:visit.visitId,project,scheduledAt:visit.scheduledAt});
+  audit('SITE_VISIT_SCHEDULED',lead.leadId,{visitId:visit.visitId,project,scheduledAt:visit.scheduledAt});
   res.status(201).json(visit);
 });
-app.patch('/api/site-visits/:visitId', (req,res) => {
-  const rows = read('site_visits');
-  const visit = rows.find(x => x.visitId === req.params.visitId);
-  if (!visit) return res.status(404).json({ error: 'Site visit not found.' });
-  const b = req.body || {};
-  if (b.status !== undefined) {
-    const status = String(b.status).trim().toUpperCase();
-    if (!SITE_VISIT_STATUSES.has(status)) return res.status(400).json({ error: 'Invalid site visit status.' });
-    const closedStatuses = new Set(['COMPLETED','CANCELLED','NO_SHOW']);
-    const activeStatuses = new Set(['SCHEDULED','CONFIRMED']);
-    if (closedStatuses.has(visit.status) && activeStatuses.has(status))
-      return res.status(409).json({ error: 'A closed site visit cannot be reopened. Schedule a new visit instead.' });
-    visit.status = status;
+app.patch('/api/site-visits/:visitId', async (req,res) => {
+  const visit=await getVisit(req.params.visitId);
+  if(!visit) return res.status(404).json({error:'Site visit not found.'});
+  const b=req.body||{};
+  if(b.status!==undefined) {
+    const status=String(b.status).trim().toUpperCase();
+    if(!SITE_VISIT_STATUSES.has(status)) return res.status(400).json({error:'Invalid site visit status.'});
+    const closedStatuses=new Set(['COMPLETED','CANCELLED','NO_SHOW']);
+    const activeStatuses=new Set(['SCHEDULED','CONFIRMED']);
+    if(closedStatuses.has(visit.status)&&activeStatuses.has(status))
+      return res.status(409).json({error:'A closed site visit cannot be reopened. Schedule a new visit instead.'});
+    visit.status=status;
   }
-  if (b.feedback !== undefined) visit.feedback = cleanVisitText(b.feedback, 1000);
-  if (b.assignedTo !== undefined) visit.assignedTo = cleanVisitText(b.assignedTo, 80);
-  if (b.notes !== undefined) visit.notes = cleanVisitText(b.notes, 500);
-  if (b.status === undefined && b.feedback === undefined && b.assignedTo === undefined && b.notes === undefined)
-    return res.status(400).json({ error: 'Provide at least one visit field to update.' });
-  visit.updatedAt = new Date().toISOString(); write('site_visits', rows);
-  if (['COMPLETED','CANCELLED','NO_SHOW'].includes(visit.status)) {
-    const hasActiveVisit = rows.some(x => x.leadId === visit.leadId && ['SCHEDULED','CONFIRMED'].includes(x.status));
-    const leads = read('lead_submissions');
-    const lead = leads.find(x => x.leadId === visit.leadId);
-    if (!hasActiveVisit && lead && lead.status === 'VISIT_SCHEDULED') {
-      const allowedRestoreStatuses = new Set(['NEW','CONTACTED','QUALIFIED','CLOSED_WON','CLOSED_LOST','NURTURE']);
-      const restoredStatus = allowedRestoreStatuses.has(visit.previousLeadStatus) ? visit.previousLeadStatus : 'QUALIFIED';
-      lead.status = restoredStatus; lead.updatedAt = visit.updatedAt; write('lead_submissions', leads);
-      crmEvent('SITE_VISIT_LEAD_STATUS_RESTORED', lead.leadId, { visitId: visit.visitId, status: restoredStatus });
-      audit('SITE_VISIT_LEAD_STATUS_RESTORED', lead.leadId, { visitId: visit.visitId, status: restoredStatus });
+  if(b.feedback!==undefined) visit.feedback=cleanVisitText(b.feedback,1000);
+  if(b.assignedTo!==undefined) visit.assignedTo=cleanVisitText(b.assignedTo,80);
+  if(b.notes!==undefined) visit.notes=cleanVisitText(b.notes,500);
+  if(b.status===undefined&&b.feedback===undefined&&b.assignedTo===undefined&&b.notes===undefined)
+    return res.status(400).json({error:'Provide at least one visit field to update.'});
+  visit.updatedAt=new Date().toISOString(); await persistVisit(visit);
+  if(['COMPLETED','CANCELLED','NO_SHOW'].includes(visit.status)) {
+    const visits=await listVisits(visit.leadId);
+    const hasActiveVisit=visits.some(x=>['SCHEDULED','CONFIRMED'].includes(x.status));
+    const lead=await getLead(visit.leadId);
+    if(!hasActiveVisit&&lead&&lead.status==='VISIT_SCHEDULED') {
+      const allowedRestoreStatuses=new Set(['NEW','CONTACTED','QUALIFIED','CLOSED_WON','CLOSED_LOST','NURTURE']);
+      const restoredStatus=allowedRestoreStatuses.has(visit.previousLeadStatus)?visit.previousLeadStatus:'QUALIFIED';
+      lead.status=restoredStatus; lead.updatedAt=visit.updatedAt; await persistLead(lead);
+      crmEvent('SITE_VISIT_LEAD_STATUS_RESTORED',lead.leadId,{visitId:visit.visitId,status:restoredStatus});
+      audit('SITE_VISIT_LEAD_STATUS_RESTORED',lead.leadId,{visitId:visit.visitId,status:restoredStatus});
     }
   }
-  crmEvent('SITE_VISIT_UPDATED', visit.leadId, { visitId: visit.visitId, status: visit.status });
-  audit('SITE_VISIT_UPDATED', visit.leadId, { visitId: visit.visitId, status: visit.status });
+  crmEvent('SITE_VISIT_UPDATED',visit.leadId,{visitId:visit.visitId,status:visit.status});
+  audit('SITE_VISIT_UPDATED',visit.leadId,{visitId:visit.visitId,status:visit.status});
   res.json(visit);
 });
 
 
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Internal server error' }); });
 app.get('*', (req, res) => res.sendFile(path.join(FRONTEND, 'index.html')));
-app.listen(PORT, () => console.log(`PropVeda AI MVP running on ${PORT}`));
+async function startServer() {
+  if (supabaseLeadStore.configured) {
+    const migration = await supabaseLeadStore.importLegacyIfEmpty(read('lead_submissions'), read('site_visits'));
+    if (migration.imported) console.log('Imported legacy lead data into Supabase:', migration.leads, 'leads,', migration.visits, 'visits');
+    else console.log('Supabase durable lead storage enabled.');
+  } else {
+    console.log('Supabase not configured; using local JSON lead storage.');
+  }
+  app.listen(PORT, () => console.log(`PropVeda AI MVP running on ${PORT}`));
+}
+startServer().catch(error => {
+  console.error('PropVeda startup failed:', error.message);
+  process.exit(1);
+});
