@@ -30,6 +30,17 @@ const fakeFetch = async (url, options = {}) => {
   assert(calls.every(x => x.options.headers.apikey === 'server-only-secret'));
   assert(calls.every(x => x.options.headers.Authorization === 'Bearer server-only-secret'));
   assert.strictEqual(calls[2].options.method, 'POST');
+
+  const secretKeyStore = new SupabaseLeadStore({
+    url: 'https://example.supabase.co',
+    serviceRoleKey: 'sb_secret_test_key',
+    fetchImpl: fakeFetch
+  });
+  await secretKeyStore.listLeads();
+  const secretKeyRequest = calls[calls.length - 1];
+  assert.strictEqual(secretKeyRequest.options.headers.apikey, 'sb_secret_test_key');
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(secretKeyRequest.options.headers, 'Authorization'), false);
+
   const emptyStore = new SupabaseLeadStore({ url: '', serviceRoleKey: '', fetchImpl: fakeFetch });
   assert.strictEqual(emptyStore.configured, false);
   console.log('Supabase lead store tests: PASS');
