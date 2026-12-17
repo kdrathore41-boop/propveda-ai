@@ -18,14 +18,21 @@ class SupabaseLeadStore {
   async request(tablePath, options = {}) {
     if (!this.configured) throw new Error('Supabase is not configured.');
     if (typeof this.fetchImpl !== 'function') throw new Error('Node.js fetch is unavailable; use Node 18 or newer.');
+    const headers = {
+      apikey: this.serviceRoleKey,
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
+    };
+    // New Supabase secret API keys are opaque keys, not JWTs. They must
+    // be sent only as apikey; legacy service_role JWTs still use Bearer.
+    if (this.serviceRoleKey.startsWith('sb_secret_')) {
+      delete headers.Authorization;
+    } else if (!headers.Authorization) {
+      headers.Authorization = 'Bearer ' + this.serviceRoleKey;
+    }
     const response = await this.fetchImpl(this.url + '/rest/v1/' + tablePath, {
       ...options,
-      headers: {
-        apikey: this.serviceRoleKey,
-        Authorization: 'Bearer ' + this.serviceRoleKey,
-        'Content-Type': 'application/json',
-        ...(options.headers || {})
-      }
+      headers
     });
     const body = await response.text();
     if (!response.ok) {
