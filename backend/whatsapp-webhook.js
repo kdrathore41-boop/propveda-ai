@@ -23,9 +23,9 @@ function createWhatsAppWebhookRouter() {
     } catch (_) {
       existing = [];
     }
-    const known = new Set(existing.map(x => x.messageId || x.statusId).filter(Boolean));
+    const known = new Set(existing.map(x => x.messageId || (x.statusId ? `${x.statusId}:${x.status}` : null)).filter(Boolean));
     const fresh = events.filter(x => {
-      const key = x.messageId || x.statusId;
+      const key = x.messageId || (x.statusId ? `${x.statusId}:${x.status}` : null);
       if (!key) return true;
       if (known.has(key)) return false;
       known.add(key);
