@@ -1,7 +1,31 @@
 const assert = require('assert');
 const { SupabaseLeadStore } = require('./supabase-lead-store');
+const { extractWhatsAppEvents } = require('./whatsapp-webhook');
 
 const calls = [];
+
+
+const extractedEvents = extractWhatsAppEvents({
+  object: 'whatsapp_business_account',
+  entry: [{
+    id: 'waba_1',
+    changes: [{
+      value: {
+        metadata: { phone_number_id: 'phone_1' },
+        messages: [{ id: 'wamid.inbound1', from: '919999999999', timestamp: '1797590400', type: 'text', text: { body: 'Hello' } }],
+        statuses: [{ id: 'wamid.outbound1', recipient_id: '919999999999', status: 'delivered', timestamp: '1797590401' }]
+      }
+    }]
+  }]
+}, '2026-12-18T10:00:00.000Z');
+assert.strictEqual(extractedEvents.length, 2);
+assert.strictEqual(extractedEvents[0].eventType, 'INBOUND_MESSAGE');
+assert.strictEqual(extractedEvents[0].text, 'Hello');
+assert.strictEqual(extractedEvents[0].dedupeKey, 'message:wamid.inbound1');
+assert.strictEqual(extractedEvents[1].eventType, 'MESSAGE_STATUS');
+assert.strictEqual(extractedEvents[1].dedupeKey, 'status:wamid.outbound1:delivered');
+
+
 const fakeFetch = async (url, options = {}) => {
   calls.push({ url, options });
   let payload = [];
@@ -40,6 +64,29 @@ const fakeFetch = async (url, options = {}) => {
   const secretKeyRequest = calls[calls.length - 1];
   assert.strictEqual(secretKeyRequest.options.headers.apikey, 'sb_secret_test_key');
   assert.strictEqual(Object.prototype.hasOwnProperty.call(secretKeyRequest.options.headers, 'Authorization'), false);
+
+
+  const eventStore = new SupabaseLeadStore({ url: 'https://example.supabase.co', serviceRoleKey: 'server-only-secret', fetchImpl: fakeFetch });
+  const webhookEvents = [{
+    dedupeKey: 'message:wamid.test',
+    eventType: 'INBOUND_MESSAGE',
+    wabaId: 'waba_1',
+    phoneNumberId: 'phone_1',
+    from: '919999999999',
+    messageId: 'wamid.test',
+    timestamp: '1797590400',
+    messageType: 'text',
+    text: 'Hello PropVeda',
+    receivedAt: '2026-12-18T10:00:00.000Z'
+  }];
+  assert.strictEqual(await eventStore.saveWhatsAppEvents(webhookEvents), 1);
+  const eventRequest = calls[calls.length - 1];
+  assert(eventRequest.url.includes('whatsapp_webhook_events?on_conflict=dedupe_key'));
+  assert.strictEqual(eventRequest.options.headers.Prefer, 'resolution=ignore-duplicates,return=minimal');
+  const savedEvent = JSON.parse(eventRequest.options.body)[0];
+  assert.strictEqual(savedEvent.dedupe_key, 'message:wamid.test');
+  assert.strictEqual(savedEvent.payload.text, 'Hello PropVeda');
+  assert.strictEqual(savedEvent.sender_id, '919999999999');
 
   const emptyStore = new SupabaseLeadStore({ url: '', serviceRoleKey: '', fetchImpl: fakeFetch });
   assert.strictEqual(emptyStore.configured, false);

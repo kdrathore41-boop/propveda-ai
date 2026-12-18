@@ -108,6 +108,30 @@ class SupabaseLeadStore {
     return visit;
   }
 
+
+  async saveWhatsAppEvents(events) {
+    if (!Array.isArray(events) || events.length === 0) return 0;
+    const rows = events.map(event => ({
+      dedupe_key: event.dedupeKey,
+      event_type: event.eventType,
+      waba_id: event.wabaId || null,
+      phone_number_id: event.phoneNumberId || null,
+      sender_id: event.from || null,
+      recipient_id: event.recipientId || null,
+      message_id: event.messageId || event.statusId || null,
+      message_status: event.status || null,
+      event_timestamp: event.timestamp ? new Date(Number(event.timestamp) * 1000).toISOString() : null,
+      payload: event,
+      received_at: event.receivedAt || new Date().toISOString()
+    }));
+    await this.request('whatsapp_webhook_events?on_conflict=dedupe_key', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      body: JSON.stringify(rows)
+    });
+    return rows.length;
+  }
+
   async importLegacyIfEmpty(leads, visits) {
     const existing = await this.request('lead_submissions?select=lead_id&limit=1');
     if (existing.length) return { imported: false, reason: 'database_not_empty' };
