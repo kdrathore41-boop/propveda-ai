@@ -1,7 +1,31 @@
 const assert = require('assert');
 const { SupabaseLeadStore } = require('./supabase-lead-store');
+const { extractWhatsAppEvents } = require('./whatsapp-webhook');
 
 const calls = [];
+
+
+const extractedEvents = extractWhatsAppEvents({
+  object: 'whatsapp_business_account',
+  entry: [{
+    id: 'waba_1',
+    changes: [{
+      value: {
+        metadata: { phone_number_id: 'phone_1' },
+        messages: [{ id: 'wamid.inbound1', from: '919999999999', timestamp: '1797590400', type: 'text', text: { body: 'Hello' } }],
+        statuses: [{ id: 'wamid.outbound1', recipient_id: '919999999999', status: 'delivered', timestamp: '1797590401' }]
+      }
+    }]
+  }]
+}, '2026-12-18T10:00:00.000Z');
+assert.strictEqual(extractedEvents.length, 2);
+assert.strictEqual(extractedEvents[0].eventType, 'INBOUND_MESSAGE');
+assert.strictEqual(extractedEvents[0].text, 'Hello');
+assert.strictEqual(extractedEvents[0].dedupeKey, 'message:wamid.inbound1');
+assert.strictEqual(extractedEvents[1].eventType, 'MESSAGE_STATUS');
+assert.strictEqual(extractedEvents[1].dedupeKey, 'status:wamid.outbound1:delivered');
+
+
 const fakeFetch = async (url, options = {}) => {
   calls.push({ url, options });
   let payload = [];
