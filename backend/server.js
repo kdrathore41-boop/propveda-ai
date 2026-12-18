@@ -26,6 +26,7 @@ const { buildSnapshot, compareSnapshots } = require('./evidence-snapshot');
 const { buildProvenance, verifyProvenance } = require('./provenance');
 const { buildVerificationCase, appendEvent, applyResult, applyEvidenceResult, buildWorkspace, STATUSES, RESULTS } = require('./verification-workflow');
 const { SupabaseLeadStore } = require('./supabase-lead-store');
+const { createWhatsAppWebhookRouter } = require('./whatsapp-webhook');
 const files = {
   properties: path.join(DATA, 'properties.json'),
   evidence: path.join(DATA, 'evidence.json'),
@@ -54,9 +55,10 @@ const corsOptions = { origin: corsOrigin ? (corsOrigin.includes(',') ? corsOrigi
 app.use(cors(corsOptions));
 app.disable('x-powered-by');
 app.use((req,res,next)=>{ res.setHeader('X-Content-Type-Options','nosniff'); res.setHeader('X-Frame-Options','SAMEORIGIN'); res.setHeader('Referrer-Policy','strict-origin-when-cross-origin'); next(); });
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '1mb', verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
 const { createApiSecurityGuard } = require('./api-security');
 app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));
+app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter());
 app.use(express.static(FRONTEND));
 
 function read(name) { return JSON.parse(fs.readFileSync(files[name], 'utf8')); }
