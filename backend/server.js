@@ -58,7 +58,7 @@ app.use((req,res,next)=>{ res.setHeader('X-Content-Type-Options','nosniff'); res
 app.use(express.json({ limit: '1mb', verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
 const { createApiSecurityGuard } = require('./api-security');
 app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));
-app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter());
+app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter({ eventStore: new SupabaseLeadStore() }));
 app.use(express.static(FRONTEND));
 
 function read(name) { return JSON.parse(fs.readFileSync(files[name], 'utf8')); }
