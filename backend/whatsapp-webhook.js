@@ -64,24 +64,43 @@ function createWhatsAppWebhookRouter({ eventStore } = {}) {
   });
 
   router.post('/', async (req, res) => {
+    console.log('[WhatsApp webhook] POST received', {
+      path: req.originalUrl,
+      hasSignature: Boolean(req.get('x-hub-signature-256')),
+      rawBodyBytes: Buffer.isBuffer(req.rawBody) ? req.rawBody.length : 0
+    });
     const appSecret = String(process.env.WHATSAPP_APP_SECRET || '');
-    if (!appSecret) return res.status(503).json({ error: 'WhatsApp webhook signature verification is not configured.' });
+    if (!appSecret) {
+      console.error('[WhatsApp webhook] Rejected: WHATSAPP_APP_SECRET is missing.');
+      return res.status(503).json({ error: 'WhatsApp webhook signature verification is not configured.' });
+    }
 
     const signature = String(req.get('x-hub-signature-256') || '');
     const rawBody = req.rawBody;
-    if (!rawBody || !signature.startsWith('sha256=')) return res.sendStatus(401);
+    if (!rawBody || !signature.startsWith('sha256=')) {
+      console.error('[WhatsApp webhook] Rejected: raw body or sha256 signature header is missing.');
+      return res.sendStatus(401);
+    }
     const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
-    if (!safeEqual(signature, expected)) return res.sendStatus(401);
+    if (!safeEqual(signature, expected)) {
+      console.error('[WhatsApp webhook] Rejected: signature mismatch.');
+      return res.sendStatus(401);
+    }
 
     const payload = req.body || {};
-    if (payload.object !== 'whatsapp_business_account') return res.sendStatus(404);
+    if (payload.object !== 'whatsapp_business_account') {
+      console.error('[WhatsApp webhook] Rejected: unexpected payload object.', { object: payload.object || null });
+      return res.sendStatus(404);
+    }
     if (!eventStore || !eventStore.configured || typeof eventStore.saveWhatsAppEvents !== 'function') {
+      console.error('[WhatsApp webhook] Rejected: durable event storage is not configured.');
       return res.status(503).json({ error: 'Durable WhatsApp event storage is not configured.' });
     }
 
     try {
       const events = extractWhatsAppEvents(payload);
       const saved = await eventStore.saveWhatsAppEvents(events);
+      console.log('[WhatsApp webhook] Processed', { entryCount: Array.isArray(payload.entry) ? payload.entry.length : 0, eventCount: events.length, savedEvents: saved });
       return res.status(200).json({ received: true, eventCount: events.length, savedEvents: saved });
     } catch (error) {
       console.error('WhatsApp webhook event persistence failed:', error?.message || 'unknown error');
