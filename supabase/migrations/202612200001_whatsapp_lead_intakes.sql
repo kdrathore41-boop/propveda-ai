@@ -27,6 +27,7 @@ create table if not exists public.whatsapp_lead_intakes (
   site_visit text,
   property_types jsonb not null default '["PLOT"]'::jsonb,
   lead_id text,
+  lead_persisted boolean not null default false,
   last_message_id text,
   last_message_at timestamptz,
   created_at timestamptz not null default now(),
