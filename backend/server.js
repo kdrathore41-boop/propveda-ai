@@ -741,7 +741,7 @@ app.post('/api/properties/:id/evidence', (req, res) => {
   const validClosureStages = ['LOAN_REPAYMENT','RECONVEYANCE','LENDER_TRANSMISSION','REGISTRATION_FILING'];
   if (closureStage && (String(b.dimension).toUpperCase() !== 'MORTGAGE_CLOSURE' || !validClosureStages.includes(closureStage))) return res.status(400).json({ error: 'Invalid mortgage closure stage' });
   const documentDate = String(b.documentDate || '').trim();
-  if (documentDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(documentDate)) return res.status(400).json({ error: 'documentDate must use YYYY-MM-DD format' });
+  if (documentDate && !/^\d{4}-\d{2}-\d{2}$/.test(documentDate)) return res.status(400).json({ error: 'documentDate must use YYYY-MM-DD format' });
   const row = { id: id('ev'), propertyId: req.params.id, dimension: String(b.dimension).toUpperCase(), observation: String(b.observation), source: String(b.source), reference: b.reference || '', observedAt: b.observedAt || new Date().toISOString(), status, confidence, notes: b.notes || '', ...(closureStage ? { closureStage } : {}), ...(documentDate ? { documentDate } : {}), createdAt: new Date().toISOString() };
   const rows = read('evidence'); rows.push(row); write('evidence', rows); audit('EVIDENCE_ADDED', row.id, { propertyId: req.params.id, dimension: row.dimension, status }); res.status(201).json(row);
 });
@@ -913,12 +913,12 @@ async function createWhatsAppLeadFromIntake(intake) {
   }
   const existingLead = await getLead(intake.leadId);
   if (existingLead) return existingLead;
-  const digits = String(intake.senderId || '').replace(/\\D/g, '');
+  const digits = String(intake.senderId || '').replace(/\D/g, '');
   const phone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
-  if (!/^\\d{10}$/.test(phone)) throw new Error('WhatsApp sender is not a valid 10-digit Indian mobile number.');
+  if (!/^\d{10}$/.test(phone)) throw new Error('WhatsApp sender is not a valid 10-digit Indian mobile number.');
   const createdAt = intake.consentGrantedAt;
   const users = read('users');
-  let user = users.find(x => String(x.contact || '').replace(/\\D/g, '').slice(-10) === phone);
+  let user = users.find(x => String(x.contact || '').replace(/\D/g, '').slice(-10) === phone);
   if (user) {
     user.name = intake.name; user.purpose = intake.purpose; user.budget = intake.budgetMax;
     user.areas = [intake.location]; user.updatedAt = new Date().toISOString();
