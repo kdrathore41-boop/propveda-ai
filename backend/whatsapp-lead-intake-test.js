@@ -5,6 +5,10 @@ const { initialIntake, advanceWhatsAppLeadIntake } = require('./whatsapp-lead-in
 
 let state = initialIntake('919876543210', '2026-12-20T00:00:00.000Z');
 let result = advanceWhatsAppLeadIntake(state, 'YES');
+assert.equal(result.intake.state, 'AWAITING_CONSENT', 'YES before consent prompt delivery must not grant consent');
+assert.equal(result.intake.consentGrantedAt, null);
+state.consentPromptSentAt = '2026-12-20T00:00:01.000Z';
+result = advanceWhatsAppLeadIntake(state, 'YES');
 assert.equal(result.intake.state, 'AWAITING_NAME');
 assert.ok(result.intake.consentGrantedAt);
 state = result.intake;
