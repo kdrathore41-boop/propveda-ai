@@ -127,7 +127,19 @@ function createWhatsAppWebhookRouter({ eventStore, onLeadReady } = {}) {
           console.error('[WhatsApp webhook] Intake storage methods are unavailable.');
           continue;
         }
-        let intake = await eventStore.getWhatsAppLeadIntake(event.from) || initialIntake(event.from, event.receivedAt);
+        let intake = await eventStore.getWhatsAppLeadIntake(event.from);
+        if (!intake) {
+          intake = initialIntake(event.from, event.receivedAt);
+          intake.lastMessageId = event.messageId || null;
+          intake.lastMessageAt = event.receivedAt;
+          await eventStore.saveWhatsAppLeadIntake(intake);
+          const prompt = 'PropVeda पर property enquiry शुरू करने के लिए आपकी सहमति चाहिए। क्या हमारी टीम इस enquiry के संबंध में आपसे संपर्क कर सकती है? सहमति के लिए YES लिखें; मना करने के लिए NO।';
+          const firstDelivery = await sendWhatsAppText(event.from, prompt);
+          if (firstDelivery.status === 'SENT') intake.consentPromptSentAt = new Date().toISOString();
+          else console.warn('[WhatsApp webhook] Consent prompt not sent:', firstDelivery.status, firstDelivery.code || '');
+          await eventStore.saveWhatsAppLeadIntake(intake);
+          continue;
+        }
         const duplicate = Boolean(event.messageId && intake.lastMessageId === event.messageId);
         let result;
         if (duplicate) {
@@ -147,7 +159,9 @@ function createWhatsAppWebhookRouter({ eventStore, onLeadReady } = {}) {
         await eventStore.saveWhatsAppLeadIntake(intake);
         if (result.reply && event.messageType === 'text') {
           const delivery = await sendWhatsAppText(event.from, result.reply);
+          if (delivery.status === 'SENT' && intake.state === 'AWAITING_CONSENT') intake.consentPromptSentAt = new Date().toISOString();
           if (delivery.status !== 'SENT') console.warn('[WhatsApp webhook] Customer reply not sent:', delivery.status, delivery.code || '');
+          await eventStore.saveWhatsAppLeadIntake(intake);
         } else if (event.messageType !== 'text') {
           const delivery = await sendWhatsAppText(event.from, 'कृपया अपनी enquiry के लिए टेक्स्ट में जवाब दें।');
           if (delivery.status !== 'SENT') console.warn('[WhatsApp webhook] Text-only prompt not sent:', delivery.status, delivery.code || '');
