@@ -58,7 +58,7 @@ app.use((req,res,next)=>{ res.setHeader('X-Content-Type-Options','nosniff'); res
 app.use(express.json({ limit: '1mb', verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
 const { createApiSecurityGuard } = require('./api-security');
 app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));
-app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter({ eventStore: new SupabaseLeadStore() }));
+app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter({ eventStore: new SupabaseLeadStore(), onLeadReady: createWhatsAppLeadFromIntake, onOptOut: withdrawWhatsAppConsent }));
 app.use(express.static(FRONTEND));
 
 function read(name) { return JSON.parse(fs.readFileSync(files[name], 'utf8')); }
@@ -741,7 +741,7 @@ app.post('/api/properties/:id/evidence', (req, res) => {
   const validClosureStages = ['LOAN_REPAYMENT','RECONVEYANCE','LENDER_TRANSMISSION','REGISTRATION_FILING'];
   if (closureStage && (String(b.dimension).toUpperCase() !== 'MORTGAGE_CLOSURE' || !validClosureStages.includes(closureStage))) return res.status(400).json({ error: 'Invalid mortgage closure stage' });
   const documentDate = String(b.documentDate || '').trim();
-  if (documentDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(documentDate)) return res.status(400).json({ error: 'documentDate must use YYYY-MM-DD format' });
+  if (documentDate && !/^\d{4}-\d{2}-\d{2}$/.test(documentDate)) return res.status(400).json({ error: 'documentDate must use YYYY-MM-DD format' });
   const row = { id: id('ev'), propertyId: req.params.id, dimension: String(b.dimension).toUpperCase(), observation: String(b.observation), source: String(b.source), reference: b.reference || '', observedAt: b.observedAt || new Date().toISOString(), status, confidence, notes: b.notes || '', ...(closureStage ? { closureStage } : {}), ...(documentDate ? { documentDate } : {}), createdAt: new Date().toISOString() };
   const rows = read('evidence'); rows.push(row); write('evidence', rows); audit('EVIDENCE_ADDED', row.id, { propertyId: req.params.id, dimension: row.dimension, status }); res.status(201).json(row);
 });
@@ -906,6 +906,58 @@ async function notifyLeadOnWhatsApp(lead) {
   } catch (error) {
     return { status:'FAILED', sentAt:null, errorCode:error?.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK_ERROR' };
   }
+}
+async function withdrawWhatsAppConsent(intake) {
+  const consents = read('consents');
+  const row = consents.find(x => x.channel === 'WHATSAPP' && x.evidence?.senderId === intake.senderId && x.granted === true && !x.withdrawnAt);
+  if (!row) return null;
+  row.withdrawnAt = new Date().toISOString();
+  write('consents', consents);
+  crmEvent('CONSENT_WITHDRAWN', row.userId, { consentId: row.id, purpose: row.purpose, channel: 'WHATSAPP' });
+  audit('WHATSAPP_CONSENT_WITHDRAWN', row.userId, { consentId: row.id });
+  return row;
+}
+
+async function createWhatsAppLeadFromIntake(intake) {
+  if (!intake || intake.state !== 'COMPLETED' || !intake.consentGrantedAt || !intake.name || !intake.budgetMax || !intake.location) {
+    throw new Error('WhatsApp intake is incomplete or consent is missing.');
+  }
+  const existingLead = await getLead(intake.leadId);
+  if (existingLead) return existingLead;
+  const digits = String(intake.senderId || '').replace(/\D/g, '');
+  const phone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+  if (!/^\d{10}$/.test(phone)) throw new Error('WhatsApp sender is not a valid 10-digit Indian mobile number.');
+  const createdAt = intake.consentGrantedAt;
+  const users = read('users');
+  let user = users.find(x => String(x.contact || '').replace(/\D/g, '').slice(-10) === phone);
+  if (user) {
+    user.name = intake.name; user.purpose = intake.purpose; user.budget = intake.budgetMax;
+    user.areas = [intake.location]; user.updatedAt = new Date().toISOString();
+  } else {
+    user = { id: id('usr'), name: intake.name, contact: phone, email: '', purpose: intake.purpose, budget: intake.budgetMax, areas: [intake.location], riskPreference: 'UNKNOWN', createdAt, updatedAt: new Date().toISOString() };
+    users.push(user);
+  }
+  write('users', users);
+  const buyer = buyerProfile({ name: intake.name, budgetMax: intake.budgetMax, locations: [intake.location], propertyTypes: intake.propertyTypes || ['PLOT'], purpose: intake.purpose, timeline: intake.timeline, priorities: [] });
+  buyer.source = 'WHATSAPP_CONSENT_INTAKE';
+  const buyers = read('buyers'); buyers.push(buyer); write('buyers', buyers.slice(-500));
+  const consent = { id: id('consent'), userId: user.id, purpose: 'PROPERTY_MATCHING_AND_CALLBACK', granted: true, channel: 'WHATSAPP', policyVersion: '1.0', grantedAt: intake.consentGrantedAt, withdrawnAt: null, evidence: { senderId: intake.senderId, consentReply: intake.consentText || 'YES' } };
+  const consents = read('consents'); consents.push(consent); write('consents', consents);
+  const qualification = leadQualification({ timeline: intake.timeline, siteVisit: intake.siteVisit });
+  const lead = {
+    leadId: intake.leadId, crmUserId: user.id, buyerId: buyer.buyerId, name: intake.name, phone, email: '',
+    budgetMax: Number(intake.budgetMax), purpose: intake.purpose, location: intake.location,
+    preferredProject: intake.preferredProject || 'NOT_SURE', propertyTypes: intake.propertyTypes || ['PLOT'],
+    timeline: intake.timeline, siteVisit: intake.siteVisit, priorities: [], consentId: consent.id,
+    consentGrantedAt: intake.consentGrantedAt, qualification,
+    qualificationNote: 'Details provided through WhatsApp after explicit callback consent; verify by phone.',
+    source: 'PROPVEDA_WHATSAPP', status: 'NEW', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    whatsappNotification: { status: 'NOT_REQUIRED', sentAt: null }
+  };
+  await persistLead(lead);
+  crmEvent('QUALIFIED_BUYER_LEAD_RECEIVED', lead.leadId, { crmUserId: user.id, buyerId: buyer.buyerId, qualification, preferredProject: lead.preferredProject, source: lead.source });
+  audit('WHATSAPP_BUYER_LEAD_RECEIVED', lead.leadId, { crmUserId: user.id, buyerId: buyer.buyerId, qualification, consentId: consent.id });
+  return lead;
 }
 app.get('/api/lead-capture/status', (req,res) => res.json({
   publicIntake:true,
