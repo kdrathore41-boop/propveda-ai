@@ -58,7 +58,7 @@ app.use((req,res,next)=>{ res.setHeader('X-Content-Type-Options','nosniff'); res
 app.use(express.json({ limit: '1mb', verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
 const { createApiSecurityGuard } = require('./api-security');
 app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));
-app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter({ eventStore: new SupabaseLeadStore(), onLeadReady: createWhatsAppLeadFromIntake }));
+app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter({ eventStore: new SupabaseLeadStore(), onLeadReady: createWhatsAppLeadFromIntake, onOptOut: withdrawWhatsAppConsent }));
 app.use(express.static(FRONTEND));
 
 function read(name) { return JSON.parse(fs.readFileSync(files[name], 'utf8')); }
@@ -907,6 +907,17 @@ async function notifyLeadOnWhatsApp(lead) {
     return { status:'FAILED', sentAt:null, errorCode:error?.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK_ERROR' };
   }
 }
+async function withdrawWhatsAppConsent(intake) {
+  const consents = read('consents');
+  const row = consents.find(x => x.channel === 'WHATSAPP' && x.evidence?.senderId === intake.senderId && x.granted === true && !x.withdrawnAt);
+  if (!row) return null;
+  row.withdrawnAt = new Date().toISOString();
+  write('consents', consents);
+  crmEvent('CONSENT_WITHDRAWN', row.userId, { consentId: row.id, purpose: row.purpose, channel: 'WHATSAPP' });
+  audit('WHATSAPP_CONSENT_WITHDRAWN', row.userId, { consentId: row.id });
+  return row;
+}
+
 async function createWhatsAppLeadFromIntake(intake) {
   if (!intake || intake.state !== 'COMPLETED' || !intake.consentGrantedAt || !intake.name || !intake.budgetMax || !intake.location) {
     throw new Error('WhatsApp intake is incomplete or consent is missing.');
