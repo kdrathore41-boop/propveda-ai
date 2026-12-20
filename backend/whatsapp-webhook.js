@@ -1,5 +1,6 @@
 const express = require('express');
 const crypto = require('crypto');
+const { initialIntake, advanceWhatsAppLeadIntake } = require('./whatsapp-lead-intake');
 
 function safeEqual(a, b) {
   const left = Buffer.from(String(a || ''));
@@ -51,7 +52,25 @@ function extractWhatsAppEvents(payload, receivedAt = new Date().toISOString()) {
   return events;
 }
 
-function createWhatsAppWebhookRouter({ eventStore } = {}) {
+async function sendWhatsAppText(to, body) {
+  const required = ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_API_VERSION'];
+  if (required.some(key => !String(process.env[key] || '').trim())) return { status: 'NOT_CONFIGURED' };
+  const url = 'https://graph.facebook.com/' + process.env.WHATSAPP_API_VERSION + '/' + process.env.WHATSAPP_PHONE_NUMBER_ID + '/messages';
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + process.env.WHATSAPP_ACCESS_TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'text', text: { preview_url: false, body: String(body || '').slice(0, 4000) } }),
+      signal: AbortSignal.timeout(8000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    return response.ok ? { status: 'SENT', messageId: payload?.messages?.[0]?.id || null } : { status: 'FAILED', code: String(payload?.error?.code || response.status).slice(0, 40) };
+  } catch (error) {
+    return { status: 'FAILED', code: error?.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK_ERROR' };
+  }
+}
+
+function createWhatsAppWebhookRouter({ eventStore, onLeadReady } = {}) {
   const router = express.Router();
 
   router.get('/', (req, res) => {
@@ -100,8 +119,42 @@ function createWhatsAppWebhookRouter({ eventStore } = {}) {
     try {
       const events = extractWhatsAppEvents(payload);
       const saved = await eventStore.saveWhatsAppEvents(events);
-      console.log('[WhatsApp webhook] Processed', { entryCount: Array.isArray(payload.entry) ? payload.entry.length : 0, eventCount: events.length, savedEvents: saved });
-      return res.status(200).json({ received: true, eventCount: events.length, savedEvents: saved });
+      let intakeMessages = 0;
+      for (const event of events) {
+        if (event.eventType !== 'INBOUND_MESSAGE' || !event.from) continue;
+        intakeMessages += 1;
+        if (typeof eventStore.getWhatsAppLeadIntake !== 'function' || typeof eventStore.saveWhatsAppLeadIntake !== 'function') {
+          console.error('[WhatsApp webhook] Intake storage methods are unavailable.');
+          continue;
+        }
+        let intake = await eventStore.getWhatsAppLeadIntake(event.from) || initialIntake(event.from, event.receivedAt);
+        const duplicate = Boolean(event.messageId && intake.lastMessageId === event.messageId);
+        let result;
+        if (duplicate) {
+          result = { intake, reply: null, ready: intake.state === 'COMPLETED' && !intake.leadPersisted };
+        } else {
+          result = advanceWhatsAppLeadIntake(intake, event.messageType === 'text' ? event.text : '', event.receivedAt);
+          intake = result.intake;
+          intake.lastMessageId = event.messageId || null;
+          intake.lastMessageAt = event.receivedAt;
+        }
+        if (result.ready && !intake.leadPersisted && typeof onLeadReady === 'function') {
+          if (!intake.leadId) intake.leadId = 'wa_' + crypto.createHash('sha256').update(String(event.from)).digest('hex').slice(0, 20) + '_' + Date.now();
+          await eventStore.saveWhatsAppLeadIntake(intake);
+          await onLeadReady(intake);
+          intake.leadPersisted = true;
+        }
+        await eventStore.saveWhatsAppLeadIntake(intake);
+        if (result.reply && event.messageType === 'text') {
+          const delivery = await sendWhatsAppText(event.from, result.reply);
+          if (delivery.status !== 'SENT') console.warn('[WhatsApp webhook] Customer reply not sent:', delivery.status, delivery.code || '');
+        } else if (event.messageType !== 'text') {
+          const delivery = await sendWhatsAppText(event.from, 'कृपया अपनी enquiry के लिए टेक्स्ट में जवाब दें।');
+          if (delivery.status !== 'SENT') console.warn('[WhatsApp webhook] Text-only prompt not sent:', delivery.status, delivery.code || '');
+        }
+      }
+      console.log('[WhatsApp webhook] Processed', { entryCount: Array.isArray(payload.entry) ? payload.entry.length : 0, eventCount: events.length, savedEvents: saved, intakeMessages });
+      return res.status(200).json({ received: true, eventCount: events.length, savedEvents: saved, intakeMessages });
     } catch (error) {
       console.error('WhatsApp webhook event persistence failed:', error?.message || 'unknown error');
       return res.sendStatus(500);
