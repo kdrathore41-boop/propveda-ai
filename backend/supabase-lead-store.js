@@ -114,7 +114,7 @@ class SupabaseLeadStore {
     if (!rows.length) return null;
     const row = rows[0];
     return {
-      senderId: row.sender_id, state: row.state, consentGrantedAt: row.consent_granted_at,
+      senderId: row.sender_id, state: row.state, consentGrantedAt: row.consent_granted_at, consentPromptSentAt: row.consent_prompt_sent_at,
       consentText: row.consent_text, name: row.name, purpose: row.purpose,
       budgetMax: row.budget_max == null ? null : Number(row.budget_max),
       location: row.location, preferredProject: row.preferred_project,
@@ -131,7 +131,7 @@ class SupabaseLeadStore {
       headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
       body: JSON.stringify({
         sender_id: intake.senderId, state: intake.state,
-        consent_granted_at: intake.consentGrantedAt || null, consent_text: intake.consentText || null,
+        consent_granted_at: intake.consentGrantedAt || null, consent_prompt_sent_at: intake.consentPromptSentAt || null, consent_text: intake.consentText || null,
         name: intake.name || null, purpose: intake.purpose || null,
         budget_max: intake.budgetMax == null ? null : intake.budgetMax,
         location: intake.location || null, preferred_project: intake.preferredProject || null,
