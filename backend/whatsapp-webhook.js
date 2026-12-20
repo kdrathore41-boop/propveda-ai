@@ -143,7 +143,7 @@ function createWhatsAppWebhookRouter({ eventStore, onLeadReady } = {}) {
         const duplicate = Boolean(event.messageId && intake.lastMessageId === event.messageId);
         let result;
         if (duplicate) {
-          result = { intake, reply: null, ready: intake.state === 'COMPLETED' && !intake.leadPersisted };
+          result = { intake, reply: intake.state === 'AWAITING_CONSENT' && !intake.consentPromptSentAt ? 'PropVeda पर property enquiry शुरू करने के लिए आपकी सहमति चाहिए। क्या हमारी टीम इस enquiry के संबंध में आपसे संपर्क कर सकती है? सहमति के लिए YES लिखें; मना करने के लिए NO।' : null, ready: intake.state === 'COMPLETED' && !intake.leadPersisted };
         } else {
           result = advanceWhatsAppLeadIntake(intake, event.messageType === 'text' ? event.text : '', event.receivedAt);
           intake = result.intake;
