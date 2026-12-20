@@ -17,6 +17,7 @@ create table if not exists public.whatsapp_lead_intakes (
       'OPTED_OUT'
     )),
   consent_granted_at timestamptz,
+  consent_prompt_sent_at timestamptz,
   consent_text text,
   name text,
   purpose text,
