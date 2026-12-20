@@ -14,6 +14,7 @@ function initialIntake(senderId, now = new Date().toISOString()) {
     senderId: String(senderId),
     state: 'AWAITING_CONSENT',
     consentGrantedAt: null,
+    consentPromptSentAt: null,
     consentText: null,
     name: null,
     purpose: null,
@@ -52,6 +53,9 @@ function advanceWhatsAppLeadIntake(current, rawText, now = new Date().toISOStrin
     return { intake, reply: 'ठीक है। आपकी सहमति दर्ज नहीं की गई और CRM lead नहीं बनाई जाएगी।', ready: false };
   }
   if (intake.state === 'AWAITING_CONSENT') {
+    if (command === 'YES' && !intake.consentPromptSentAt) {
+      return { intake, reply: 'PropVeda पर property enquiry शुरू करने के लिए आपकी सहमति चाहिए। क्या हमारी टीम इस enquiry के संबंध में आपसे संपर्क कर सकती है? सहमति के लिए YES लिखें; मना करने के लिए NO।', ready: false };
+    }
     if (command === 'YES') {
       intake.state = 'AWAITING_NAME';
       intake.consentGrantedAt = now;
