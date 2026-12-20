@@ -109,6 +109,43 @@ class SupabaseLeadStore {
   }
 
 
+  async getWhatsAppLeadIntake(senderId) {
+    const rows = await this.request('whatsapp_lead_intakes?select=*&sender_id=eq.' + encodeURIComponent(senderId) + '&limit=1');
+    if (!rows.length) return null;
+    const row = rows[0];
+    return {
+      senderId: row.sender_id, state: row.state, consentGrantedAt: row.consent_granted_at,
+      consentText: row.consent_text, name: row.name, purpose: row.purpose,
+      budgetMax: row.budget_max == null ? null : Number(row.budget_max),
+      location: row.location, preferredProject: row.preferred_project,
+      timeline: row.timeline, siteVisit: row.site_visit,
+      propertyTypes: row.property_types || ['PLOT'], leadId: row.lead_id,
+      leadPersisted: Boolean(row.lead_persisted), lastMessageId: row.last_message_id,
+      lastMessageAt: row.last_message_at, createdAt: row.created_at, updatedAt: row.updated_at
+    };
+  }
+
+  async saveWhatsAppLeadIntake(intake) {
+    await this.request('whatsapp_lead_intakes?on_conflict=sender_id', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({
+        sender_id: intake.senderId, state: intake.state,
+        consent_granted_at: intake.consentGrantedAt || null, consent_text: intake.consentText || null,
+        name: intake.name || null, purpose: intake.purpose || null,
+        budget_max: intake.budgetMax == null ? null : intake.budgetMax,
+        location: intake.location || null, preferred_project: intake.preferredProject || null,
+        timeline: intake.timeline || null, site_visit: intake.siteVisit || null,
+        property_types: intake.propertyTypes || ['PLOT'], lead_id: intake.leadId || null,
+        lead_persisted: Boolean(intake.leadPersisted), last_message_id: intake.lastMessageId || null,
+        last_message_at: intake.lastMessageAt || null,
+        created_at: intake.createdAt || new Date().toISOString(),
+        updated_at: intake.updatedAt || new Date().toISOString()
+      })
+    });
+    return intake;
+  }
+
   async saveWhatsAppEvents(events) {
     if (!Array.isArray(events) || events.length === 0) return 0;
     const rows = events.map(event => ({
