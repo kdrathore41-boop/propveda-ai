@@ -70,7 +70,7 @@ async function sendWhatsAppText(to, body) {
   }
 }
 
-function createWhatsAppWebhookRouter({ eventStore, onLeadReady } = {}) {
+function createWhatsAppWebhookRouter({ eventStore, onLeadReady, onOptOut } = {}) {
   const router = express.Router();
 
   router.get('/', (req, res) => {
@@ -149,6 +149,9 @@ function createWhatsAppWebhookRouter({ eventStore, onLeadReady } = {}) {
           intake = result.intake;
           intake.lastMessageId = event.messageId || null;
           intake.lastMessageAt = event.receivedAt;
+        }
+        if (intake.state === 'OPTED_OUT' && intake.consentGrantedAt && typeof onOptOut === 'function') {
+          await onOptOut(intake);
         }
         if (result.ready && !intake.leadPersisted && typeof onLeadReady === 'function') {
           if (!intake.leadId) intake.leadId = 'wa_' + crypto.createHash('sha256').update(String(event.from)).digest('hex').slice(0, 20) + '_' + Date.now();
