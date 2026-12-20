@@ -47,6 +47,10 @@ function advanceWhatsAppLeadIntake(current, rawText, now = new Date().toISOStrin
   if (intake.state === 'OPTED_OUT') {
     return { intake, reply: 'आपकी प्रक्रिया बंद है। दोबारा शुरू करने के लिए START लिखें।', ready: false };
   }
+  if (command === 'NO' && intake.state !== 'COMPLETED') {
+    intake.state = 'OPTED_OUT';
+    return { intake, reply: 'ठीक है। आपकी सहमति दर्ज नहीं की गई और CRM lead नहीं बनाई जाएगी।', ready: false };
+  }
   if (intake.state === 'AWAITING_CONSENT') {
     if (command === 'YES') {
       intake.state = 'AWAITING_NAME';
@@ -55,10 +59,6 @@ function advanceWhatsAppLeadIntake(current, rawText, now = new Date().toISOStrin
       return { intake, reply: 'धन्यवाद। कृपया अपना पूरा नाम लिखें।', ready: false };
     }
     return { intake, reply: 'PropVeda पर property enquiry शुरू करने के लिए आपकी सहमति चाहिए। क्या हमारी टीम इस enquiry के संबंध में आपसे संपर्क कर सकती है? सहमति के लिए YES लिखें; मना करने के लिए NO।', ready: false };
-  }
-  if (command === 'NO') {
-    intake.state = 'OPTED_OUT';
-    return { intake, reply: 'ठीक है। आपकी सहमति दर्ज नहीं की गई और CRM lead नहीं बनाई जाएगी।', ready: false };
   }
   if (intake.state === 'AWAITING_NAME') {
     if (text.length < 2 || text.length > 80) return { intake, reply: 'कृपया 2 से 80 अक्षरों के बीच अपना नाम लिखें।', ready: false };
