@@ -119,8 +119,13 @@ function createWhatsAppWebhookRouter({ eventStore, onLeadReady, onOptOut } = {})
     try {
       const events = extractWhatsAppEvents(payload);
       const saved = await eventStore.saveWhatsAppEvents(events);
+      // Process only events newly inserted by the database unique constraint.
+      // This prevents Meta retries or concurrent webhook deliveries from repeating intake side effects.
+      const processableEvents = Array.isArray(saved)
+        ? events.filter(event => saved.includes(event.dedupeKey))
+        : (Number(saved) > 0 ? events : []); // compatibility with older event-store adapters
       let intakeMessages = 0;
-      for (const event of events) {
+      for (const event of processableEvents) {
         if (event.eventType !== 'INBOUND_MESSAGE' || !event.from) continue;
         intakeMessages += 1;
         if (typeof eventStore.getWhatsAppLeadIntake !== 'function' || typeof eventStore.saveWhatsAppLeadIntake !== 'function') {
@@ -170,8 +175,8 @@ function createWhatsAppWebhookRouter({ eventStore, onLeadReady, onOptOut } = {})
           if (delivery.status !== 'SENT') console.warn('[WhatsApp webhook] Text-only prompt not sent:', delivery.status, delivery.code || '');
         }
       }
-      console.log('[WhatsApp webhook] Processed', { entryCount: Array.isArray(payload.entry) ? payload.entry.length : 0, eventCount: events.length, savedEvents: saved, intakeMessages });
-      return res.status(200).json({ received: true, eventCount: events.length, savedEvents: saved, intakeMessages });
+      console.log('[WhatsApp webhook] Processed', { entryCount: Array.isArray(payload.entry) ? payload.entry.length : 0, eventCount: events.length, savedEvents: Array.isArray(saved) ? saved.length : Number(saved || 0), intakeMessages });
+      return res.status(200).json({ received: true, eventCount: events.length, savedEvents: Array.isArray(saved) ? saved.length : Number(saved || 0), intakeMessages });
     } catch (error) {
       console.error('WhatsApp webhook event persistence failed:', error?.message || 'unknown error');
       return res.sendStatus(500);
