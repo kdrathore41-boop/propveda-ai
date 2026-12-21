@@ -161,12 +161,13 @@ class SupabaseLeadStore {
       payload: event,
       received_at: event.receivedAt || new Date().toISOString()
     }));
-    await this.request('whatsapp_webhook_events?on_conflict=dedupe_key', {
+    const inserted = await this.request('whatsapp_webhook_events?on_conflict=dedupe_key', {
       method: 'POST',
-      headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
       body: JSON.stringify(rows)
     });
-    return rows.length;
+    // PostgREST returns only rows actually inserted when duplicates are ignored.
+    return Array.isArray(inserted) ? inserted.map(row => row.dedupe_key).filter(Boolean) : [];
   }
 
   async importLegacyIfEmpty(leads, visits) {
