@@ -29,6 +29,7 @@ assert.strictEqual(extractedEvents[1].dedupeKey, 'status:wamid.outbound1:deliver
 const fakeFetch = async (url, options = {}) => {
   calls.push({ url, options });
   let payload = [];
+  if (url.includes('whatsapp_webhook_events?on_conflict=dedupe_key')) payload = JSON.parse(options.body).map(row => ({ dedupe_key: row.dedupe_key }));
   if (url.includes('lead_submissions?select=payload')) payload = [{ payload: { leadId: 'lead_1', name: 'Test' } }];
   if (url.includes('site_visits?select=*')) payload = [{
     visit_id: 'visit_1', lead_id: 'lead_1', project: 'BARELA',
@@ -79,10 +80,10 @@ const fakeFetch = async (url, options = {}) => {
     text: 'Hello PropVeda',
     receivedAt: '2026-12-18T10:00:00.000Z'
   }];
-  assert.strictEqual(await eventStore.saveWhatsAppEvents(webhookEvents), 1);
+  assert.deepStrictEqual(await eventStore.saveWhatsAppEvents(webhookEvents), ['message:wamid.test']);
   const eventRequest = calls[calls.length - 1];
   assert(eventRequest.url.includes('whatsapp_webhook_events?on_conflict=dedupe_key'));
-  assert.strictEqual(eventRequest.options.headers.Prefer, 'resolution=ignore-duplicates,return=minimal');
+  assert.strictEqual(eventRequest.options.headers.Prefer, 'resolution=ignore-duplicates,return=representation');
   const savedEvent = JSON.parse(eventRequest.options.body)[0];
   assert.strictEqual(savedEvent.dedupe_key, 'message:wamid.test');
   assert.strictEqual(savedEvent.payload.text, 'Hello PropVeda');
