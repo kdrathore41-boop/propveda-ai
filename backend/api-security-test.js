@@ -12,6 +12,7 @@ const cases = [
  ['unauthorized property management detail read blocked',!run('GET','/api/properties/p1/manage',false).nextCalled],
  ['authorized property management detail read allowed',run('GET','/api/properties/p1/manage',true).nextCalled],
  ['public property GET',run('GET','/api/properties',false).nextCalled],
+ ['safe public property detail remains readable',run('GET','/api/properties/p1',false).nextCalled],
  ['CORS preflight',run('OPTIONS','/api/properties',false).nextCalled],
  ['public buyer intake exception',run('POST','/api/public/buyer-leads',false).nextCalled],
  ['unauthorized property mutation blocked',!run('POST','/api/properties',false).nextCalled],
