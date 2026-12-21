@@ -54,7 +54,15 @@ const corsOrigin = String(process.env.CORS_ORIGIN || '').trim();
 const corsOptions = { origin: corsOrigin ? (corsOrigin.includes(',') ? corsOrigin.split(',').map(x => x.trim()).filter(Boolean) : corsOrigin) : false };
 app.use(cors(corsOptions));
 app.disable('x-powered-by');
-app.use((req,res,next)=>{ res.setHeader('X-Content-Type-Options','nosniff'); res.setHeader('X-Frame-Options','SAMEORIGIN'); res.setHeader('Referrer-Policy','strict-origin-when-cross-origin'); next(); });
+app.use((req,res,next)=>{
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('X-Frame-Options','SAMEORIGIN');
+  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+  res.setHeader('X-Permitted-Cross-Domain-Policies','none');
+  res.setHeader('Cross-Origin-Opener-Policy','same-origin');
+  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+  next();
+});
 app.use(express.json({ limit: '1mb', verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
 const { createApiSecurityGuard } = require('./api-security');
 app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));
@@ -969,8 +977,19 @@ app.get('/api/lead-capture/status', (req,res) => res.json({
 app.post('/api/public/buyer-leads', async (req,res) => {
   const b=req.body||{};
   if (String(b.website||'').trim()) return res.status(202).json({accepted:true,message:'Thank you. Your request has been received.'});
-  const ip=String(req.ip||req.socket.remoteAddress||'unknown');
-  const now=Date.now(), prior=(leadRateBuckets.get(ip)||[]).filter(t=>now-t<60*60*1000);
+  const ip=String(req.ip||req.socket.remoteAddress||'unknown').slice(0,120);
+  const now=Date.now();
+  // Bound the in-memory limiter so arbitrary source IPs cannot grow this map forever.
+  if (leadRateBuckets.size > 5000) {
+    for (const [key, timestamps] of leadRateBuckets) {
+      const active = timestamps.filter(t => now - t < 60*60*1000);
+      if (active.length) leadRateBuckets.set(key, active);
+      else leadRateBuckets.delete(key);
+      if (leadRateBuckets.size <= 4000) break;
+    }
+  }
+  if (!leadRateBuckets.has(ip) && leadRateBuckets.size >= 6000) return res.status(429).json({error:'Too many submissions. Please try again later.'});
+  const prior=(leadRateBuckets.get(ip)||[]).filter(t=>now-t<60*60*1000);
   if(prior.length>=8) return res.status(429).json({error:'Too many submissions. Please try again later.'});
   prior.push(now); leadRateBuckets.set(ip,prior);
   const name=cleanLeadText(b.name,80);
