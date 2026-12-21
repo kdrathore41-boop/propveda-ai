@@ -81,7 +81,7 @@ cases.push(['API security guard mounted at root to preserve full request path',
   !serverSource.includes("app.use('/api', createApiSecurityGuard")]);
 cases.push(['lead rate limiter uses trusted proxy IP, not spoofable raw header',
   serverSource.includes("app.set('trust proxy', 1);") &&
-  serverSource.includes("const ip=String(req.ip||req.socket.remoteAddress||'unknown');") &&
+  serverSource.includes("const ip=String(req.ip||req.socket.remoteAddress||'unknown').slice(0,120);") &&
   !serverSource.includes("req.headers['x-forwarded-for']")]);
 cases.push(['admin token comparison checks UTF-8 byte lengths before timing-safe comparison',
   serverSource.includes("const expected = Buffer.from(expectedValue, 'utf8');") &&
