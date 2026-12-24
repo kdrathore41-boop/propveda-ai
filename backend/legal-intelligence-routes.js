@@ -6,6 +6,7 @@ const express = require('express');
 const {
   listLegalSources,
   listLegalActs,
+  listLegalInstruments,
   getLegalOverview
 } = require('./legal-intelligence');
 
@@ -23,6 +24,20 @@ router.get('/sources', (req, res) => {
   res.json({
     count: sources.length,
     sources
+  });
+});
+
+// Related rules, amendment acts and statutory provisions (kept separate from the main act catalog)
+router.get('/instruments', (req, res) => {
+  const jurisdiction =
+    typeof req.query.jurisdiction === 'string'
+      ? req.query.jurisdiction
+      : undefined;
+  const instruments = listLegalInstruments(jurisdiction);
+  res.json({
+    count: instruments.length,
+    jurisdiction: jurisdiction || 'ALL',
+    instruments
   });
 });
 
