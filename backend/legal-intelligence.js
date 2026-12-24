@@ -157,10 +157,13 @@ const LEGAL_ACTS = [
     topics: ['TOWN_PLANNING', 'LAND_USE', 'LAYOUT']
   },
   {
-    id: 'MP_COLONIZER_RULES_1998',
-    name: 'Madhya Pradesh Nagar Palika (Registration of Colonizer, Terms and Conditions) Rules, 1998',
+    id: 'MP_NAGAR_PALIKA_COLONY_RULES_2021',
+    name: 'Madhya Pradesh Nagar Palika (Colony Development) Rules, 2021',
     jurisdiction: 'MADHYA_PRADESH',
-    topics: ['COLONIZER', 'COLONIZER_REGISTRATION', 'LAYOUT_APPROVAL']
+    recordType: 'RULES',
+    currentnessStatus: 'NOT_ASSESSED',
+    relatedInstrumentId: 'MP_NAGAR_PALIKA_COLONY_RULES_2021',
+    topics: ['COLONY_DEVELOPMENT', 'COLONIZER', 'LAYOUT_APPROVAL']
   }
 ];
 
