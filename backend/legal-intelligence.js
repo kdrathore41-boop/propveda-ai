@@ -172,7 +172,8 @@ const LEGAL_ACTS = [
 // the full text or amendment history has been independently reviewed.
 const MP_INSTRUMENT_INDEX = 'https://mptownplan.gov.in/colonizer.html';
 const LEGAL_INSTRUMENTS = [
-  { id: 'MP_NAGAR_PALIKA_COLONY_RULES_2021', title: 'Madhya Pradesh Nagar Palika (Colony Development) Rules, 2021', recordType: 'RULES', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '2022-01-13', currentnessStatus: 'NOT_ASSESSED', note: 'Listed separately by the Directorate; legal relationship with the 1998 colonizer rules requires clause-level review.' },
+  { id: 'MP_NAGAR_PALIKA_COLONY_RULES_2021', title: 'Madhya Pradesh Nagar Palika (Colony Development) Rules, 2021', recordType: 'RULES', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '2022-01-13', gazetteNumber: '29', notificationNumber: '1-15/2021/18-3', currentnessStatus: 'NOT_ASSESSED', amendmentReferences: ['2023-05-26'], note: 'Final rules notification; a 2023 amendment is separately indexed. Overall currentness and full amendment history remain unassessed.' },
+  { id: 'MP_NAGAR_PALIKA_COLONY_RULES_AMENDMENT_2023', title: 'Madhya Pradesh Nagar Palika (Colony Development) Rules, 2021 (Amendment)', recordType: 'AMENDMENT_RULES', jurisdiction: 'MADHYA_PRADESH', notificationDate: '2023-05-25', gazetteDate: '2023-05-26', gazetteNumber: '21', notificationNumber: '12 F 1-15/2021/18-3', affectedProvisions: ['Rule 23(3)', 'Rule 23(6)'], officialDocumentUrl: 'https://mphc.gov.in/PDF/web_pdf/CI/A-3370.pdf', verificationStatus: 'OFFICIAL_GAZETTE_COPY_LOCATED', fullTextRetrieved: false, note: 'Gazette copy hosted on the official Madhya Pradesh High Court website; document located, but complete text extraction and legal review remain pending.' },
   { id: 'MP_NAGAR_TATHA_GRAM_NIVESHA_AMENDMENT_2017', title: 'Madhya Pradesh Nagar Tatha Gram Nivesh (Amendment) Act, 2017', recordType: 'AMENDMENT_ACT', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '2017-04-20' },
   { id: 'MP_NAGAR_TATHA_GRAM_NIVESHA_AMENDMENT_VALIDATION_2016', title: 'Madhya Pradesh Nagar Tatha Gram Nivesh (Amendment and Validation) Act, 2016', recordType: 'AMENDMENT_ACT', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '2017-01-11' },
   { id: 'MP_GRAM_PANCHAYAT_COLONY_RULES_2014', title: 'Madhya Pradesh Gram Panchayat (Development of Colonies) Rules, 2014', recordType: 'RULES', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '2014-12-24' },
@@ -184,11 +185,13 @@ const LEGAL_INSTRUMENTS = [
 ].map(item => ({
   ...item,
   officialIndexUrl: MP_INSTRUMENT_INDEX,
-  officialDocumentUrl: null,
-  verificationStatus: 'SOURCE_FOUND',
+  officialDocumentUrl: item.officialDocumentUrl || null,
+  verificationStatus: item.verificationStatus || 'SOURCE_FOUND',
   currentnessStatus: item.currentnessStatus || 'NOT_ASSESSED',
   amendmentReferences: [...(item.amendmentReferences || [])],
-  fullTextRetrieved: false,
+  affectedProvisions: [...(item.affectedProvisions || [])],
+  fullTextRetrieved: item.fullTextRetrieved === true,
+  documentLocated: Boolean(item.officialDocumentUrl),
   amendmentHistoryChecked: false,
   legalReviewRequired: true
 }));
