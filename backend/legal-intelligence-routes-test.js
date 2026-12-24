@@ -65,9 +65,13 @@ async function runTests() {
     const instrumentsResponse = await fetch(`${baseUrl}/instruments?jurisdiction=MADHYA_PRADESH`);
     assert.strictEqual(instrumentsResponse.status, 200);
     const instruments = await instrumentsResponse.json();
-    assert(instruments.count >= 8);
+    assert(instruments.count >= 9);
     assert(instruments.instruments.every(item => item.jurisdiction === 'MADHYA_PRADESH'));
-    assert(instruments.instruments.every(item => item.verificationStatus === 'SOURCE_FOUND'));
+    assert(instruments.instruments.every(item => ['SOURCE_FOUND', 'OFFICIAL_GAZETTE_COPY_LOCATED'].includes(item.verificationStatus)));
+    const amendment2023 = instruments.instruments.find(item => item.id === 'MP_NAGAR_PALIKA_COLONY_RULES_AMENDMENT_2023');
+    assert(amendment2023);
+    assert.strictEqual(amendment2023.documentLocated, true);
+    assert.strictEqual(amendment2023.fullTextRetrieved, false);
     const colonizer1998 = instruments.instruments.find(item => item.id === 'MP_NAGAR_PALIKA_COLONIZER_RULES_1998');
     assert(colonizer1998.amendmentReferences.includes('2020-03-17'));
     assert.strictEqual(colonizer1998.currentnessStatus, 'NOT_ASSESSED');
