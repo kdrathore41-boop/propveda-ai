@@ -54,8 +54,8 @@ function runTests() {
   const instruments = listLegalInstruments('MADHYA_PRADESH');
   assert(instruments.length >= 8, 'Expected separately catalogued MP instruments.');
   assert(instruments.every(item => item.officialIndexUrl.startsWith('https://')));
-  assert(instruments.every(item => item.verificationStatus === 'SOURCE_FOUND'));
-  assert(instruments.every(item => item.officialDocumentUrl === null));
+  assert(instruments.every(item => ['SOURCE_FOUND', 'OFFICIAL_GAZETTE_COPY_LOCATED'].includes(item.verificationStatus)));
+  assert(instruments.filter(item => item.verificationStatus === 'SOURCE_FOUND').every(item => item.officialDocumentUrl === null));
   assert(instruments.every(item => item.legalReviewRequired === true));
   const colonizer1998 = instruments.find(item => item.id === 'MP_NAGAR_PALIKA_COLONIZER_RULES_1998');
   const colony2021 = instruments.find(item => item.id === 'MP_NAGAR_PALIKA_COLONY_RULES_2021');
@@ -63,6 +63,15 @@ function runTests() {
   assert(colonizer1998.amendmentReferences.includes('2020-03-17'));
   assert.strictEqual(colonizer1998.currentnessStatus, 'NOT_ASSESSED');
   assert.strictEqual(colony2021.currentnessStatus, 'NOT_ASSESSED');
+  assert(colony2021.amendmentReferences.includes('2023-05-26'));
+  const amendment2023 = instruments.find(item => item.id === 'MP_NAGAR_PALIKA_COLONY_RULES_AMENDMENT_2023');
+  assert(amendment2023, 'The 2023 colony rules amendment must be separately catalogued.');
+  assert.strictEqual(amendment2023.notificationNumber, '12 F 1-15/2021/18-3');
+  assert.strictEqual(amendment2023.gazetteDate, '2023-05-26');
+  assert.strictEqual(amendment2023.verificationStatus, 'OFFICIAL_GAZETTE_COPY_LOCATED');
+  assert.strictEqual(amendment2023.documentLocated, true);
+  assert.strictEqual(amendment2023.fullTextRetrieved, false);
+  assert.deepStrictEqual(amendment2023.affectedProvisions, ['Rule 23(3)', 'Rule 23(6)']);
   assert(!['REPEALED', 'SUPERSEDED'].includes(colonizer1998.currentnessStatus));
   console.log('PASS: MP instrument registry and evidence-status safeguards');
 
