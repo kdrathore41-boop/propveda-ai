@@ -34,4 +34,7 @@ jobs:
 
       - name: Run Legal Intelligence tests
         run: node legal-intelligence-test.js
+
+      - name: Run Legal Intelligence API tests
+        run: node legal-intelligence-routes-test.js
         
