@@ -29,6 +29,18 @@ function runTests() {
   assert(acts.length > 0, 'Law catalog must not be empty.');
   console.log('PASS: Legal acts catalog');
 
+  // Test 3: Main law catalog must not present the 1998 instrument as the current catalog entry
+  const mpColonizerCatalog = acts.find(act => act.topics.includes('COLONIZER'));
+  assert(mpColonizerCatalog, 'A colony-development instrument must be present in the main catalog.');
+  assert.strictEqual(mpColonizerCatalog.id, 'MP_NAGAR_PALIKA_COLONY_RULES_2021');
+  assert.strictEqual(mpColonizerCatalog.currentnessStatus, 'NOT_ASSESSED');
+  assert.strictEqual(
+    acts.some(act => act.id === 'MP_COLONIZER_RULES_1998'),
+    false,
+    '1998 rules must remain in the instrument history, not the main catalog entry.'
+  );
+  console.log('PASS: Main catalog and historical instrument separation');
+
   // Test 3: Madhya Pradesh law filter
   const mpActs = listLegalActs('MADHYA_PRADESH');
   assert(mpActs.length > 0, 'MP laws must exist.');
@@ -107,7 +119,7 @@ function runTests() {
   console.log('PASS: Legal update status list');
 
   console.log('----------------------------------');
-  console.log('ALL 10 TESTS PASSED');
+  console.log('ALL 11 TESTS PASSED');
 }
 
 try {
