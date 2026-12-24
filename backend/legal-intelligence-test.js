@@ -6,6 +6,7 @@ const assert = require('assert');
 const {
   listLegalSources,
   listLegalActs,
+  listLegalInstruments,
   getLegalOverview,
   validateLegalUpdate,
   createLegalUpdateDraft,
@@ -36,6 +37,15 @@ function runTests() {
     'MP filter returned an incorrect jurisdiction.'
   );
   console.log('PASS: Madhya Pradesh law filter');
+
+  // Test 4: MP legal instruments remain separate and unverified
+  const instruments = listLegalInstruments('MADHYA_PRADESH');
+  assert(instruments.length >= 8, 'Expected separately catalogued MP instruments.');
+  assert(instruments.every(item => item.officialIndexUrl.startsWith('https://')));
+  assert(instruments.every(item => item.verificationStatus === 'SOURCE_FOUND'));
+  assert(instruments.every(item => item.officialDocumentUrl === null));
+  assert(instruments.every(item => item.legalReviewRequired === true));
+  console.log('PASS: MP instrument registry and evidence-status safeguards');
 
   // Test 4: Legal overview
   const overview = getLegalOverview();
@@ -90,7 +100,7 @@ function runTests() {
   console.log('PASS: Legal update status list');
 
   console.log('----------------------------------');
-  console.log('ALL 9 TESTS PASSED');
+  console.log('ALL 10 TESTS PASSED');
 }
 
 try {
