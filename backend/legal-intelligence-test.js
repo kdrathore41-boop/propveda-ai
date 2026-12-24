@@ -45,6 +45,13 @@ function runTests() {
   assert(instruments.every(item => item.verificationStatus === 'SOURCE_FOUND'));
   assert(instruments.every(item => item.officialDocumentUrl === null));
   assert(instruments.every(item => item.legalReviewRequired === true));
+  const colonizer1998 = instruments.find(item => item.id === 'MP_NAGAR_PALIKA_COLONIZER_RULES_1998');
+  const colony2021 = instruments.find(item => item.id === 'MP_NAGAR_PALIKA_COLONY_RULES_2021');
+  assert(colonizer1998, '1998 colonizer rules must remain separately catalogued.');
+  assert(colonizer1998.amendmentReferences.includes('2020-03-17'));
+  assert.strictEqual(colonizer1998.currentnessStatus, 'NOT_ASSESSED');
+  assert.strictEqual(colony2021.currentnessStatus, 'NOT_ASSESSED');
+  assert(!['REPEALED', 'SUPERSEDED'].includes(colonizer1998.currentnessStatus));
   console.log('PASS: MP instrument registry and evidence-status safeguards');
 
   // Test 4: Legal overview
