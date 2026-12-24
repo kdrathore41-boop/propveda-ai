@@ -68,6 +68,9 @@ async function runTests() {
     assert(instruments.count >= 8);
     assert(instruments.instruments.every(item => item.jurisdiction === 'MADHYA_PRADESH'));
     assert(instruments.instruments.every(item => item.verificationStatus === 'SOURCE_FOUND'));
+    const colonizer1998 = instruments.instruments.find(item => item.id === 'MP_NAGAR_PALIKA_COLONIZER_RULES_1998');
+    assert(colonizer1998.amendmentReferences.includes('2020-03-17'));
+    assert.strictEqual(colonizer1998.currentnessStatus, 'NOT_ASSESSED');
     console.log('PASS: MP legal instruments API and status safeguards');
 
     console.log('ALL 5 API TESTS PASSED');
