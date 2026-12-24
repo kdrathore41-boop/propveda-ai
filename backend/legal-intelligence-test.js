@@ -1,0 +1,101 @@
+
+'use strict';
+
+const assert = require('assert');
+
+const {
+  listLegalSources,
+  listLegalActs,
+  getLegalOverview,
+  validateLegalUpdate,
+  createLegalUpdateDraft,
+  UPDATE_STATUSES
+} = require('./legal-intelligence');
+
+function runTests() {
+  console.log('Narmada X Legal Intelligence Tests');
+  console.log('----------------------------------');
+
+  // Test 1: Official source registry
+  const sources = listLegalSources();
+  assert(Array.isArray(sources), 'Sources must be an array.');
+  assert(sources.length > 0, 'At least one source is required.');
+  console.log('PASS: Legal sources list');
+
+  // Test 2: Law catalog
+  const acts = listLegalActs();
+  assert(Array.isArray(acts), 'Acts must be an array.');
+  assert(acts.length > 0, 'Law catalog must not be empty.');
+  console.log('PASS: Legal acts catalog');
+
+  // Test 3: Madhya Pradesh law filter
+  const mpActs = listLegalActs('MADHYA_PRADESH');
+  assert(mpActs.length > 0, 'MP laws must exist.');
+  assert(
+    mpActs.every(act => act.jurisdiction === 'MADHYA_PRADESH'),
+    'MP filter returned an incorrect jurisdiction.'
+  );
+  console.log('PASS: Madhya Pradesh law filter');
+
+  // Test 4: Legal overview
+  const overview = getLegalOverview();
+  assert.strictEqual(overview.module, 'Legal Intelligence');
+  assert.strictEqual(overview.liveMonitoringEnabled, false);
+  assert.strictEqual(overview.automaticVerificationEnabled, false);
+  console.log('PASS: Legal overview and safety defaults');
+
+  // Test 5: Invalid update must be rejected
+  const invalid = validateLegalUpdate({});
+  assert.strictEqual(invalid.valid, false);
+  assert(invalid.errors.length > 0);
+  console.log('PASS: Invalid update rejection');
+
+  // Test 6: HTTP source must be rejected
+  const httpResult = validateLegalUpdate({
+    title: 'Test notification',
+    authority: 'Test authority',
+    notificationNumber: 'TEST-001',
+    sourceUrl: 'http://example.com'
+  });
+  assert.strictEqual(httpResult.valid, false);
+  console.log('PASS: Non-HTTPS source rejection');
+
+  // Test 7: Valid draft must pass basic validation
+  const validInput = {
+    title: 'Test legal notification',
+    authority: 'Government of India',
+    notificationNumber: 'TEST-2026-001',
+    sourceUrl: 'https://egazette.gov.in/',
+    publicationDate: '2026-12-24',
+    documentType: 'NOTIFICATION',
+    summary: 'Test record only'
+  };
+
+  const validation = validateLegalUpdate(validInput);
+  assert.strictEqual(validation.valid, true);
+  console.log('PASS: Valid draft input');
+
+  // Test 8: Draft must remain pending review
+  const draft = createLegalUpdateDraft(validInput);
+  assert.strictEqual(draft.accepted, true);
+  assert.strictEqual(draft.status, 'PENDING_REVIEW');
+  assert.strictEqual(draft.document.verified, false);
+  assert.strictEqual(draft.document.reviewedBy, null);
+  console.log('PASS: Draft remains unverified pending review');
+
+  // Test 9: Update statuses
+  assert(UPDATE_STATUSES.includes('PENDING_REVIEW'));
+  assert(UPDATE_STATUSES.includes('VERIFIED'));
+  assert(UPDATE_STATUSES.includes('REJECTED'));
+  console.log('PASS: Legal update status list');
+
+  console.log('----------------------------------');
+  console.log('ALL 9 TESTS PASSED');
+}
+
+try {
+  runTests();
+} catch (error) {
+  console.error('TEST FAILED:', error.message);
+  process.exitCode = 1;
+}
