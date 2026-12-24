@@ -167,15 +167,15 @@ const LEGAL_ACTS = [
 // Separate MP instruments listed by the official Town & Country Planning Directorate.
 // SOURCE_FOUND means the official index identifies the instrument; it does not mean
 // the full text or amendment history has been independently reviewed.
-const MP_INSTRUMENT_INDEX = 'https://www.mptownplan.gov.in/colonizer.html';
+const MP_INSTRUMENT_INDEX = 'https://mptownplan.gov.in/colonizer.html';
 const LEGAL_INSTRUMENTS = [
-  { id: 'MP_NAGAR_PALIKA_COLONY_RULES_2021', title: 'Madhya Pradesh Nagar Palika (Colony Development) Rules, 2021', recordType: 'RULES', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '2022-01-13' },
+  { id: 'MP_NAGAR_PALIKA_COLONY_RULES_2021', title: 'Madhya Pradesh Nagar Palika (Colony Development) Rules, 2021', recordType: 'RULES', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '2022-01-13', currentnessStatus: 'NOT_ASSESSED', note: 'Listed separately by the Directorate; legal relationship with the 1998 colonizer rules requires clause-level review.' },
   { id: 'MP_NAGAR_TATHA_GRAM_NIVESHA_AMENDMENT_2017', title: 'Madhya Pradesh Nagar Tatha Gram Nivesh (Amendment) Act, 2017', recordType: 'AMENDMENT_ACT', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '2017-04-20' },
   { id: 'MP_NAGAR_TATHA_GRAM_NIVESHA_AMENDMENT_VALIDATION_2016', title: 'Madhya Pradesh Nagar Tatha Gram Nivesh (Amendment and Validation) Act, 2016', recordType: 'AMENDMENT_ACT', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '2017-01-11' },
   { id: 'MP_GRAM_PANCHAYAT_COLONY_RULES_2014', title: 'Madhya Pradesh Gram Panchayat (Development of Colonies) Rules, 2014', recordType: 'RULES', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '2014-12-24' },
   { id: 'MP_PANCHAYAT_ACT_CHAPTER_6A', title: 'Madhya Pradesh Panchayat Raj Evam Gram Swaraj Adhiniyam, 1993 - Chapter 6-A (Colony Construction)', recordType: 'ACT_PROVISION', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '2013-04-24' },
   { id: 'MP_MUNICIPAL_CORPORATION_ACT_SECTION_292A', title: 'Madhya Pradesh Municipal Corporation Act, 1956 - Section 292-A (Colonizer or Builder Registration)', recordType: 'ACT_PROVISION', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '2010-04-19' },
-  { id: 'MP_NAGAR_PALIKA_COLONIZER_RULES_1998', title: 'Madhya Pradesh Nagar Palika (Registration of Colonizer, Terms and Conditions) Rules, 1998', recordType: 'RULES', jurisdiction: 'MADHYA_PRADESH', gazetteDate: null },
+  { id: 'MP_NAGAR_PALIKA_COLONIZER_RULES_1998', title: 'Madhya Pradesh Nagar Palika (Registration of Colonizer, Terms and Conditions) Rules, 1998', recordType: 'RULES', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '1998-05-01', currentnessStatus: 'NOT_ASSESSED', amendmentReferences: ['1998-07-17', '1998-10-21', '2000-07-03', '2011-06-06', '2020-03-17'], note: 'The official index lists amendments through 17 March 2020. Do not label these rules repealed or superseded without an express repeal/commencement check.' },
   { id: 'MP_LAND_REVENUE_CODE_SECTIONS_59_172', title: 'Madhya Pradesh Land Revenue Code, 1959 - Sections 59 and 172', recordType: 'ACT_PROVISION', jurisdiction: 'MADHYA_PRADESH', gazetteDate: null },
   { id: 'MP_LAND_DIVERSION_RULES_1962', title: 'Madhya Pradesh Land Diversion Rules, 1962', recordType: 'RULES', jurisdiction: 'MADHYA_PRADESH', gazetteDate: '2015-03-26' }
 ].map(item => ({
@@ -183,6 +183,8 @@ const LEGAL_INSTRUMENTS = [
   officialIndexUrl: MP_INSTRUMENT_INDEX,
   officialDocumentUrl: null,
   verificationStatus: 'SOURCE_FOUND',
+  currentnessStatus: item.currentnessStatus || 'NOT_ASSESSED',
+  amendmentReferences: [...(item.amendmentReferences || [])],
   fullTextRetrieved: false,
   amendmentHistoryChecked: false,
   legalReviewRequired: true
