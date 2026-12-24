@@ -61,7 +61,16 @@ async function runTests() {
     );
     console.log('PASS: Madhya Pradesh acts API filter');
 
-    console.log('ALL 4 API TESTS PASSED');
+    // Test 5: Related MP legal instruments API
+    const instrumentsResponse = await fetch(`${baseUrl}/instruments?jurisdiction=MADHYA_PRADESH`);
+    assert.strictEqual(instrumentsResponse.status, 200);
+    const instruments = await instrumentsResponse.json();
+    assert(instruments.count >= 8);
+    assert(instruments.instruments.every(item => item.jurisdiction === 'MADHYA_PRADESH'));
+    assert(instruments.instruments.every(item => item.verificationStatus === 'SOURCE_FOUND'));
+    console.log('PASS: MP legal instruments API and status safeguards');
+
+    console.log('ALL 5 API TESTS PASSED');
   } finally {
     await new Promise((resolve, reject) => {
       server.close(error => error ? reject(error) : resolve());
