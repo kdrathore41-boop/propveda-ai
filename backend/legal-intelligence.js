@@ -1,0 +1,286 @@
+
+'use strict';
+
+// Narmada X - Legal Intelligence Foundation
+// Official-source-first legal research registry.
+// No legal update is treated as verified automatically.
+
+const LEGAL_SOURCES = [
+  {
+    id: 'INDIA_CODE',
+    name: 'India Code',
+    authority: 'Government of India',
+    url: 'https://www.indiacode.nic.in/',
+    type: 'CENTRAL_LAWS',
+    enabled: true,
+    liveFetch: false
+  },
+  {
+    id: 'CENTRAL_GAZETTE',
+    name: 'Central e-Gazette',
+    authority: 'Government of India',
+    url: 'https://egazette.gov.in/',
+    type: 'CENTRAL_NOTIFICATIONS',
+    enabled: true,
+    liveFetch: false
+  },
+  {
+    id: 'MP_GAZETTE',
+    name: 'Madhya Pradesh Government Press',
+    authority: 'Government of Madhya Pradesh',
+    url: 'https://govtpressmp.nic.in/',
+    type: 'STATE_GAZETTE',
+    enabled: true,
+    liveFetch: false
+  },
+  {
+    id: 'MP_RERA',
+    name: 'Madhya Pradesh RERA',
+    authority: 'MP Real Estate Regulatory Authority',
+    url: 'https://rera.mp.gov.in/',
+    type: 'REAL_ESTATE_REGULATION',
+    enabled: true,
+    liveFetch: false
+  },
+  {
+    id: 'MP_BHULEKH',
+    name: 'MP Bhulekh',
+    authority: 'MP Land Records Department',
+    url: 'https://mpbhulekh.gov.in/',
+    type: 'LAND_RECORDS',
+    enabled: true,
+    liveFetch: false
+  },
+  {
+    id: 'MP_SAMPADA',
+    name: 'MP Registration and Stamps',
+    authority: 'MP Registration Department',
+    url: 'https://sampada.mpigr.gov.in/',
+    type: 'REGISTRATION_STAMPS',
+    enabled: true,
+    liveFetch: false
+  },
+  {
+    id: 'MP_TOWN_PLANNING',
+    name: 'MP Town and Country Planning',
+    authority: 'Government of Madhya Pradesh',
+    url: 'https://mptownplan.gov.in/',
+    type: 'LAND_USE_PLANNING',
+    enabled: true,
+    liveFetch: false
+  },
+  {
+    id: 'MP_HIGH_COURT',
+    name: 'Madhya Pradesh High Court',
+    authority: 'High Court of Madhya Pradesh',
+    url: 'https://mphc.gov.in/',
+    type: 'COURT_JUDGMENTS',
+    enabled: true,
+    liveFetch: false
+  },
+  {
+    id: 'SUPREME_COURT',
+    name: 'Supreme Court of India',
+    authority: 'Supreme Court of India',
+    url: 'https://www.sci.gov.in/',
+    type: 'COURT_JUDGMENTS',
+    enabled: true,
+    liveFetch: false
+  }
+];
+
+const LEGAL_ACTS = [
+  {
+    id: 'RERA_2016',
+    name: 'Real Estate (Regulation and Development) Act, 2016',
+    jurisdiction: 'CENTRAL',
+    topics: ['PROJECT_REGISTRATION', 'PROMOTER', 'BUYER_RIGHTS']
+  },
+  {
+    id: 'TRANSFER_PROPERTY_1882',
+    name: 'Transfer of Property Act, 1882',
+    jurisdiction: 'CENTRAL',
+    topics: ['PROPERTY_TRANSFER', 'SALE', 'LEASE', 'MORTGAGE']
+  },
+  {
+    id: 'REGISTRATION_1908',
+    name: 'Registration Act, 1908',
+    jurisdiction: 'CENTRAL',
+    topics: ['REGISTRATION', 'DOCUMENTS', 'DEEDS']
+  },
+  {
+    id: 'STAMP_1899',
+    name: 'Indian Stamp Act, 1899',
+    jurisdiction: 'CENTRAL',
+    topics: ['STAMP_DUTY', 'INSTRUMENTS']
+  },
+  {
+    id: 'SPECIFIC_RELIEF_1963',
+    name: 'Specific Relief Act, 1963',
+    jurisdiction: 'CENTRAL',
+    topics: ['CONTRACT', 'PROPERTY_REMEDIES']
+  },
+  {
+    id: 'LIMITATION_1963',
+    name: 'Limitation Act, 1963',
+    jurisdiction: 'CENTRAL',
+    topics: ['LEGAL_CLAIMS', 'LIMITATION']
+  },
+  {
+    id: 'EASEMENTS_1882',
+    name: 'Indian Easements Act, 1882',
+    jurisdiction: 'CENTRAL',
+    topics: ['RIGHT_OF_WAY', 'EASEMENT']
+  },
+  {
+    id: 'SARFAESI_2002',
+    name: 'SARFAESI Act, 2002',
+    jurisdiction: 'CENTRAL',
+    topics: ['MORTGAGE', 'SECURED_ASSETS']
+  },
+  {
+    id: 'MP_LAND_REVENUE_CODE_1959',
+    name: 'Madhya Pradesh Land Revenue Code, 1959',
+    jurisdiction: 'MADHYA_PRADESH',
+    topics: ['KHASRA', 'B1', 'MUTATION', 'DIVERSION']
+  },
+  {
+    id: 'MP_BHOOMI_VIKAS_RULES',
+    name: 'MP Bhumi Vikas Rules',
+    jurisdiction: 'MADHYA_PRADESH',
+    topics: ['BUILDING_PERMISSION', 'DEVELOPMENT']
+  },
+  {
+    id: 'MP_NAGAR_TATHA_GRAM_NIVESHA',
+    name: 'MP Nagar Tatha Gram Nivesh Adhiniyam, 1973',
+    jurisdiction: 'MADHYA_PRADESH',
+    topics: ['TOWN_PLANNING', 'LAND_USE', 'LAYOUT']
+  },
+  {
+    id: 'MP_COLONIZATION_LAW',
+    name: 'MP land development and colonization regulations',
+    jurisdiction: 'MADHYA_PRADESH',
+    topics: ['COLONIZER', 'LAYOUT_APPROVAL', 'DEVELOPMENT']
+  }
+];
+
+const UPDATE_STATUSES = [
+  'PENDING_REVIEW',
+  'UNDER_REVIEW',
+  'VERIFIED',
+  'REJECTED',
+  'SUPERSEDED'
+];
+
+function listLegalSources() {
+  return LEGAL_SOURCES.map(source => ({ ...source }));
+}
+
+function listLegalActs(jurisdiction) {
+  const filter = String(jurisdiction || '').toUpperCase();
+
+  return LEGAL_ACTS
+    .filter(act => !filter || act.jurisdiction === filter)
+    .map(act => ({ ...act, topics: [...act.topics] }));
+}
+
+function getLegalOverview() {
+  return {
+    product: 'Narmada X',
+    module: 'Legal Intelligence',
+    version: '1.0.0',
+    sourceCount: LEGAL_SOURCES.length,
+    lawCatalogCount: LEGAL_ACTS.length,
+    centralLaws: LEGAL_ACTS.filter(
+      x => x.jurisdiction === 'CENTRAL'
+    ).length,
+    madhyaPradeshLaws: LEGAL_ACTS.filter(
+      x => x.jurisdiction === 'MADHYA_PRADESH'
+    ).length,
+    liveMonitoringEnabled: false,
+    automaticVerificationEnabled: false,
+    updateStatuses: [...UPDATE_STATUSES],
+    principle: 'NO EVIDENCE IS NOT NEGATIVE EVIDENCE'
+  };
+}
+
+function validateLegalUpdate(input = {}) {
+  const errors = [];
+
+  const title = String(input.title || '').trim();
+  const sourceUrl = String(input.sourceUrl || '').trim();
+  const authority = String(input.authority || '').trim();
+  const notificationNumber = String(
+    input.notificationNumber || ''
+  ).trim();
+
+  if (!title) errors.push('Document title is required.');
+  if (!authority) errors.push('Issuing authority is required.');
+  if (!notificationNumber) {
+    errors.push('Notification or document number is required.');
+  }
+
+  try {
+    const parsed = new URL(sourceUrl);
+    if (parsed.protocol !== 'https:') {
+      errors.push('Only HTTPS official source URLs are accepted.');
+    }
+  } catch {
+    errors.push('A valid official source URL is required.');
+  }
+
+  const publicationDate = input.publicationDate || null;
+  if (
+    publicationDate &&
+    Number.isNaN(Date.parse(publicationDate))
+  ) {
+    errors.push('Invalid publication date.');
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors
+  };
+}
+
+function createLegalUpdateDraft(input = {}) {
+  const validation = validateLegalUpdate(input);
+
+  if (!validation.valid) {
+    return {
+      accepted: false,
+      status: 'REJECTED',
+      errors: validation.errors
+    };
+  }
+
+  return {
+    accepted: true,
+    status: 'PENDING_REVIEW',
+    document: {
+      title: String(input.title).trim(),
+      authority: String(input.authority).trim(),
+      sourceUrl: String(input.sourceUrl).trim(),
+      notificationNumber: String(
+        input.notificationNumber
+      ).trim(),
+      publicationDate: input.publicationDate || null,
+      effectiveDate: input.effectiveDate || null,
+      documentType: input.documentType || 'NOTIFICATION',
+      summary: input.summary || '',
+      verified: false,
+      reviewedBy: null,
+      createdAt: new Date().toISOString()
+    },
+    message: 'Awaiting independent official-source review.'
+  };
+}
+
+module.exports = {
+  listLegalSources,
+  listLegalActs,
+  getLegalOverview,
+  validateLegalUpdate,
+  createLegalUpdateDraft,
+  UPDATE_STATUSES
+};
