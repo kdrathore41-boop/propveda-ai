@@ -1,3 +1,4 @@
+
 name: PropVeda Backend Smoke Test
 
 on:
@@ -30,3 +31,7 @@ jobs:
 
       - name: Run backend smoke test
         run: npm run smoke
+
+      - name: Run Legal Intelligence tests
+        run: node legal-intelligence-test.js
+        
