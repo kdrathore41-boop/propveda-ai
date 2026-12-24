@@ -70,6 +70,10 @@ async function sendWhatsAppText(to, body) {
   }
 }
 
+function isConsentPrompt(message) {
+  return String(message || '').includes('property enquiry शुरू करने के लिए आपकी सहमति चाहिए');
+}
+
 function createWhatsAppWebhookRouter({ eventStore, onLeadReady, onOptOut } = {}) {
   const router = express.Router();
 
@@ -139,9 +143,14 @@ function createWhatsAppWebhookRouter({ eventStore, onLeadReady, onOptOut } = {})
           intake.lastMessageAt = event.receivedAt;
           await eventStore.saveWhatsAppLeadIntake(intake);
           const prompt = 'PropVeda पर property enquiry शुरू करने के लिए आपकी सहमति चाहिए। क्या हमारी टीम इस enquiry के संबंध में आपसे संपर्क कर सकती है? सहमति के लिए YES लिखें; मना करने के लिए NO।';
-          const firstDelivery = await sendWhatsAppText(event.from, prompt);
-          if (firstDelivery.status === 'SENT') intake.consentPromptSentAt = new Date().toISOString();
-          else console.warn('[WhatsApp webhook] Consent prompt not sent:', firstDelivery.status, firstDelivery.code || '');
+          const autoConsentPromptEnabled = String(process.env.WHATSAPP_AUTO_CONSENT_PROMPT || '').trim().toLowerCase() === 'true';
+          if (autoConsentPromptEnabled) {
+            const firstDelivery = await sendWhatsAppText(event.from, prompt);
+            if (firstDelivery.status === 'SENT') intake.consentPromptSentAt = new Date().toISOString();
+            else console.warn('[WhatsApp webhook] Consent prompt not sent:', firstDelivery.status, firstDelivery.code || '');
+          } else {
+            console.log('[WhatsApp webhook] Automatic consent prompt skipped; WHATSAPP_AUTO_CONSENT_PROMPT is not true.');
+          }
           await eventStore.saveWhatsAppLeadIntake(intake);
           continue;
         }
@@ -166,9 +175,14 @@ function createWhatsAppWebhookRouter({ eventStore, onLeadReady, onOptOut } = {})
         }
         await eventStore.saveWhatsAppLeadIntake(intake);
         if (result.reply && event.messageType === 'text') {
-          const delivery = await sendWhatsAppText(event.from, result.reply);
-          if (delivery.status === 'SENT' && intake.state === 'AWAITING_CONSENT') intake.consentPromptSentAt = new Date().toISOString();
-          if (delivery.status !== 'SENT') console.warn('[WhatsApp webhook] Customer reply not sent:', delivery.status, delivery.code || '');
+          const autoConsentPromptEnabled = String(process.env.WHATSAPP_AUTO_CONSENT_PROMPT || '').trim().toLowerCase() === 'true';
+          if (isConsentPrompt(result.reply) && !autoConsentPromptEnabled) {
+            console.log('[WhatsApp webhook] Automatic consent reply skipped; WHATSAPP_AUTO_CONSENT_PROMPT is not true.');
+          } else {
+            const delivery = await sendWhatsAppText(event.from, result.reply);
+            if (delivery.status === 'SENT' && intake.state === 'AWAITING_CONSENT') intake.consentPromptSentAt = new Date().toISOString();
+            if (delivery.status !== 'SENT') console.warn('[WhatsApp webhook] Customer reply not sent:', delivery.status, delivery.code || '');
+          }
           await eventStore.saveWhatsAppLeadIntake(intake);
         } else if (event.messageType !== 'text') {
           const delivery = await sendWhatsAppText(event.from, 'कृपया अपनी enquiry के लिए टेक्स्ट में जवाब दें।');
