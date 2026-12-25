@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08111f"><title>Narmada X — ABPAS Property Search</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#102039;--line:#29405d;--text:#edf4ff;--muted:#9aacc3;--accent:#64d7c7;--warn:#f6c85f}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#19385b,transparent 36%),var(--bg);color:var(--text);font:15px system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:20px 14px 48px}.top,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}a{color:var(--accent)}h1{font-size:26px;margin:5px 0}.eyebrow{font-size:11px;color:var(--accent);font-weight:800;letter-spacing:.12em}.muted{color:var(--muted);font-size:13px}.card{background:linear-gradient(180deg,#12243b,#0d1b2e);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}input,select,button{font:inherit;border-radius:10px;padding:12px;border:1px solid var(--line)}input,select{width:100%;background:#091729;color:var(--text)}button{background:linear-gradient(135deg,var(--accent),#48b8dc);color:#07131e;border:0;font-weight:800}button.secondary{background:#172a43;color:var(--text);border:1px solid var(--line)}button:disabled{opacity:.4}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.note{padding:11px;border:1px dashed #39526f;border-radius:10px;color:var(--muted);font-size:12px;line-height:1.5}.record{border-top:1px solid var(--line);padding:13px 0}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.metric{background:#0a192b;border:1px solid #203650;border-radius:10px;padding:9px}.metric b{display:block;margin-top:4px}.warning{margin-top:10px;padding:10px;border:1px solid #8c6d31;background:#3a2d17;color:#ffe0a0;border-radius:10px;font-size:13px}.status{padding:5px 9px;border-radius:8px;background:#1b3049;font-size:12px}.pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}#error{color:#ffb0a7}@media(max-width:620px){.grid{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}h1{font-size:22px}.card{padding:13px}}
+</style></head><body><main>
+<header class="top"><div><div class="eyebrow">NARMADA X · PUBLIC DATA</div><h1>ABPAS Property Search</h1><div class="muted">Barela और Katangi के सार्वजनिक planning-table records खोजें।</div></div><a href="/">← Command Center</a></header>
+<section class="card"><h2>Property खोजें</h2><div class="grid">
+<div class="field"><label for="area">Area</label><select id="area"><option value="BARELA">Barela</option><option value="KATANGI">Katangi</option></select></div>
+<div class="field"><label for="colony">Colony Name (कम से कम एक filter जरूरी)</label><input id="colony" maxlength="80" placeholder="जैसे Nirvana या Kudan"></div>
+<div class="field"><label for="plotno">Plot Number</label><input id="plotno" maxlength="80" placeholder="जैसे A-12"></div>
+<div class="field"><label for="wardno">Ward Number</label><input id="wardno" maxlength="12" inputmode="numeric" placeholder="जैसे 10"></div></div>
+<div class="actions"><button id="search">Search Records</button><button class="secondary" id="clear" type="button">Clear</button></div><p id="error" role="status" aria-live="polite"></p>
+<div class="note">यह केवल read-only सार्वजनिक ABPAS planning data है। रिकॉर्ड अपने-आप मालिकाना हक, clear title, वैधता या वर्तमान approval साबित नहीं करते। खाली field का अर्थ नकारात्मक निष्कर्ष नहीं है।</div></section>
+<section class="card"><div class="row"><h2>Search Results</h2><span class="status" id="summary">अभी खोज नहीं हुई</span></div><div id="results" class="muted">ऊपर filters भरकर Search Records दबाएँ।</div>
+<div class="pager"><button class="secondary" id="prev" disabled>← Previous</button><span class="muted" id="pageLabel">Page —</span><button id="next" disabled>Next →</button></div></section></main>
+<script>
+const el=id=>document.getElementById(id);let currentPage=1;
+const esc=value=>String(value==null?'—':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderRecord(r){
+ const a=Number(r.plotarea),w=Number(r.plotwidth),d=Number(r.plotdepth),derived=w*d;
+ const mismatch=a>0&&w>0&&d>0&&Math.max(a,derived)/Math.min(a,derived)>1.3;
+ const fields=[['Colony',r.colony],['Plot No.',r.plotno],['Ward',r.wardno],['Plot Area (sqft)',r.plotarea_sqft],['Plot Area (sqm)',r.plotarea],['Width × Depth',r.plotwidth&&r.plotdepth?String(r.plotwidth)+' × '+String(r.plotdepth):null],['Land Use',r.landusename],['Sub Use',r.landsubusename],['Colony Type',r.colonytype],['Sanction No.',r.sanctionno],['Signed Date',r.signeddate],['Built-up Area (sqft)',r.builtuparea_sqft],['Floors',r.nooffloors],['Building Height',r.buildingheight],['Front Margin',r.frontmos],['Rear Margin',r.rearmos],['Side Margins',String(r.side1mos??'—')+' / '+String(r.side2mos??'—')]];
+ let html='<article class="record"><div class="row"><b>'+esc(r.colony)+' · Plot '+esc(r.plotno)+'</b><span class="status">Record #'+esc(r.objectid)+'</span></div><div class="metrics">';
+ html+=fields.filter(f=>f[1]!=null&&f[1]!==''&&f[1]!=='—').map(f=>'<div class="metric"><span class="muted">'+esc(f[0])+'</span><b>'+esc(f[1])+'</b></div>').join('');
+ html+='</div>'+(mismatch?'<div class="warning"><b>Data consistency warning:</b> दर्ज plot area ('+esc(a)+' sqm) और width × depth से निकला area ('+esc(derived.toFixed(2))+' sqm) मेल नहीं खाते। मूल रिकॉर्ड की आधिकारिक पुष्टि आवश्यक है।</div>':'')+'</article>';return html;
+}
+async function search(page){
+ const params=new URLSearchParams({area:el('area').value,page:String(page)});
+ ['colony','plotno','wardno'].forEach(k=>{if(el(k).value.trim())params.set(k,el(k).value.trim())});
+ if(!params.has('colony')&&!params.has('plotno')&&!params.has('wardno')){el('error').textContent='Colony, Plot Number या Ward Number में से कम से कम एक भरें।';return;}
+ el('error').textContent='';el('results').textContent='सरकारी स्रोत से रिकॉर्ड प्राप्त हो रहे हैं…';el('search').disabled=true;
+ try{const response=await fetch('/api/public-data/abpas-search?'+params.toString(),{headers:{accept:'application/json'}});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.errorCode||'Search failed');
+ currentPage=data.page;el('summary').textContent=data.count+' records · '+data.area;el('pageLabel').textContent='Page '+data.page+' / max 20';el('prev').disabled=currentPage<=1;el('next').disabled=!data.hasMore||currentPage>=20;
+ el('results').innerHTML=data.records.length?data.records.map(renderRecord).join(''):'<div class="muted">इस filter पर कोई रिकॉर्ड नहीं मिला।</div>';
+ if(data.pageLimitReached)el('error').textContent='सुरक्षा सीमा: अधिकतम 20 pages (500 records) तक खोज उपलब्ध है।';
+ }catch(e){el('results').textContent='रिकॉर्ड लोड नहीं हो सके।';el('error').textContent='त्रुटि: '+e.message;el('prev').disabled=true;el('next').disabled=true;}finally{el('search').disabled=false;}
+}
+el('search').addEventListener('click',()=>search(1));el('next').addEventListener('click',()=>search(currentPage+1));el('prev').addEventListener('click',()=>search(currentPage-1));
+el('clear').addEventListener('click',()=>{el('area').value='BARELA';['colony','plotno','wardno'].forEach(k=>el(k).value='');el('error').textContent='';el('summary').textContent='अभी खोज नहीं हुई';el('results').textContent='ऊपर filters भरकर Search Records दबाएँ।';el('pageLabel').textContent='Page —';el('prev').disabled=true;el('next').disabled=true;currentPage=1;});
+</script></body></html>
