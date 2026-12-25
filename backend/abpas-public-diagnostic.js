@@ -83,7 +83,7 @@ async function inspectAbpasClientScripts(html, pageUrl, fetchImpl) {
         inspected.push({ path: assetUrl.pathname, status: 'HTTP_ERROR', httpStatus: response.status });
         continue;
       }
-      if (contentType && !/(javascript|ecmascript|text\\/plain)/i.test(contentType)) {
+      if (contentType && !/(javascript|ecmascript|text\/plain)/i.test(contentType)) {
         inspected.push({ path: assetUrl.pathname, status: 'NON_SCRIPT_RESPONSE', contentType });
         continue;
       }
