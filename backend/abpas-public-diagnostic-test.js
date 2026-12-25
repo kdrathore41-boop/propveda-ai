@@ -108,5 +108,5 @@ function fakeResponse({ status = 200, body = '', contentType = 'text/html; chars
   const tooLarge = await fetchAbpasPublicDiagnostic({ fetchImpl: async () => fakeResponse({ body: 'x', headers: { 'content-length': String(2 * 1024 * 1024) } }) });
   assert.strictEqual(tooLarge.fetchStatus, 'RESPONSE_TOO_LARGE');
 
-  console.log('ABPAS public diagnostic tests: 10/10 PASS');
+  console.log('ABPAS public diagnostic tests: 11/11 PASS');
 })().catch(error => { console.error(error); process.exit(1); });
