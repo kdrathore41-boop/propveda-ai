@@ -426,7 +426,7 @@ app.post('/api/public-data/abpas-property-profile', async (req,res) => {
     khasra:'',project:String(record.colony||colony),developer:'',
     propertyType:'PLOT',
     ...(Number.isFinite(Number(record.plotarea_sqft))?{size:Number(record.plotarea_sqft)}:{}),
-    inventoryStatus:'ACTIVE',recordType:'PUBLIC_RECORD_REFERENCE',
+    inventoryStatus:'INACTIVE',recordType:'PUBLIC_RECORD_REFERENCE',
     sourceKey:'MP_ABPAS_ARCGIS',sourceRecordId:objectId,
     abpasRecord:record,createdAt:now,updatedAt:now
   };
@@ -441,7 +441,7 @@ app.post('/api/public-data/abpas-property-profile', async (req,res) => {
     notes:'Imported public planning-table observation. Exact plot identity, current approval, title and ownership require independent verification. NO EVIDENCE ≠ NEGATIVE EVIDENCE.',
     createdAt:now
   };
-  properties.push(property);evidenceRows.push(evidence);
+  properties.unshift(property);evidenceRows.push(evidence);
   write('properties',properties);write('evidence',evidenceRows);
   audit('ABPAS_PUBLIC_RECORD_IMPORTED',property.id,{sourceKey:'MP_ABPAS_ARCGIS',objectId,area,plotno});
   res.status(201).json({ok:true,property:publicPropertyView(property),propertyId:property.id,sourceRecordId:objectId,evidenceId:evidence.id,status:'NOT_CHECKED',message:'ABPAS record imported as a separate Property Profile and linked to PLANNING evidence.'});
@@ -677,7 +677,7 @@ function isDemoProperty(property) {
   return property?.isDemo===true || property?.recordType==='DEMO' || idValue==='PROP_DEMO_001' || reference==='PV-JBP-DEMO-001';
 }
 function publicPropertyView(property) {
-  return { id:property.id, propertyId:property.propertyId, name:property.name, location:property.location, district:property.district || 'Jabalpur', khasra:property.khasra || '', project:property.project || '', inventoryStatus:property.inventoryStatus||'ACTIVE', recordType:isDemoProperty(property)?'DEMO':'INVENTORY' };
+  return { id:property.id, propertyId:property.propertyId, name:property.name, location:property.location, district:property.district || 'Jabalpur', khasra:property.khasra || '', project:property.project || '', inventoryStatus:property.inventoryStatus||'ACTIVE', recordType:property.recordType||(isDemoProperty(property)?'DEMO':'INVENTORY') };
 }
 app.get('/api/properties', (req, res) => res.json(read('properties').map(publicPropertyView)));
 app.post('/api/properties', (req, res) => {
