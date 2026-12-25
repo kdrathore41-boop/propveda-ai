@@ -44,6 +44,10 @@ async function searchAbpasArcgisProperties({ area, colony, plotno, wardno, page 
       wardno: cleanText(wardno, 12)
     };
     if (filters.wardno && !/^\d+$/.test(filters.wardno)) throw new Error('INVALID_SEARCH_FILTER');
+    const pageText = String(page == null || page === '' ? 1 : page);
+    if (!/^[1-9]\d*$/.test(pageText) || Number(pageText) > MAX_PAGES) throw new Error('INVALID_PAGE');
+    const pageNumber = Number(pageText);
+    const resultOffset = (pageNumber - 1) * MAX_RESULTS;
     const where = buildWhere(filters);
     if (typeof fetchImpl !== 'function') throw new Error('FETCH_UNAVAILABLE');
     const url = new URL(SERVICE_URL);
