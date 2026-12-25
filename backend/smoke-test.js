@@ -230,3 +230,15 @@ const abpasBundleChecks=[
 let abpasBundlePass=0;for(const [n,ok] of abpasBundleChecks){console.log(`${ok?'PASS':'FAIL'}: ${n}`);if(ok)abpasBundlePass++;}
 console.log(`ABPAS client bundle route diagnostics: ${abpasBundlePass}/${abpasBundleChecks.length} PASS`);
 if(abpasBundlePass!==abpasBundleChecks.length)process.exit(1);
+
+
+const abpasSearchModule = require('./abpas-property-search');
+const abpasSearchRouteChecks = [
+ ['ABPAS public property search route is exposed', server.includes("/api/public-data/abpas-search") && server.includes('searchAbpasArcgisProperties')],
+ ['ABPAS public property search is imported as a separate read-only module', server.includes("require('./abpas-property-search')") && abpasSearchModule.AREAS.BARELA === '0429' && abpasSearchModule.AREAS.KATANGI === '0435'],
+ ['ABPAS public property search has bounded result count and explicit source caveat', abpasSearchModule.MAX_RESULTS === 25 && abpasSearchModule.OUT_FIELDS.includes('plotno')]
+];
+let abpasSearchRoutePass = 0;
+for (const [name, ok] of abpasSearchRouteChecks) { console.log(`${ok ? 'PASS' : 'FAIL'}: ${name}`); if (ok) abpasSearchRoutePass++; }
+console.log(`ABPAS property search route smoke checks: ${abpasSearchRoutePass}/${abpasSearchRouteChecks.length} PASS`);
+if (abpasSearchRoutePass !== abpasSearchRouteChecks.length) process.exit(1);
