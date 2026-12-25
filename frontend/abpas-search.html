@@ -10,11 +10,11 @@
 <div class="field"><label for="plotno">Plot Number</label><input id="plotno" maxlength="80" placeholder="जैसे A-12"></div>
 <div class="field"><label for="wardno">Ward Number</label><input id="wardno" maxlength="12" inputmode="numeric" placeholder="जैसे 10"></div></div>
 <div class="actions"><button id="search">Search Records</button><button class="secondary" id="clear" type="button">Clear</button></div><p id="error" role="status" aria-live="polite"></p>
-<div class="note">यह केवल read-only सार्वजनिक ABPAS planning data है। रिकॉर्ड अपने-आप मालिकाना हक, clear title, वैधता या वर्तमान approval साबित नहीं करते। खाली field का अर्थ नकारात्मक निष्कर्ष नहीं है।</div></section>
+<div class="note">यह केवल read-only सार्वजनिक ABPAS planning data है। रिकॉर्ड अपने-आप मालिकाना हक, clear title, वैधता या वर्तमान approval साबित नहीं करते। खाली field का अर्थ नकारात्मक निष्कर्ष नहीं है।</div><div class="field" style="margin-top:12px"><label for="adminToken">Admin Token (Property Profile में रिकॉर्ड जोड़ने के लिए)</label><input id="adminToken" type="password" autocomplete="off" placeholder="Render LEAD_ADMIN_TOKEN · केवल इस पेज की memory में"></div><p class="muted">Import करने पर चुना हुआ रिकॉर्ड अलग Property Profile बनेगा और PLANNING Evidence से जुड़ेगा। इसे VERIFIED नहीं माना जाएगा।</p><p id="importStatus" role="status" aria-live="polite" class="muted"></p></section>
 <section class="card"><div class="row"><h2>Search Results</h2><span class="status" id="summary">अभी खोज नहीं हुई</span></div><div id="results" class="muted">ऊपर filters भरकर Search Records दबाएँ।</div>
 <div class="pager"><button class="secondary" id="prev" disabled>← Previous</button><span class="muted" id="pageLabel">Page —</span><button id="next" disabled>Next →</button></div></section></main>
 <script>
-const el=id=>document.getElementById(id);let currentPage=1;
+const el=id=>document.getElementById(id);let currentPage=1;let lastRecords=[];
 const esc=value=>String(value==null?'—':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function renderRecord(r){
  const a=Number(r.plotarea),w=Number(r.plotwidth),d=Number(r.plotdepth),derived=w*d;
@@ -22,7 +22,7 @@ function renderRecord(r){
  const fields=[['Colony',r.colony],['Plot No.',r.plotno],['Ward',r.wardno],['Plot Area (sqft)',r.plotarea_sqft],['Plot Area (sqm)',r.plotarea],['Width × Depth',r.plotwidth&&r.plotdepth?String(r.plotwidth)+' × '+String(r.plotdepth):null],['Land Use',r.landusename],['Sub Use',r.landsubusename],['Colony Type',r.colonytype],['Sanction No.',r.sanctionno],['Signed Date',r.signeddate],['Built-up Area (sqft)',r.builtuparea_sqft],['Floors',r.nooffloors],['Building Height',r.buildingheight],['Front Margin',r.frontmos],['Rear Margin',r.rearmos],['Side Margins',String(r.side1mos??'—')+' / '+String(r.side2mos??'—')]];
  let html='<article class="record"><div class="row"><b>'+esc(r.colony)+' · Plot '+esc(r.plotno)+'</b><span class="status">Record #'+esc(r.objectid)+'</span></div><div class="metrics">';
  html+=fields.filter(f=>f[1]!=null&&f[1]!==''&&f[1]!=='—').map(f=>'<div class="metric"><span class="muted">'+esc(f[0])+'</span><b>'+esc(f[1])+'</b></div>').join('');
- html+='</div>'+(mismatch?'<div class="warning"><b>Data consistency warning:</b> दर्ज plot area ('+esc(a)+' sqm) और width × depth से निकला area ('+esc(derived.toFixed(2))+' sqm) मेल नहीं खाते। मूल रिकॉर्ड की आधिकारिक पुष्टि आवश्यक है।</div>':'')+'</article>';return html;
+ html+='</div>'+(mismatch?'<div class="warning"><b>Data consistency warning:</b> दर्ज plot area ('+esc(a)+' sqm) और width × depth से निकला area ('+esc(derived.toFixed(2))+' sqm) मेल नहीं खाते। मूल रिकॉर्ड की आधिकारिक पुष्टि आवश्यक है।</div>':'')+'<div class="actions"><button type="button" class="secondary" onclick="importAbpasRecord(\''+esc(r.objectid)+'\')">＋ Add to Property Intelligence</button></div></article>';return html;
 }
 async function search(page){
  const params=new URLSearchParams({area:el('area').value,page:String(page)});
@@ -30,11 +30,26 @@ async function search(page){
  if(!params.has('colony')&&!params.has('plotno')&&!params.has('wardno')){el('error').textContent='Colony, Plot Number या Ward Number में से कम से कम एक भरें।';return;}
  el('error').textContent='';el('results').textContent='सरकारी स्रोत से रिकॉर्ड प्राप्त हो रहे हैं…';el('search').disabled=true;
  try{const response=await fetch('/api/public-data/abpas-search?'+params.toString(),{headers:{accept:'application/json'}});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.errorCode||'Search failed');
- currentPage=data.page;el('summary').textContent=data.count+' records · '+data.area;el('pageLabel').textContent='Page '+data.page+' / max 20';el('prev').disabled=currentPage<=1;el('next').disabled=!data.hasMore||currentPage>=20;
+ currentPage=data.page;lastRecords=data.records||[];el('summary').textContent=data.count+' records · '+data.area;el('pageLabel').textContent='Page '+data.page+' / max 20';el('prev').disabled=currentPage<=1;el('next').disabled=!data.hasMore||currentPage>=20;
  el('results').innerHTML=data.records.length?data.records.map(renderRecord).join(''):'<div class="muted">इस filter पर कोई रिकॉर्ड नहीं मिला।</div>';
  if(data.pageLimitReached)el('error').textContent='सुरक्षा सीमा: अधिकतम 20 pages (500 records) तक खोज उपलब्ध है।';
  }catch(e){el('results').textContent='रिकॉर्ड लोड नहीं हो सके।';el('error').textContent='त्रुटि: '+e.message;el('prev').disabled=true;el('next').disabled=true;}finally{el('search').disabled=false;}
 }
+
+async function importAbpasRecord(objectId){
+ const token=el('adminToken').value.trim();
+ if(!token){el('importStatus').textContent='पहले Admin Token भरें।';return;}
+ const record=lastRecords.find(x=>String(x.objectid)===String(objectId));
+ if(!record){el('importStatus').textContent='यह रिकॉर्ड वर्तमान Search Results में नहीं मिला।';return;}
+ el('importStatus').textContent='ABPAS रिकॉर्ड की पुष्टि और Property Profile निर्माण जारी है…';
+ try{
+  const response=await fetch('/api/public-data/abpas-property-profile',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token,accept:'application/json'},body:JSON.stringify({area:el('area').value,objectId:String(record.objectid),colony:String(record.colony||el('colony').value.trim()),plotno:String(record.plotno||el('plotno').value.trim()),wardno:String(record.wardno||el('wardno').value.trim())})});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||'Import failed');
+  el('importStatus').textContent='सफल: '+data.property.propertyId+' · '+data.property.name+' · Evidence '+data.evidenceId+' · Status NOT_CHECKED. Command Center खोलकर Profile देखें।';
+ }catch(error){el('importStatus').textContent='Import नहीं हुआ: '+error.message;}
+}
+
 el('search').addEventListener('click',()=>search(1));el('next').addEventListener('click',()=>search(currentPage+1));el('prev').addEventListener('click',()=>search(currentPage-1));
 el('clear').addEventListener('click',()=>{el('area').value='BARELA';['colony','plotno','wardno'].forEach(k=>el(k).value='');el('error').textContent='';el('summary').textContent='अभी खोज नहीं हुई';el('results').textContent='ऊपर filters भरकर Search Records दबाएँ।';el('pageLabel').textContent='Page —';el('prev').disabled=true;el('next').disabled=true;currentPage=1;});
 </script></body></html>
