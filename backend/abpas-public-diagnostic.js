@@ -89,9 +89,9 @@ function classifyAbpasRouteCandidateUsage(bundle = '') {
     while ((offset = source.indexOf(path, offset)) !== -1) {
       occurrences += 1;
       const context = source.slice(Math.max(0, offset - 180), Math.min(source.length, offset + path.length + 180));
-      if (/\\b(fetch|axios|XMLHttpRequest)\\b|\\.open\\s*\\(/i.test(context)) signals.add('REQUEST_CALLSITE_NEARBY');
-      if (/\\b(route|routes|path|createBrowserRouter|useRoutes|Route)\\b/i.test(context)) signals.add('ROUTE_DECLARATION_NEARBY');
-      if (/\\b(navigate|href|to)\\b/i.test(context)) signals.add('NAVIGATION_REFERENCE_NEARBY');
+      if (/\b(fetch|axios|XMLHttpRequest)\b|\.open\s*\\(/i.test(context)) signals.add('REQUEST_CALLSITE_NEARBY');
+      if (/\b(route|routes|path|createBrowserRouter|useRoutes|Route)\b/i.test(context)) signals.add('ROUTE_DECLARATION_NEARBY');
+      if (/\b(navigate|href|to)\b/i.test(context)) signals.add('NAVIGATION_REFERENCE_NEARBY');
       offset += path.length;
     }
     const usageSignals = [...signals];
