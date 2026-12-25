@@ -12,7 +12,7 @@ checks.push(['search result limit is bounded', MAX_RESULTS === 25]);
     plotno: 'A-12',
     fetchImpl: async url => {
       requested = new URL(url);
-      return { ok: true, url: requested.toString(), json: async () => ({ features: [{ attributes: { objectid: 7, plotno: 'A-12', colony: 'TEST' } }] }) };
+      return { ok: true, url: requested.toString(), json: async () => ({ features: [{ attributes: { objectid: 7, plotno: 'A-12', colony: 'TEST' } }], exceededTransferLimit: true }) };
     }
   });
   checks.push(['search uses read-only query, fixed fields, no geometry and bounded results', result.ok && requested.searchParams.get('returnGeometry') === 'false' && requested.searchParams.get('resultRecordCount') === '25' && requested.searchParams.get('outFields').includes('plotno') && requested.searchParams.get('where').includes("ulb_cd='0435'")]);
