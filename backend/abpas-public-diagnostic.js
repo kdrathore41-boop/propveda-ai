@@ -9,7 +9,7 @@ const {
 
 const ABPAS_URL = 'https://abpas.mpurban.gov.in/LayoutSketch';
 const MAX_HTML_BYTES = 1024 * 1024;
-const MAX_SCRIPT_BYTES = 512 * 1024;
+const MAX_SCRIPT_BYTES = 2 * 1024 * 1024;
 const MAX_SCRIPT_FETCHES = 3;
 
 async function readBoundedBody(response, maxBytes = MAX_HTML_BYTES) {

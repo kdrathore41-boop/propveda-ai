@@ -69,7 +69,7 @@ function fakeResponse({ status = 200, body = '', contentType = 'text/html; chars
   assert.deepStrictEqual(crossOriginScript.clientScriptDiagnostics.requestCandidates, []);
 
 
-  const prefixBytes = Buffer.alloc(512 * 1024 + 1024, 0x61);
+  const prefixBytes = Buffer.alloc(2 * 1024 * 1024 + 1024, 0x61);
   let scriptCancelled = false;
   const oversizedScript = await fetchAbpasPublicDiagnostic({
     fetchImpl: async url => {
@@ -87,7 +87,7 @@ function fakeResponse({ status = 200, body = '', contentType = 'text/html; chars
     }
   });
   assert.strictEqual(oversizedScript.clientScriptDiagnostics.inspectedScripts[0].status, 'INSPECTED_PREFIX');
-  assert.strictEqual(oversizedScript.clientScriptDiagnostics.inspectedScripts[0].bundleBytes, 512 * 1024);
+  assert.strictEqual(oversizedScript.clientScriptDiagnostics.inspectedScripts[0].bundleBytes, 2 * 1024 * 1024);
   assert.strictEqual(oversizedScript.clientScriptDiagnostics.inspectedScripts[0].truncated, true);
   assert.strictEqual(scriptCancelled, true);
 
