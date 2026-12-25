@@ -1,9 +1,16 @@
 'use strict';
 
-const { parseAbpasLayoutHtml } = require('./source-connectors');
+const {
+  parseAbpasLayoutHtml,
+  extractAbpasClientRouteCandidates,
+  extractAbpasRequestCandidates,
+  extractAbpasDynamicRequestCallShapes
+} = require('./source-connectors');
 
 const ABPAS_URL = 'https://abpas.mpurban.gov.in/LayoutSketch';
 const MAX_HTML_BYTES = 1024 * 1024;
+const MAX_SCRIPT_BYTES = 512 * 1024;
+const MAX_SCRIPT_FETCHES = 3;
 
 async function readBoundedBody(response, maxBytes = MAX_HTML_BYTES) {
   const declared = Number(response.headers?.get?.('content-length'));
@@ -31,6 +38,76 @@ async function readBoundedBody(response, maxBytes = MAX_HTML_BYTES) {
     reader.releaseLock?.();
   }
   return Buffer.concat(chunks, total).toString('utf8');
+}
+
+
+async function inspectAbpasClientScripts(html, pageUrl, fetchImpl) {
+  const origin = new URL(ABPAS_URL).origin;
+  const sources = [...String(html || '').matchAll(/<script\\b([^>]*)>/gi)]
+    .map(([, attrs]) => {
+      const match = attrs.match(/\\bsrc\\s*=\\s*["']([^"']+)["']/i);
+      return match ? match[1].replace(/&amp;/gi, '&').split(/[?#]/)[0] : null;
+    })
+    .filter(Boolean)
+    .slice(0, MAX_SCRIPT_FETCHES);
+  const inspected = [];
+  const routeCandidates = new Set();
+  const requestCandidates = new Map();
+  const dynamicRequestCallShapes = new Map();
+
+  for (const source of sources) {
+    let assetUrl;
+    try {
+      assetUrl = new URL(source, pageUrl);
+      if (assetUrl.origin !== origin) {
+        inspected.push({ path: null, status: 'CROSS_ORIGIN_SKIPPED' });
+        continue;
+      }
+      const response = await fetchImpl(assetUrl.toString(), {
+        method: 'GET',
+        redirect: 'follow',
+        headers: {
+          accept: 'application/javascript,text/javascript,*/*',
+          'user-agent': 'Mozilla/5.0 (compatible; NarmadaXAI-public-diagnostic/1.0)',
+          referer: pageUrl
+        },
+        signal: AbortSignal.timeout(5000)
+      });
+      const finalUrl = response.url || assetUrl.toString();
+      if (new URL(finalUrl).origin !== origin) {
+        inspected.push({ path: assetUrl.pathname, status: 'REDIRECT_ORIGIN_REJECTED', httpStatus: response.status });
+        continue;
+      }
+      const contentType = response.headers?.get?.('content-type') || null;
+      if (!response.ok) {
+        inspected.push({ path: assetUrl.pathname, status: 'HTTP_ERROR', httpStatus: response.status });
+        continue;
+      }
+      if (contentType && !/(javascript|ecmascript|text\\/plain)/i.test(contentType)) {
+        inspected.push({ path: assetUrl.pathname, status: 'NON_SCRIPT_RESPONSE', contentType });
+        continue;
+      }
+      const bundle = await readBoundedBody(response, MAX_SCRIPT_BYTES);
+      extractAbpasClientRouteCandidates(bundle).forEach(path => routeCandidates.add(path));
+      extractAbpasRequestCandidates(bundle).forEach(item => requestCandidates.set(item.method + ' ' + item.path, item));
+      extractAbpasDynamicRequestCallShapes(bundle).forEach(item => {
+        const key = item.method + ' ' + item.argumentKind;
+        dynamicRequestCallShapes.set(key, { ...item, count: (dynamicRequestCallShapes.get(key)?.count || 0) + item.count });
+      });
+      inspected.push({ path: assetUrl.pathname, status: 'INSPECTED', httpStatus: response.status, contentType, bundleBytes: Buffer.byteLength(bundle, 'utf8') });
+    } catch (error) {
+      const reason = String(error?.message || 'UNKNOWN_ERROR');
+      inspected.push({ path: assetUrl?.pathname || null, status: reason === 'ABPAS_RESPONSE_TOO_LARGE' ? 'SCRIPT_TOO_LARGE' : reason === 'TimeoutError' || reason === 'ABORT_ERR' ? 'TIMEOUT' : 'FETCH_FAILED' });
+    }
+  }
+
+  return {
+    inspectedScripts: inspected,
+    routeCandidates: [...routeCandidates].slice(0, 40),
+    requestCandidates: [...requestCandidates.values()].slice(0, 25),
+    dynamicRequestCallShapes: [...dynamicRequestCallShapes.values()].slice(0, 12),
+    note: 'Only bounded, same-origin public script assets were inspected. Candidate routes are clues, not confirmed APIs; no requests were sent to discovered routes.'
+  };
 }
 
 async function fetchAbpasPublicDiagnostic({ fetchImpl = globalThis.fetch, now = () => new Date() } = {}) {
@@ -63,6 +140,9 @@ async function fetchAbpasPublicDiagnostic({ fetchImpl = globalThis.fetch, now = 
     const html = await readBoundedBody(response);
     const parsed = parseAbpasLayoutHtml(html);
     const d = parsed.diagnostics || {};
+    const clientScriptDiagnostics = !parsed.ok && (d.scriptSources || []).length
+      ? await inspectAbpasClientScripts(html, finalUrl, fetchImpl)
+      : null;
     const fetchStatus = parsed.ok
       ? (parsed.parseStatus === 'VALID_EMPTY_TABLE' ? 'VALID_EMPTY_TABLE' : 'TABLE_PARSED')
       : 'HTML_UNRECOGNIZED';
@@ -80,6 +160,7 @@ async function fetchAbpasPublicDiagnostic({ fetchImpl = globalThis.fetch, now = 
       totalPublishedRows: parsed.ok ? parsed.totalPublishedRows : null,
       matchedRows: parsed.ok ? parsed.matched : null,
       pageTitle: d.pageTitle || null,
+      ...(clientScriptDiagnostics ? { clientScriptDiagnostics } : {}),
       signals: {
         accessDenied: Boolean(d.hasAccessDeniedSignal),
         captcha: Boolean(d.hasCaptchaSignal),
@@ -103,4 +184,4 @@ async function fetchAbpasPublicDiagnostic({ fetchImpl = globalThis.fetch, now = 
   }
 }
 
-module.exports = { ABPAS_URL, MAX_HTML_BYTES, readBoundedBody, fetchAbpasPublicDiagnostic };
+module.exports = { ABPAS_URL, MAX_HTML_BYTES, MAX_SCRIPT_BYTES, MAX_SCRIPT_FETCHES, readBoundedBody, inspectAbpasClientScripts, fetchAbpasPublicDiagnostic };
