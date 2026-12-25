@@ -43,9 +43,9 @@ async function readBoundedBody(response, maxBytes = MAX_HTML_BYTES) {
 
 async function inspectAbpasClientScripts(html, pageUrl, fetchImpl) {
   const origin = new URL(ABPAS_URL).origin;
-  const sources = [...String(html || '').matchAll(/<script\\b([^>]*)>/gi)]
+  const sources = [...String(html || '').matchAll(/<script\b([^>]*)>/gi)]
     .map(([, attrs]) => {
-      const match = attrs.match(/\\bsrc\\s*=\\s*["']([^"']+)["']/i);
+      const match = attrs.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
       return match ? match[1].replace(/&amp;/gi, '&').split(/[?#]/)[0] : null;
     })
     .filter(Boolean)
