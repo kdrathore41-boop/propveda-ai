@@ -13,6 +13,7 @@ const { listSources, getSource, health: sourceHealth, readiness: sourceReadiness
 const { connectorStatus, connectorReadiness, runConnector } = require('./source-connectors');
 const { fetchAbpasPublicDiagnostic } = require('./abpas-public-diagnostic');
 const { fetchAbpasArcgisDataAudit } = require('./abpas-arcgis-data-audit');
+const { searchAbpasArcgisProperties } = require('./abpas-property-search');
 const { decisionIntelligence } = require('./decision-intelligence');
 const { buyerDecisionAssistant } = require('./buyer-decision-assistant');
 const { buildTransactionReadiness } = require('./transaction-readiness');
@@ -390,6 +391,12 @@ app.get('/api/public-diagnostics/abpas-arcgis-audit', async (req,res) => {
   }
   const result = await abpasArcgisAuditInFlight;
   res.json({ ...result, cached: false });
+});
+
+app.get('/api/public-data/abpas-search', async (req,res) => {
+  const result = await searchAbpasArcgisProperties({ area:req.query.area, colony:req.query.colony, plotno:req.query.plotno, wardno:req.query.wardno });
+  if (!result.ok) return res.status(result.status || 502).json(result);
+  res.json(result);
 });
 
 app.get('/api/health', (req, res) => res.json({ ok: true, service: 'PropVeda AI MVP', version: '1.4.1', modules: ['property_identity','evidence_graph','verification','risk_decision','document_intelligence','gis','reports','crm','consent','automation','source_registry','evidence_ingestion','report_versioning','source_connectors','property_intelligence','decision_intelligence','buyer_decision_assistant','transaction_readiness','portfolio_intelligence','scenario_intelligence','evidence_graph_visualizer','evidence_watchtower','decision_reassessment','action_orchestration','property_timeline','evidence_snapshot_engine','evidence_provenance_chain','verification_case_workspace'] }));
