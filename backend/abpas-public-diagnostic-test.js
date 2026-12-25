@@ -44,8 +44,32 @@ function fakeResponse({ status = 200, body = '', contentType = 'text/html; chars
   const redirect = await fetchAbpasPublicDiagnostic({ fetchImpl: async () => fakeResponse({ url: 'https://example.com/redirect' }) });
   assert.strictEqual(redirect.fetchStatus, 'REDIRECT_ORIGIN_REJECTED');
 
+  const scriptHtml = '<html><head><title>ABPAS 3.0</title><script src="/assets/layout-search.js"></script></head><body>Layout Search</body></html>';
+  const scriptBundle = "const route = '/api/layout/search'; fetch('/api/layouts/public');";
+  const scriptCalls = [];
+  const scriptDiagnostic = await fetchAbpasPublicDiagnostic({
+    fetchImpl: async url => {
+      scriptCalls.push(String(url));
+      if (url === ABPAS_URL) return fakeResponse({ body: scriptHtml });
+      assert.strictEqual(url, 'https://abpas.mpurban.gov.in/assets/layout-search.js');
+      return fakeResponse({ body: scriptBundle, contentType: 'application/javascript' });
+    }
+  });
+  assert.strictEqual(scriptDiagnostic.fetchStatus, 'HTML_UNRECOGNIZED');
+  assert.deepStrictEqual(scriptDiagnostic.clientScriptDiagnostics.routeCandidates, ['/api/layout/search', '/api/layouts/public']);
+  assert.deepStrictEqual(scriptDiagnostic.clientScriptDiagnostics.requestCandidates, [{ method: 'FETCH', path: '/api/layouts/public' }]);
+  assert.strictEqual(scriptCalls.length, 2);
+
+  const crossOriginScript = await fetchAbpasPublicDiagnostic({
+    fetchImpl: async url => url === ABPAS_URL
+      ? fakeResponse({ body: '<script src="https://cdn.example.com/app.js"></script>' })
+      : fakeResponse({ body: 'fetch("/api/secret")', contentType: 'application/javascript' })
+  });
+  assert.strictEqual(crossOriginScript.clientScriptDiagnostics.inspectedScripts[0].status, 'CROSS_ORIGIN_SKIPPED');
+  assert.deepStrictEqual(crossOriginScript.clientScriptDiagnostics.requestCandidates, []);
+
   const tooLarge = await fetchAbpasPublicDiagnostic({ fetchImpl: async () => fakeResponse({ body: 'x', headers: { 'content-length': String(2 * 1024 * 1024) } }) });
   assert.strictEqual(tooLarge.fetchStatus, 'RESPONSE_TOO_LARGE');
 
-  console.log('ABPAS public diagnostic tests: 7/7 PASS');
+  console.log('ABPAS public diagnostic tests: 9/9 PASS');
 })().catch(error => { console.error(error); process.exit(1); });
