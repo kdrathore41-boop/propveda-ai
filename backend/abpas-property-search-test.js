@@ -16,7 +16,7 @@ checks.push(['search result limit is bounded', MAX_RESULTS === 25]);
     }
   });
   checks.push(['search uses read-only query, fixed fields, no geometry and bounded results', result.ok && requested.searchParams.get('returnGeometry') === 'false' && requested.searchParams.get('resultRecordCount') === '25' && requested.searchParams.get('outFields').includes('plotno') && requested.searchParams.get('where').includes("ulb_cd='0435'")]);
-  checks.push(['search returns only ArcGIS attribute records with source and evidence caveat', result.ok && result.count === 1 && result.records[0].plotno === 'A-12' && result.sourceKey === 'MP_ABPAS_ARCGIS' && result.note.includes('do not establish title'))]);
+  checks.push(['search returns only ArcGIS attribute records with source and evidence caveat', result.ok && result.count === 1 && result.records[0].plotno === 'A-12' && result.sourceKey === 'MP_ABPAS_ARCGIS' && result.note.includes('do not establish title')]);
   const invalid = await searchAbpasArcgisProperties({ area: 'BARELA' });
   checks.push(['empty searches return a client error and no records', !invalid.ok && invalid.status === 400 && invalid.records.length === 0]);
   let pass = 0;
