@@ -236,7 +236,8 @@ const abpasSearchModule = require('./abpas-property-search');
 const abpasSearchRouteChecks = [
  ['ABPAS public property search route is exposed', server.includes("/api/public-data/abpas-search") && server.includes('searchAbpasArcgisProperties')],
  ['ABPAS public property search is imported as a separate read-only module', server.includes("require('./abpas-property-search')") && abpasSearchModule.AREAS.BARELA === '0429' && abpasSearchModule.AREAS.KATANGI === '0435'],
- ['ABPAS public property search has bounded result count and explicit source caveat', abpasSearchModule.MAX_RESULTS === 25 && abpasSearchModule.OUT_FIELDS.includes('plotno')]
+ ['ABPAS public property search has bounded result count and explicit source caveat', abpasSearchModule.MAX_RESULTS === 25 && abpasSearchModule.OUT_FIELDS.includes('plotno')],
+ ['ABPAS public property search supports bounded pagination', abpasSearchModule.MAX_PAGES === 20 && server.includes('page:req.query.page')]
 ];
 let abpasSearchRoutePass = 0;
 for (const [name, ok] of abpasSearchRouteChecks) { console.log(`${ok ? 'PASS' : 'FAIL'}: ${name}`); if (ok) abpasSearchRoutePass++; }

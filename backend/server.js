@@ -394,7 +394,7 @@ app.get('/api/public-diagnostics/abpas-arcgis-audit', async (req,res) => {
 });
 
 app.get('/api/public-data/abpas-search', async (req,res) => {
-  const result = await searchAbpasArcgisProperties({ area:req.query.area, colony:req.query.colony, plotno:req.query.plotno, wardno:req.query.wardno });
+  const result = await searchAbpasArcgisProperties({ area:req.query.area, colony:req.query.colony, plotno:req.query.plotno, wardno:req.query.wardno, page:req.query.page });
   if (!result.ok) return res.status(result.status || 502).json(result);
   res.json(result);
 });
