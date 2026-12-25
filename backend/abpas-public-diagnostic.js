@@ -80,6 +80,32 @@ async function readBoundedPrefix(response, maxBytes = MAX_SCRIPT_BYTES) {
 }
 
 
+function classifyAbpasRouteCandidateUsage(bundle = '') {
+  const source = String(bundle || '');
+  return extractAbpasClientRouteCandidates(source).map(path => {
+    const signals = new Set();
+    let offset = 0;
+    let occurrences = 0;
+    while ((offset = source.indexOf(path, offset)) !== -1) {
+      occurrences += 1;
+      const context = source.slice(Math.max(0, offset - 180), Math.min(source.length, offset + path.length + 180));
+      if (/\b(fetch|axios|XMLHttpRequest)\b|\.open\s*\(/i.test(context)) signals.add('REQUEST_CALLSITE_NEARBY');
+      if (/\b(route|routes|path|createBrowserRouter|useRoutes|Route)\b/i.test(context)) signals.add('ROUTE_DECLARATION_NEARBY');
+      if (/\b(navigate|href|to)\b/i.test(context)) signals.add('NAVIGATION_REFERENCE_NEARBY');
+      offset += path.length;
+    }
+    const usageSignals = [...signals];
+    const classification = usageSignals.includes('REQUEST_CALLSITE_NEARBY')
+      ? 'POSSIBLE_REQUEST_CONTEXT'
+      : usageSignals.includes('ROUTE_DECLARATION_NEARBY')
+        ? 'POSSIBLE_FRONTEND_ROUTE_CONTEXT'
+        : usageSignals.includes('NAVIGATION_REFERENCE_NEARBY')
+          ? 'POSSIBLE_NAVIGATION_CONTEXT'
+          : 'UNKNOWN_CONTEXT';
+    return { path, occurrences, classification, usageSignals };
+  });
+}
+
 async function inspectAbpasClientScripts(html, pageUrl, fetchImpl) {
   const origin = new URL(ABPAS_URL).origin;
   const sources = [...String(html || '').matchAll(/<script\b([^>]*)>/gi)]
@@ -92,6 +118,7 @@ async function inspectAbpasClientScripts(html, pageUrl, fetchImpl) {
   const inspected = [];
   const routeCandidates = new Set();
   const requestCandidates = new Map();
+  const inspectedBundles = [];
   const dynamicRequestCallShapes = new Map();
 
   for (const source of sources) {
@@ -128,6 +155,7 @@ async function inspectAbpasClientScripts(html, pageUrl, fetchImpl) {
       }
       const bounded = await readBoundedPrefix(response, MAX_SCRIPT_BYTES);
       const bundle = bounded.text;
+      inspectedBundles.push(bundle);
       extractAbpasClientRouteCandidates(bundle).forEach(path => routeCandidates.add(path));
       extractAbpasRequestCandidates(bundle).forEach(item => requestCandidates.set(item.method + ' ' + item.path, item));
       extractAbpasDynamicRequestCallShapes(bundle).forEach(item => {
@@ -144,6 +172,7 @@ async function inspectAbpasClientScripts(html, pageUrl, fetchImpl) {
   return {
     inspectedScripts: inspected,
     routeCandidates: [...routeCandidates].slice(0, 40),
+    routeCandidateUsage: classifyAbpasRouteCandidateUsage(inspectedBundles.join('\\n')).slice(0, 40),
     requestCandidates: [...requestCandidates.values()].slice(0, 25),
     dynamicRequestCallShapes: [...dynamicRequestCallShapes.values()].slice(0, 12),
     note: 'Only bounded, same-origin public script assets were inspected. Candidate routes are clues, not confirmed APIs; no requests were sent to discovered routes.'

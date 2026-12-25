@@ -60,6 +60,20 @@ function fakeResponse({ status = 200, body = '', contentType = 'text/html; chars
   assert.deepStrictEqual(scriptDiagnostic.clientScriptDiagnostics.requestCandidates, [{ method: 'FETCH', path: '/api/layouts/public' }]);
   assert.strictEqual(scriptCalls.length, 2);
 
+  const routeContextHtml = '<html><head><title>ABPAS 3.0</title><script src="/assets/route-context.js"></script></head></html>';
+  const routeContextBundle = "const route = '/layout-update';";
+  const routeContext = await fetchAbpasPublicDiagnostic({
+    fetchImpl: async url => url === ABPAS_URL
+      ? fakeResponse({ body: routeContextHtml })
+      : fakeResponse({ body: routeContextBundle, contentType: 'application/javascript' })
+  });
+  assert.deepStrictEqual(routeContext.clientScriptDiagnostics.routeCandidateUsage, [{
+    path: '/layout-update',
+    occurrences: 1,
+    classification: 'POSSIBLE_FRONTEND_ROUTE_CONTEXT',
+    usageSignals: ['ROUTE_DECLARATION_NEARBY']
+  }]);
+
   const crossOriginScript = await fetchAbpasPublicDiagnostic({
     fetchImpl: async url => url === ABPAS_URL
       ? fakeResponse({ body: '<script src="https://cdn.example.com/app.js"></script>' })
@@ -94,5 +108,5 @@ function fakeResponse({ status = 200, body = '', contentType = 'text/html; chars
   const tooLarge = await fetchAbpasPublicDiagnostic({ fetchImpl: async () => fakeResponse({ body: 'x', headers: { 'content-length': String(2 * 1024 * 1024) } }) });
   assert.strictEqual(tooLarge.fetchStatus, 'RESPONSE_TOO_LARGE');
 
-  console.log('ABPAS public diagnostic tests: 10/10 PASS');
+  console.log('ABPAS public diagnostic tests: 11/11 PASS');
 })().catch(error => { console.error(error); process.exit(1); });
