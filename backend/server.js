@@ -12,6 +12,7 @@ const FRONTEND = path.join(ROOT, 'frontend');
 const { listSources, getSource, health: sourceHealth, readiness: sourceReadiness } = require('./source-registry');
 const { connectorStatus, connectorReadiness, runConnector } = require('./source-connectors');
 const { fetchAbpasPublicDiagnostic } = require('./abpas-public-diagnostic');
+const { fetchAbpasArcgisDataAudit } = require('./abpas-arcgis-data-audit');
 const { decisionIntelligence } = require('./decision-intelligence');
 const { buyerDecisionAssistant } = require('./buyer-decision-assistant');
 const { buildTransactionReadiness } = require('./transaction-readiness');
@@ -368,6 +369,26 @@ app.get('/api/public-diagnostics/abpas', async (req,res) => {
       .finally(() => { abpasDiagnosticInFlight = null; });
   }
   const result = await abpasDiagnosticInFlight;
+  res.json({ ...result, cached: false });
+});
+
+let abpasArcgisAuditCache = null;
+let abpasArcgisAuditInFlight = null;
+const ABPAS_ARCGIS_AUDIT_CACHE_MS = 5 * 60 * 1000;
+app.get('/api/public-diagnostics/abpas-arcgis-audit', async (req,res) => {
+  const now = Date.now();
+  if (abpasArcgisAuditCache && now - abpasArcgisAuditCache.cachedAt < ABPAS_ARCGIS_AUDIT_CACHE_MS) {
+    return res.json({ ...abpasArcgisAuditCache.result, cached: true });
+  }
+  if (!abpasArcgisAuditInFlight) {
+    abpasArcgisAuditInFlight = fetchAbpasArcgisDataAudit()
+      .then(result => {
+        abpasArcgisAuditCache = { result, cachedAt: Date.now() };
+        return result;
+      })
+      .finally(() => { abpasArcgisAuditInFlight = null; });
+  }
+  const result = await abpasArcgisAuditInFlight;
   res.json({ ...result, cached: false });
 });
 
