@@ -68,8 +68,31 @@ function fakeResponse({ status = 200, body = '', contentType = 'text/html; chars
   assert.strictEqual(crossOriginScript.clientScriptDiagnostics.inspectedScripts[0].status, 'CROSS_ORIGIN_SKIPPED');
   assert.deepStrictEqual(crossOriginScript.clientScriptDiagnostics.requestCandidates, []);
 
+
+  const prefixBytes = Buffer.alloc(512 * 1024 + 1024, 0x61);
+  let scriptCancelled = false;
+  const oversizedScript = await fetchAbpasPublicDiagnostic({
+    fetchImpl: async url => {
+      if (url === ABPAS_URL) return fakeResponse({ body: scriptHtml });
+      return {
+        ...fakeResponse({ body: '', contentType: 'application/javascript', headers: { 'content-length': String(prefixBytes.length) } }),
+        body: {
+          getReader: () => ({
+            read: async () => ({ done: false, value: prefixBytes }),
+            cancel: async () => { scriptCancelled = true; },
+            releaseLock: () => {}
+          })
+        }
+      };
+    }
+  });
+  assert.strictEqual(oversizedScript.clientScriptDiagnostics.inspectedScripts[0].status, 'INSPECTED_PREFIX');
+  assert.strictEqual(oversizedScript.clientScriptDiagnostics.inspectedScripts[0].bundleBytes, 512 * 1024);
+  assert.strictEqual(oversizedScript.clientScriptDiagnostics.inspectedScripts[0].truncated, true);
+  assert.strictEqual(scriptCancelled, true);
+
   const tooLarge = await fetchAbpasPublicDiagnostic({ fetchImpl: async () => fakeResponse({ body: 'x', headers: { 'content-length': String(2 * 1024 * 1024) } }) });
   assert.strictEqual(tooLarge.fetchStatus, 'RESPONSE_TOO_LARGE');
 
-  console.log('ABPAS public diagnostic tests: 9/9 PASS');
+  console.log('ABPAS public diagnostic tests: 10/10 PASS');
 })().catch(error => { console.error(error); process.exit(1); });
