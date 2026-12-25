@@ -41,6 +41,45 @@ async function readBoundedBody(response, maxBytes = MAX_HTML_BYTES) {
 }
 
 
+// Read at most maxBytes from a public script. Oversized bundles are inspected
+// as a prefix; the remainder is cancelled rather than downloaded.
+async function readBoundedPrefix(response, maxBytes = MAX_SCRIPT_BYTES) {
+  if (!response.body?.getReader) {
+    const text = await response.text();
+    const bytes = Buffer.from(text, 'utf8');
+    return { text: bytes.subarray(0, maxBytes).toString('utf8'), bytesRead: Math.min(bytes.length, maxBytes), truncated: bytes.length > maxBytes };
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  let truncated = false;
+  try {
+    while (total < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const remaining = maxBytes - total;
+      const part = value.byteLength > remaining ? value.subarray(0, remaining) : value;
+      if (part.byteLength) {
+        chunks.push(Buffer.from(part));
+        total += part.byteLength;
+      }
+      if (value.byteLength > remaining) {
+        truncated = true;
+        await reader.cancel();
+        break;
+      }
+    }
+    if (!truncated && total === maxBytes) {
+      truncated = true;
+      await reader.cancel();
+    }
+  } finally {
+    reader.releaseLock?.();
+  }
+  return { text: Buffer.concat(chunks, total).toString('utf8'), bytesRead: total, truncated };
+}
+
+
 async function inspectAbpasClientScripts(html, pageUrl, fetchImpl) {
   const origin = new URL(ABPAS_URL).origin;
   const sources = [...String(html || '').matchAll(/<script\b([^>]*)>/gi)]
@@ -87,14 +126,15 @@ async function inspectAbpasClientScripts(html, pageUrl, fetchImpl) {
         inspected.push({ path: assetUrl.pathname, status: 'NON_SCRIPT_RESPONSE', contentType });
         continue;
       }
-      const bundle = await readBoundedBody(response, MAX_SCRIPT_BYTES);
+      const bounded = await readBoundedPrefix(response, MAX_SCRIPT_BYTES);
+      const bundle = bounded.text;
       extractAbpasClientRouteCandidates(bundle).forEach(path => routeCandidates.add(path));
       extractAbpasRequestCandidates(bundle).forEach(item => requestCandidates.set(item.method + ' ' + item.path, item));
       extractAbpasDynamicRequestCallShapes(bundle).forEach(item => {
         const key = item.method + ' ' + item.argumentKind;
         dynamicRequestCallShapes.set(key, { ...item, count: (dynamicRequestCallShapes.get(key)?.count || 0) + item.count });
       });
-      inspected.push({ path: assetUrl.pathname, status: 'INSPECTED', httpStatus: response.status, contentType, bundleBytes: Buffer.byteLength(bundle, 'utf8') });
+      inspected.push({ path: assetUrl.pathname, status: bounded.truncated ? 'INSPECTED_PREFIX' : 'INSPECTED', httpStatus: response.status, contentType, bundleBytes: bounded.bytesRead, truncated: bounded.truncated });
     } catch (error) {
       const reason = String(error?.message || 'UNKNOWN_ERROR');
       inspected.push({ path: assetUrl?.pathname || null, status: reason === 'ABPAS_RESPONSE_TOO_LARGE' ? 'SCRIPT_TOO_LARGE' : reason === 'TimeoutError' || reason === 'ABORT_ERR' ? 'TIMEOUT' : 'FETCH_FAILED' });
@@ -184,4 +224,4 @@ async function fetchAbpasPublicDiagnostic({ fetchImpl = globalThis.fetch, now = 
   }
 }
 
-module.exports = { ABPAS_URL, MAX_HTML_BYTES, MAX_SCRIPT_BYTES, MAX_SCRIPT_FETCHES, readBoundedBody, inspectAbpasClientScripts, fetchAbpasPublicDiagnostic };
+module.exports = { ABPAS_URL, MAX_HTML_BYTES, MAX_SCRIPT_BYTES, MAX_SCRIPT_FETCHES, readBoundedBody, readBoundedPrefix, inspectAbpasClientScripts, fetchAbpasPublicDiagnostic };
