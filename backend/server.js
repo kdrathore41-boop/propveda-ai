@@ -11,6 +11,7 @@ const DATA = path.join(ROOT, 'data');
 const FRONTEND = path.join(ROOT, 'frontend');
 const { listSources, getSource, health: sourceHealth, readiness: sourceReadiness } = require('./source-registry');
 const { connectorStatus, connectorReadiness, runConnector } = require('./source-connectors');
+const { fetchAbpasPublicDiagnostic } = require('./abpas-public-diagnostic');
 const { decisionIntelligence } = require('./decision-intelligence');
 const { buyerDecisionAssistant } = require('./buyer-decision-assistant');
 const { buildTransactionReadiness } = require('./transaction-readiness');
@@ -349,6 +350,26 @@ function sortDiscovery(rows, sort='relevant') {
   if(sort==='evidence') return copy.sort((a,b)=>(b.reasons.find(x=>x.factor==='EVIDENCE')?.count||0)-(a.reasons.find(x=>x.factor==='EVIDENCE')?.count||0));
   return copy.sort((a,b)=>({STRONG_FIT:3,PARTIAL_FIT:2,LOW_FIT:1}[b.fit]||0)-({STRONG_FIT:3,PARTIAL_FIT:2,LOW_FIT:1}[a.fit]||0));
 }
+
+let abpasDiagnosticCache = null;
+let abpasDiagnosticInFlight = null;
+const ABPAS_DIAGNOSTIC_CACHE_MS = 5 * 60 * 1000;
+app.get('/api/public-diagnostics/abpas', async (req,res) => {
+  const now = Date.now();
+  if (abpasDiagnosticCache && now - abpasDiagnosticCache.cachedAt < ABPAS_DIAGNOSTIC_CACHE_MS) {
+    return res.json({ ...abpasDiagnosticCache.result, cached: true });
+  }
+  if (!abpasDiagnosticInFlight) {
+    abpasDiagnosticInFlight = fetchAbpasPublicDiagnostic()
+      .then(result => {
+        abpasDiagnosticCache = { result, cachedAt: Date.now() };
+        return result;
+      })
+      .finally(() => { abpasDiagnosticInFlight = null; });
+  }
+  const result = await abpasDiagnosticInFlight;
+  res.json({ ...result, cached: false });
+});
 
 app.get('/api/health', (req, res) => res.json({ ok: true, service: 'PropVeda AI MVP', version: '1.4.1', modules: ['property_identity','evidence_graph','verification','risk_decision','document_intelligence','gis','reports','crm','consent','automation','source_registry','evidence_ingestion','report_versioning','source_connectors','property_intelligence','decision_intelligence','buyer_decision_assistant','transaction_readiness','portfolio_intelligence','scenario_intelligence','evidence_graph_visualizer','evidence_watchtower','decision_reassessment','action_orchestration','property_timeline','evidence_snapshot_engine','evidence_provenance_chain','verification_case_workspace'] }));
 app.get('/api/sources', (req,res) => res.json({ generatedAt:new Date().toISOString(), sources:listSources() }));
