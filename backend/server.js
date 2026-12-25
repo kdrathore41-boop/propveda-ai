@@ -407,7 +407,7 @@ app.post('/api/public-data/abpas-property-profile', async (req,res) => {
   const colony=String(body.colony||'').trim();
   const plotno=String(body.plotno||'').trim();
   const wardno=String(body.wardno||'').trim();
-  if(!['BARELA','KATANGI'].includes(area)||!/^\\d+$/.test(objectId)||!colony||!plotno) {
+  if(!['BARELA','KATANGI'].includes(area)||!/^\d+$/.test(objectId)||!colony||!plotno) {
     return res.status(400).json({error:'Valid area, objectId, colony and plotno are required'});
   }
   const result=await searchAbpasArcgisProperties({area,colony,plotno,wardno:wardno||undefined,page:1});
