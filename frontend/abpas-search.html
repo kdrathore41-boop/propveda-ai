@@ -22,7 +22,7 @@ function renderRecord(r){
  const fields=[['Colony',r.colony],['Plot No.',r.plotno],['Ward',r.wardno],['Plot Area (sqft)',r.plotarea_sqft],['Plot Area (sqm)',r.plotarea],['Width × Depth',r.plotwidth&&r.plotdepth?String(r.plotwidth)+' × '+String(r.plotdepth):null],['Land Use',r.landusename],['Sub Use',r.landsubusename],['Colony Type',r.colonytype],['Sanction No.',r.sanctionno],['Signed Date',r.signeddate],['Built-up Area (sqft)',r.builtuparea_sqft],['Floors',r.nooffloors],['Building Height',r.buildingheight],['Front Margin',r.frontmos],['Rear Margin',r.rearmos],['Side Margins',String(r.side1mos??'—')+' / '+String(r.side2mos??'—')]];
  let html='<article class="record"><div class="row"><b>'+esc(r.colony)+' · Plot '+esc(r.plotno)+'</b><span class="status">Record #'+esc(r.objectid)+'</span></div><div class="metrics">';
  html+=fields.filter(f=>f[1]!=null&&f[1]!==''&&f[1]!=='—').map(f=>'<div class="metric"><span class="muted">'+esc(f[0])+'</span><b>'+esc(f[1])+'</b></div>').join('');
- html+='</div>'+(mismatch?'<div class="warning"><b>Data consistency warning:</b> दर्ज plot area ('+esc(a)+' sqm) और width × depth से निकला area ('+esc(derived.toFixed(2))+' sqm) मेल नहीं खाते। मूल रिकॉर्ड की आधिकारिक पुष्टि आवश्यक है।</div>':'')+'<div class="actions"><button type="button" class="secondary" onclick="importAbpasRecord(\''+esc(r.objectid)+'\')">＋ Add to Property Intelligence</button></div></article>';return html;
+ html+='</div>'+(mismatch?'<div class="warning"><b>Data consistency warning:</b> दर्ज plot area ('+esc(a)+' sqm) और width × depth से निकला area ('+esc(derived.toFixed(2))+' sqm) मेल नहीं खाते। मूल रिकॉर्ड की आधिकारिक पुष्टि आवश्यक है।</div>':'')+'<div class="actions"><button type="button" class="secondary" data-import-object-id="'+esc(r.objectid)+'">＋ Add to Property Intelligence</button></div></article>';return html;
 }
 async function search(page){
  const params=new URLSearchParams({area:el('area').value,page:String(page)});
@@ -50,6 +50,7 @@ async function importAbpasRecord(objectId){
  }catch(error){el('importStatus').textContent='Import नहीं हुआ: '+error.message;}
 }
 
+el('results').addEventListener('click',event=>{const button=event.target.closest('button[data-import-object-id]');if(button)importAbpasRecord(button.dataset.importObjectId);});
 el('search').addEventListener('click',()=>search(1));el('next').addEventListener('click',()=>search(currentPage+1));el('prev').addEventListener('click',()=>search(currentPage-1));
 el('clear').addEventListener('click',()=>{el('area').value='BARELA';['colony','plotno','wardno'].forEach(k=>el(k).value='');el('error').textContent='';el('summary').textContent='अभी खोज नहीं हुई';el('results').textContent='ऊपर filters भरकर Search Records दबाएँ।';el('pageLabel').textContent='Page —';el('prev').disabled=true;el('next').disabled=true;currentPage=1;});
 </script></body></html>
