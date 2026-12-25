@@ -56,7 +56,7 @@ function fakeResponse({ status = 200, body = '', contentType = 'text/html; chars
     }
   });
   assert.strictEqual(scriptDiagnostic.fetchStatus, 'HTML_UNRECOGNIZED');
-  assert.deepStrictEqual(scriptDiagnostic.clientScriptDiagnostics.routeCandidates, ['/api/layout/search']);
+  assert.deepStrictEqual(scriptDiagnostic.clientScriptDiagnostics.routeCandidates, ['/api/layout/search', '/api/layouts/public']);
   assert.deepStrictEqual(scriptDiagnostic.clientScriptDiagnostics.requestCandidates, [{ method: 'FETCH', path: '/api/layouts/public' }]);
   assert.strictEqual(scriptCalls.length, 2);
 
