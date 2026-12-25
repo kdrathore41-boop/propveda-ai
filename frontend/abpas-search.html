@@ -32,6 +32,7 @@ async function search(page){
  try{const response=await fetch('/api/public-data/abpas-search?'+params.toString(),{headers:{accept:'application/json'}});const data=await response.json();if(!response.ok||!data.ok)throw new Error(data.errorCode||'Search failed');
  currentPage=data.page;lastRecords=data.records||[];el('summary').textContent=data.count+' records · '+data.area;el('pageLabel').textContent='Page '+data.page+' / max 20';el('prev').disabled=currentPage<=1;el('next').disabled=!data.hasMore||currentPage>=20;
  el('results').innerHTML=data.records.length?data.records.map(renderRecord).join(''):'<div class="muted">इस filter पर कोई रिकॉर्ड नहीं मिला।</div>';
+ el('results').querySelectorAll('button[data-import-object-id]').forEach(button=>{button.addEventListener('click',()=>{el('importStatus').textContent='Import बटन क्लिक हुआ — अनुरोध शुरू हो रहा है…';importAbpasRecord(button.dataset.importObjectId);});});
  if(data.pageLimitReached)el('error').textContent='सुरक्षा सीमा: अधिकतम 20 pages (500 records) तक खोज उपलब्ध है।';
  }catch(e){el('results').textContent='रिकॉर्ड लोड नहीं हो सके।';el('error').textContent='त्रुटि: '+e.message;el('prev').disabled=true;el('next').disabled=true;}finally{el('search').disabled=false;}
 }
