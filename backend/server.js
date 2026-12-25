@@ -399,6 +399,54 @@ app.get('/api/public-data/abpas-search', async (req,res) => {
   res.json(result);
 });
 
+// Import one exact public ABPAS record into a separate Property Profile and link its source evidence.
+app.post('/api/public-data/abpas-property-profile', async (req,res) => {
+  const body=req.body||{};
+  const area=String(body.area||'').trim().toUpperCase();
+  const objectId=String(body.objectId||'').trim();
+  const colony=String(body.colony||'').trim();
+  const plotno=String(body.plotno||'').trim();
+  const wardno=String(body.wardno||'').trim();
+  if(!['BARELA','KATANGI'].includes(area)||!/^\\d+$/.test(objectId)||!colony||!plotno) {
+    return res.status(400).json({error:'Valid area, objectId, colony and plotno are required'});
+  }
+  const result=await searchAbpasArcgisProperties({area,colony,plotno,wardno:wardno||undefined,page:1});
+  if(!result.ok) return res.status(502).json({error:'ABPAS source lookup failed',sourceResult:result});
+  const matches=result.records.filter(x=>String(x.objectid)===objectId&&String(x.plotno||'').trim().toUpperCase()===plotno.toUpperCase());
+  if(matches.length!==1) return res.status(409).json({error:'The exact ABPAS record could not be uniquely confirmed. No profile was created.',matchedRecords:matches.length});
+  const record=matches[0], properties=read('properties'), evidenceRows=read('evidence');
+  const existing=properties.find(p=>p.sourceKey==='MP_ABPAS_ARCGIS'&&String(p.sourceRecordId)===objectId);
+  if(existing) return res.status(409).json({error:'This ABPAS record is already imported.',propertyId:existing.id,property:publicPropertyView(existing)});
+  const now=new Date().toISOString();
+  const name=String(record.colony||colony)+' · Plot '+String(record.plotno||plotno);
+  const property={
+    id:id('prop'),propertyId:'NX-ABPAS-'+objectId,name,
+    location:String(record.colony||colony)+', '+(area==='KATANGI'?'Katangi':'Barela')+', Jabalpur, Madhya Pradesh',
+    district:'Jabalpur',tehsil:area==='KATANGI'?'Katangi':'Jabalpur',
+    khasra:'',project:String(record.colony||colony),developer:'',
+    propertyType:'PLOT',
+    ...(Number.isFinite(Number(record.plotarea_sqft))?{size:Number(record.plotarea_sqft)}:{}),
+    inventoryStatus:'ACTIVE',recordType:'PUBLIC_RECORD_REFERENCE',
+    sourceKey:'MP_ABPAS_ARCGIS',sourceRecordId:objectId,
+    abpasRecord:record,createdAt:now,updatedAt:now
+  };
+  const observation='ABPAS public planning-table record: Area='+area+', Colony='+String(record.colony||'')+', Plot='+String(record.plotno||'')+', Ward='+String(record.wardno||'')+', Plot Area='+String(record.plotarea??'')+' sqm ('+String(record.plotarea_sqft??'')+' sqft), Width='+String(record.plotwidth??'')+' m, Depth='+String(record.plotdepth??'')+' m, Land Use='+String(record.landusename||'')+', Sub Use='+String(record.landsubusename||'')+', Sanction No='+String(record.sanctionno||'')+', Signed Date='+String(record.signeddate||'')+'.';
+  const evidence={
+    id:id('ev'),propertyId:property.id,dimension:'PLANNING',observation,
+    source:'Madhya Pradesh ABPAS public planning table',sourceKey:'MP_ABPAS_ARCGIS',
+    reference:'https://urbangis.mp.gov.in/server/rest/services/temp_n/abpas_property_mview/FeatureServer/2/query#objectid='+objectId,
+    observedAt:result.checkedAt||now,status:'NOT_CHECKED',confidence:'MEDIUM',
+    verificationMethod:'READ_ONLY_PUBLIC_ARCGIS_QUERY',
+    rawEvidenceRef:JSON.stringify(record),
+    notes:'Imported public planning-table observation. Exact plot identity, current approval, title and ownership require independent verification. NO EVIDENCE ≠ NEGATIVE EVIDENCE.',
+    createdAt:now
+  };
+  properties.push(property);evidenceRows.push(evidence);
+  write('properties',properties);write('evidence',evidenceRows);
+  audit('ABPAS_PUBLIC_RECORD_IMPORTED',property.id,{sourceKey:'MP_ABPAS_ARCGIS',objectId,area,plotno});
+  res.status(201).json({ok:true,property:publicPropertyView(property),propertyId:property.id,sourceRecordId:objectId,evidenceId:evidence.id,status:'NOT_CHECKED',message:'ABPAS record imported as a separate Property Profile and linked to PLANNING evidence.'});
+});
+
 app.get('/api/health', (req, res) => res.json({ ok: true, service: 'PropVeda AI MVP', version: '1.4.1', modules: ['property_identity','evidence_graph','verification','risk_decision','document_intelligence','gis','reports','crm','consent','automation','source_registry','evidence_ingestion','report_versioning','source_connectors','property_intelligence','decision_intelligence','buyer_decision_assistant','transaction_readiness','portfolio_intelligence','scenario_intelligence','evidence_graph_visualizer','evidence_watchtower','decision_reassessment','action_orchestration','property_timeline','evidence_snapshot_engine','evidence_provenance_chain','verification_case_workspace'] }));
 app.get('/api/sources', (req,res) => res.json({ generatedAt:new Date().toISOString(), sources:listSources() }));
 app.get('/api/sources/health', (req,res) => res.json({ generatedAt:new Date().toISOString(), sources:sourceHealth() }));
