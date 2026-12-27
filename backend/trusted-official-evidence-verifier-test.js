@@ -23,7 +23,12 @@ const mapping = {
 };
 
 function fixture(overrides = {}) {
-  const recordPayload = { villageCode: 'TEST-V', officialName: 'Synthetic Village' };
+  const recordPayload = {
+    districtLgdCode: mapping.districtLgdCode,
+    tehsilLgdCode: mapping.tehsilLgdCode,
+    villageLgdCode: mapping.villageLgdCode,
+    officialName: mapping.officialName
+  };
   return {
     sourceKey: 'TEST_GOV_SOURCE',
     sourceAuthority: source.authority,
@@ -85,6 +90,22 @@ function run() {
     'authority mismatch must fail');
   pass(trusted(fixture({ recordFingerprint: '0'.repeat(64) }), mapping) === false,
     'payload fingerprint mismatch must fail');
+
+  pass(trusted(fixture({ recordPayload: {
+    districtLgdCode: 'OTHER-D', tehsilLgdCode: 'TEST-T', villageLgdCode: 'TEST-V', officialName: 'Synthetic Village'
+  } }), mapping) === false, 'district LGD mismatch must fail');
+  pass(trusted(fixture({ recordPayload: {
+    districtLgdCode: 'TEST-D', tehsilLgdCode: 'OTHER-T', villageLgdCode: 'TEST-V', officialName: 'Synthetic Village'
+  } }), mapping) === false, 'tehsil LGD mismatch must fail');
+  pass(trusted(fixture({ recordPayload: {
+    districtLgdCode: 'TEST-D', tehsilLgdCode: 'TEST-T', villageLgdCode: 'OTHER-V', officialName: 'Synthetic Village'
+  } }), mapping) === false, 'village LGD mismatch must fail');
+  pass(trusted(fixture({ recordPayload: {
+    districtLgdCode: 'TEST-D', tehsilLgdCode: 'TEST-T', villageLgdCode: 'TEST-V', officialName: 'Different Village'
+  } }), mapping) === false, 'official village name mismatch must fail');
+  pass(trusted(fixture({ recordPayload: {
+    districtLgdCode: 'TEST-D', tehsilLgdCode: 'TEST-T', villageLgdCode: 'TEST-V', officialName: '  SYNTHETIC VILLAGE  '
+  } }), mapping) === true, 'normalized official name match should pass');
   pass(trusted(fixture({ reviewAttestation: null }), mapping) === false,
     'missing review attestation must fail');
   pass(trusted(fixture(), mapping) === true, 'review callback true is required for success');
