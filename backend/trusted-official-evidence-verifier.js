@@ -20,10 +20,29 @@ function normalizeOfficialName(value) {
 }
 
 function recordMatchesMapping(recordPayload, mapping) {
-  if (!recordPayload || typeof recordPayload !== 'object' || Array.isArray(recordPayload)) return false;
+  const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (!isRecord(recordPayload) || !isRecord(mapping)) return false;
+
   const fields = ['districtLgdCode', 'tehsilLgdCode', 'villageLgdCode'];
-  if (fields.some(key => String(recordPayload[key] ?? '').trim() !== String(mapping[key] ?? '').trim())) return false;
-  return normalizeOfficialName(recordPayload.officialName) === normalizeOfficialName(mapping.officialName);
+  for (const key of fields) {
+    const recordValue = recordPayload[key];
+    const mappingValue = mapping[key];
+    const validCode = value =>
+      (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) &&
+      String(value).trim().length > 0;
+
+    // Empty, missing, or malformed identifiers must never match each other.
+    if (!validCode(recordValue) || !validCode(mappingValue)) return false;
+    if (String(recordValue).trim() !== String(mappingValue).trim()) return false;
+  }
+
+  if (typeof recordPayload.officialName !== 'string' ||
+      typeof mapping.officialName !== 'string') return false;
+  const recordName = normalizeOfficialName(recordPayload.officialName);
+  const mappingName = normalizeOfficialName(mapping.officialName);
+  if (!recordName || !mappingName) return false;
+
+  return recordName === mappingName;
 }
 
 function isValidIsoDate(value) {
