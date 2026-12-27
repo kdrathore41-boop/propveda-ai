@@ -1,5 +1,7 @@
 'use strict';
 
+const crypto = require('crypto');
+
 class SupabaseLeadStore {
   constructor({ url = process.env.SUPABASE_URL, serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY, fetchImpl = global.fetch } = {}) {
     this.url = String(url || '').replace(/\/+$/, '');
@@ -168,6 +170,28 @@ class SupabaseLeadStore {
     });
     // PostgREST returns only rows actually inserted when duplicates are ignored.
     return Array.isArray(inserted) ? inserted.map(row => row.dedupe_key).filter(Boolean) : [];
+  }
+
+  async appendNarmadaAuditEvent(action, entityId, details = {}) {
+    if (!action || !entityId || !details || typeof details !== 'object' || Array.isArray(details)) {
+      throw new Error('A valid Narmada X audit event is required.');
+    }
+    const event = {
+      event_id: crypto.randomUUID(),
+      action: String(action).slice(0, 120),
+      entity_id: String(entityId).slice(0, 200),
+      details,
+      created_at: new Date().toISOString()
+    };
+    const inserted = await this.request('narmada_x_audit_events', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(event)
+    });
+    if (!Array.isArray(inserted) || inserted.length !== 1 || inserted[0].event_id !== event.event_id) {
+      throw new Error('Narmada X audit event was not durably acknowledged.');
+    }
+    return { eventId: event.event_id, createdAt: event.created_at };
   }
 
   async importLegacyIfEmpty(leads, visits) {
