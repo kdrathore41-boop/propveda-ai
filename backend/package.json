@@ -5,13 +5,14 @@
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
-    "smoke": "node smoke-test.js && node abpas-public-diagnostic-test.js && node scheme-evidence-graph-test.js && node decision-gate-test.js && node api-security-test.js && node dashboard-admin-auth-test.js && node mortgage-closure-readiness-test.js && node site-visit-test.js && node supabase-lead-store-test.js && node whatsapp-lead-intake-test.js && node abpas-arcgis-data-audit-test.js && node abpas-property-search-test.js"
+    "smoke": "node smoke-test.js && node document-intelligence-test.js && node abpas-public-diagnostic-test.js && node scheme-evidence-graph-test.js && node decision-gate-test.js && node api-security-test.js && node dashboard-admin-auth-test.js && node mortgage-closure-readiness-test.js && node site-visit-test.js && node supabase-lead-store-test.js && node whatsapp-lead-intake-test.js && node abpas-arcgis-data-audit-test.js && node abpas-property-search-test.js"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
+    "cors": "^2.8.5",
     "express": "^4.21.2",
-    "cors": "^2.8.5"
+    "multer": "^2.0.2"
   }
 }
