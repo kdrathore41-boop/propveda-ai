@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('assert');
-const { resolveVillageIdentity, validateMapping, normalizeName } = require('./village-identity-registry');
+const { resolveVillageIdentity, validateMapping, validateRegistryHierarchy, normalizeName } = require('./village-identity-registry');
 
 // Synthetic fixture only: not a government record and not proof of a real village mapping.
 const official = {
@@ -32,6 +32,26 @@ const official = {
 const trustedTestVerifier = evidence => evidence.sourceReference === 'TEST-REPORT-001';
 
 const checks = [];
+checks.push(['same tehsil LGD code under different districts is a hierarchy conflict', validateRegistryHierarchy([
+  { districtLgdCode: '411', tehsilLgdCode: '7024', districtName: 'District A', tehsilName: 'Tehsil X' },
+  { districtLgdCode: '412', tehsilLgdCode: '7024', districtName: 'District B', tehsilName: 'Tehsil X' }
+]).reason === 'TEHSIL_LGD_CODE_HIERARCHY_COLLISION']);
+checks.push(['same district LGD code with different district names is a conflict', validateRegistryHierarchy([
+  { districtLgdCode: '411', tehsilLgdCode: '7024', districtName: 'District A' },
+  { districtLgdCode: '411', tehsilLgdCode: '7025', districtName: 'District B' }
+]).reason === 'DISTRICT_LGD_CODE_NAME_COLLISION']);
+checks.push(['non-numeric administrative LGD code is rejected', validateRegistryHierarchy([
+  { districtLgdCode: 'DIST-411', tehsilLgdCode: '7024' }
+]).reason === 'INVALID_ADMINISTRATIVE_LGD_CODE']);
+checks.push(['same district and tehsil hierarchy remains valid', validateRegistryHierarchy([
+  { districtLgdCode: '411', tehsilLgdCode: '7024', districtName: 'District A', tehsilName: 'Tehsil X' },
+  { districtLgdCode: '411', tehsilLgdCode: '7025', districtName: 'District A', tehsilName: 'Tehsil Y' }
+]).valid === true);
+checks.push(['resolver blocks registry-wide tehsil hierarchy collision', resolveVillageIdentity(
+  { villageName: 'Baitla' },
+  [official, { ...official, districtLgdCode: '412' }],
+  { isTrustedOfficialEvidence: trustedTestVerifier }
+).reason === 'TEHSIL_LGD_CODE_HIERARCHY_COLLISION');
 checks.push(['normalizes spacing and case', normalizeName('  BAITLA   Village ') === 'baitla village']);
 checks.push(['trims spaces left by punctuation normalization', normalizeName(' (Baitla) ') === 'baitla']);
 checks.push(['complete metadata alone cannot verify', validateMapping(official).status === 'CANDIDATE']);
