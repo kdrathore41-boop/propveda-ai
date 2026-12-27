@@ -32,6 +32,7 @@ const { SupabaseLeadStore } = require('./supabase-lead-store');
 const { createWhatsAppWebhookRouter } = require('./whatsapp-webhook');
 const legalIntelligenceRouter = require('./legal-intelligence-routes');
 const { createDocumentAnalysisRouter } = require('./document-intelligence');
+const { createNarmadaXReviewRouter } = require('./narmada-x-review-routes');
 const files = {
   properties: path.join(DATA, 'properties.json'),
   evidence: path.join(DATA, 'evidence.json'),
@@ -74,6 +75,7 @@ app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));
 app.use('/api', createDocumentAnalysisRouter());
 app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter({ eventStore: new SupabaseLeadStore(), onLeadReady: createWhatsAppLeadFromIntake, onOptOut: withdrawWhatsAppConsent }));
 app.use('/api/legal-intelligence', legalIntelligenceRouter);
+app.use('/api/narmada-x/review', createNarmadaXReviewRouter({ appendAudit: audit }));
 app.use(express.static(FRONTEND));
 
 function read(name) { return JSON.parse(fs.readFileSync(files[name], 'utf8')); }
@@ -449,7 +451,7 @@ app.post('/api/public-data/abpas-property-profile', async (req,res) => {
   res.status(201).json({ok:true,property:publicPropertyView(property),propertyId:property.id,sourceRecordId:objectId,evidenceId:evidence.id,status:'NOT_CHECKED',message:'ABPAS record imported as a separate Property Profile and linked to PLANNING evidence.'});
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, service: 'PropVeda AI MVP', version: '1.4.1', modules: ['property_identity','evidence_graph','verification','risk_decision','document_intelligence','gis','reports','crm','consent','automation','source_registry','evidence_ingestion','report_versioning','source_connectors','property_intelligence','decision_intelligence','buyer_decision_assistant','transaction_readiness','portfolio_intelligence','scenario_intelligence','evidence_graph_visualizer','evidence_watchtower','decision_reassessment','action_orchestration','property_timeline','evidence_snapshot_engine','evidence_provenance_chain','verification_case_workspace'] }));
+app.get('/api/health', (req, res) => res.json({ ok: true, service: 'PropVeda AI MVP', version: '1.4.1', modules: ['property_identity','evidence_graph','verification','risk_decision','document_intelligence','gis','reports','crm','consent','automation','source_registry','evidence_ingestion','report_versioning','source_connectors','property_intelligence','decision_intelligence','buyer_decision_assistant','transaction_readiness','portfolio_intelligence','scenario_intelligence','evidence_graph_visualizer','evidence_watchtower','decision_reassessment','action_orchestration','property_timeline','evidence_snapshot_engine','evidence_provenance_chain','verification_case_workspace','narmada_x_village_identity_review'] }));
 app.get('/api/sources', (req,res) => res.json({ generatedAt:new Date().toISOString(), sources:listSources() }));
 app.get('/api/sources/health', (req,res) => res.json({ generatedAt:new Date().toISOString(), sources:sourceHealth() }));
 app.get('/api/readiness', (req,res) => res.json({ ...connectorReadiness(), service:'PropVeda AI MVP', version:'1.4.1', sourceRegistry:sourceReadiness(), environment:{ node:process.version, corsConfigured:Boolean(process.env.CORS_ORIGIN), port:Number(PORT) }, runtimeDependencies:{ express:true, cors:true }, productionNote:'Dependency installation and live runtime verification must be completed in the deployment environment.' }));
