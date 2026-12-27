@@ -82,6 +82,52 @@ function run() {
     'missing review attestation must fail');
   pass(trusted(fixture(), mapping) === true, 'review callback true is required for success');
 
+  const earlierReview = fixture({
+    retrievedAt: new Date(Date.parse(now) - 60 * 1000).toISOString(),
+    reviewAttestation: {
+      reviewerId: 'synthetic-reviewer',
+      reviewedAt: new Date(Date.parse(now) - 120 * 1000).toISOString(),
+      policyVersion: 'test-policy-v1',
+      signature: 'synthetic-test-signature'
+    }
+  });
+  pass(trusted(earlierReview, mapping) === false,
+    'review signed before evidence retrieval must fail');
+
+  const futureReview = fixture({
+    reviewAttestation: {
+      reviewerId: 'synthetic-reviewer',
+      reviewedAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      policyVersion: 'test-policy-v1',
+      signature: 'synthetic-test-signature'
+    }
+  });
+  pass(trusted(futureReview, mapping) === false,
+    'future-dated reviewer signature must fail');
+
+  const malformedReviewTime = fixture({
+    reviewAttestation: {
+      reviewerId: 'synthetic-reviewer',
+      reviewedAt: 'not-a-date',
+      policyVersion: 'test-policy-v1',
+      signature: 'synthetic-test-signature'
+    }
+  });
+  pass(trusted(malformedReviewTime, mapping) === false,
+    'malformed reviewer timestamp must fail');
+
+  const futureReport = fixture({
+    reportDate: new Date(Date.parse(now) + 60 * 60 * 1000).toISOString()
+  });
+  pass(trusted(futureReport, mapping) === false,
+    'report date materially after retrieval must fail');
+
+  const futureRetrieval = fixture({
+    retrievedAt: new Date(Date.now() + 60 * 60 * 1000).toISOString()
+  });
+  pass(trusted(futureRetrieval, mapping) === false,
+    'future-dated evidence retrieval must fail');
+
   const rejectedReview = createTrustedOfficialEvidenceVerifier({
     sourceRegistry: [source],
     trustedSourcePolicies: [policy],
