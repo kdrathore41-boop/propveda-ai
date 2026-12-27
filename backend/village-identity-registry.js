@@ -5,13 +5,14 @@ const OFFICIAL_SOURCE_TYPES = new Set(['GOVERNMENT_OFFICIAL', 'GOVERNMENT_LGD_EX
 function normalizeName(value) {
   return String(value || '')
     .normalize('NFKC')
-    .trim()
     .toLocaleLowerCase('en-IN')
     .replace(/[.()]/g, ' ')
-    .replace(/\s+/g, ' ');
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function hasOfficialEvidence(evidence = {}) {
+  const verification = evidence.verification || {};
   return Boolean(
     OFFICIAL_SOURCE_TYPES.has(evidence.sourceType) &&
     evidence.sourceAuthority &&
@@ -19,7 +20,12 @@ function hasOfficialEvidence(evidence = {}) {
     evidence.sourceUrl &&
     /^https:\/\//i.test(evidence.sourceUrl) &&
     evidence.reportDate &&
-    evidence.retrievedAt
+    evidence.retrievedAt &&
+    verification.status === 'CONFIRMED' &&
+    verification.method === 'MANUAL_SOURCE_REVIEW' &&
+    verification.verifiedBy &&
+    verification.verifiedAt &&
+    verification.verificationReference
   );
 }
 
@@ -28,9 +34,9 @@ function validateMapping(mapping = {}) {
   const missing = required.filter(key => !String(mapping[key] || '').trim());
   if (missing.length) return { valid: false, status: 'CANDIDATE', reason: 'MAPPING_FIELDS_MISSING', missing };
   if (!hasOfficialEvidence(mapping.evidence)) {
-    return { valid: false, status: 'CANDIDATE', reason: 'OFFICIAL_EVIDENCE_INCOMPLETE', missingEvidence: true };
+    return { valid: false, status: 'CANDIDATE', reason: 'SOURCE_REVIEW_ATTESTATION_REQUIRED', missingEvidence: true };
   }
-  return { valid: true, status: 'VERIFIED', reason: 'OFFICIAL_EVIDENCE_COMPLETE' };
+  return { valid: true, status: 'VERIFIED', reason: 'OFFICIAL_SOURCE_AND_REVIEW_ATTESTATION_COMPLETE' };
 }
 
 function resolveVillageIdentity(input = {}, mappings = []) {
