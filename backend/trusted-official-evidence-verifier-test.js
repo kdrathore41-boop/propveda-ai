@@ -29,7 +29,7 @@ function fixture(overrides = {}) {
     villageLgdCode: mapping.villageLgdCode,
     officialName: mapping.officialName
   };
-  return {
+  const evidence = {
     sourceKey: 'TEST_GOV_SOURCE',
     sourceAuthority: source.authority,
     sourceReference: 'SYNTHETIC-REF-001',
@@ -46,6 +46,10 @@ function fixture(overrides = {}) {
     },
     ...overrides
   };
+  if (overrides.recordPayload && !Object.prototype.hasOwnProperty.call(overrides, 'recordFingerprint')) {
+    evidence.recordFingerprint = fingerprint(evidence.recordPayload);
+  }
+  return evidence;
 }
 
 function run() {
