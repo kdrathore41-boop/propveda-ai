@@ -14,6 +14,18 @@ function parseHttpsUrl(value) {
   }
 }
 
+function normalizeOfficialName(value) {
+  return String(value || '').normalize('NFKC').toLocaleLowerCase('en-IN')
+    .replace(/[.()]/g, ' ').replace(/\\s+/g, ' ').trim();
+}
+
+function recordMatchesMapping(recordPayload, mapping) {
+  if (!recordPayload || typeof recordPayload !== 'object' || Array.isArray(recordPayload)) return false;
+  const fields = ['districtLgdCode', 'tehsilLgdCode', 'villageLgdCode'];
+  if (fields.some(key => String(recordPayload[key] ?? '').trim() !== String(mapping[key] ?? '').trim())) return false;
+  return normalizeOfficialName(recordPayload.officialName) === normalizeOfficialName(mapping.officialName);
+}
+
 function isValidIsoDate(value) {
   if (!value || typeof value !== 'string') return false;
   const time = Date.parse(value);
@@ -67,7 +79,7 @@ function createTrustedOfficialEvidenceVerifier({
       // A source report cannot be dated after the moment it was retrieved.
       if (reportDateMs > retrievedAtMs) return false;
 
-      if (!evidence.recordPayload || typeof evidence.recordPayload !== 'object') return false;
+      if (!recordMatchesMapping(evidence.recordPayload, mapping)) return false;
       const actualFingerprint = fingerprint(evidence.recordPayload);
       if (evidence.recordFingerprint !== actualFingerprint) return false;
 
@@ -91,5 +103,6 @@ function createTrustedOfficialEvidenceVerifier({
 module.exports = {
   parseHttpsUrl,
   isValidIsoDate,
+  recordMatchesMapping,
   createTrustedOfficialEvidenceVerifier
 };
