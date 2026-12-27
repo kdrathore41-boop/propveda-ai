@@ -53,7 +53,50 @@ function validateMapping(mapping = {}, options = {}) {
   return { valid: true, status: 'VERIFIED', reason: 'TRUSTED_SOURCE_VERIFIER_CONFIRMED' };
 }
 
+
+function validateRegistryHierarchy(mappings = []) {
+  const registry = Array.isArray(mappings) ? mappings : [];
+  const districts = new Map();
+  const tehsils = new Map();
+
+  for (const mapping of registry) {
+    if (!mapping || typeof mapping !== 'object') {
+      return { valid: false, reason: 'INVALID_REGISTRY_RECORD' };
+    }
+    const districtCode = String(mapping.districtLgdCode || '').trim();
+    const tehsilCode = String(mapping.tehsilLgdCode || '').trim();
+    if ((districtCode && !/^\\d+$/.test(districtCode)) || (tehsilCode && !/^\\d+$/.test(tehsilCode))) {
+      return { valid: false, reason: 'INVALID_ADMINISTRATIVE_LGD_CODE' };
+    }
+
+    const districtName = normalizeName(mapping.districtName || '');
+    if (districtCode && districtName) {
+      const priorName = districts.get(districtCode);
+      if (priorName && priorName !== districtName) {
+        return { valid: false, reason: 'DISTRICT_LGD_CODE_NAME_COLLISION' };
+      }
+      districts.set(districtCode, districtName);
+    }
+
+    const tehsilName = normalizeName(mapping.tehsilName || '');
+    if (tehsilCode) {
+      const prior = tehsils.get(tehsilCode);
+      if (prior && (prior.districtCode !== districtCode ||
+          (prior.tehsilName && tehsilName && prior.tehsilName !== tehsilName))) {
+        return { valid: false, reason: 'TEHSIL_LGD_CODE_HIERARCHY_COLLISION' };
+      }
+      tehsils.set(tehsilCode, { districtCode, tehsilName: tehsilName || (prior && prior.tehsilName) || '' });
+    }
+  }
+  return { valid: true, reason: 'REGISTRY_HIERARCHY_UNAMBIGUOUS' };
+}
+
 function resolveVillageIdentity(input = {}, mappings = [], options = {}) {
+  const hierarchy = validateRegistryHierarchy(mappings);
+  if (!hierarchy.valid) {
+    return { status: 'CONFLICT', matchCount: 0, reason: hierarchy.reason, mapping: null };
+  }
+
   const villageName = normalizeName(input.villageName || input.village || '');
   if (!villageName) {
     return { status: 'PENDING', matchCount: 0, reason: 'VILLAGE_NAME_REQUIRED', mapping: null };
@@ -117,4 +160,4 @@ function resolveVillageIdentity(input = {}, mappings = [], options = {}) {
   };
 }
 
-module.exports = { normalizeName, validateMapping, resolveVillageIdentity };
+module.exports = { normalizeName, validateMapping, validateRegistryHierarchy, resolveVillageIdentity };
