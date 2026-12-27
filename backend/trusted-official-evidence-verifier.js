@@ -57,7 +57,12 @@ function createTrustedOfficialEvidenceVerifier({
       if (!String(evidence.sourceReference || '').trim()) return false;
       if (!isValidIsoDate(evidence.reportDate)) return false;
       if (!isValidIsoDate(evidence.retrievedAt)) return false;
-      if (Date.parse(evidence.retrievedAt) > Date.now() + 5 * 60 * 1000) return false;
+      const nowMs = Date.now();
+      const retrievedAtMs = Date.parse(evidence.retrievedAt);
+      const reportDateMs = Date.parse(evidence.reportDate);
+      const maxClockSkewMs = 5 * 60 * 1000;
+      if (retrievedAtMs > nowMs + maxClockSkewMs) return false;
+      if (reportDateMs > retrievedAtMs + maxClockSkewMs) return false;
 
       if (!evidence.recordPayload || typeof evidence.recordPayload !== 'object') return false;
       const actualFingerprint = fingerprint(evidence.recordPayload);
@@ -67,6 +72,9 @@ function createTrustedOfficialEvidenceVerifier({
       if (!attestation || typeof attestation !== 'object') return false;
       if (!String(attestation.reviewerId || '').trim()) return false;
       if (!isValidIsoDate(attestation.reviewedAt)) return false;
+      const reviewedAtMs = Date.parse(attestation.reviewedAt);
+      if (reviewedAtMs < retrievedAtMs) return false;
+      if (reviewedAtMs > nowMs + maxClockSkewMs) return false;
       if (!String(attestation.policyVersion || '').trim()) return false;
       if (!String(attestation.signature || '').trim()) return false;
 
