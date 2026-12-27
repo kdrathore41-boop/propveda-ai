@@ -26,7 +26,12 @@ function run() {
     publicKeyPem,
     enabled: true
   };
-  const recordPayload = { villageCode: 'TEST-V', officialName: 'Synthetic Village' };
+  const recordPayload = {
+    districtLgdCode: 'TEST-D',
+    tehsilLgdCode: 'TEST-T',
+    villageLgdCode: 'TEST-V',
+    officialName: 'Synthetic Village'
+  };
   const evidence = {
     sourceKey: source.key,
     sourceAuthority: source.authority,
