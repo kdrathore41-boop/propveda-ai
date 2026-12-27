@@ -12,7 +12,6 @@ function normalizeName(value) {
 }
 
 function hasOfficialEvidence(evidence = {}) {
-  const verification = evidence.verification || {};
   return Boolean(
     OFFICIAL_SOURCE_TYPES.has(evidence.sourceType) &&
     evidence.sourceAuthority &&
@@ -20,26 +19,41 @@ function hasOfficialEvidence(evidence = {}) {
     evidence.sourceUrl &&
     /^https:\/\//i.test(evidence.sourceUrl) &&
     evidence.reportDate &&
-    evidence.retrievedAt &&
-    verification.status === 'CONFIRMED' &&
-    verification.method === 'MANUAL_SOURCE_REVIEW' &&
-    verification.verifiedBy &&
-    verification.verifiedAt &&
-    verification.verificationReference
+    evidence.retrievedAt
   );
 }
 
-function validateMapping(mapping = {}) {
+function validateMapping(mapping = {}, options = {}) {
   const required = ['districtLgdCode', 'tehsilLgdCode', 'villageLgdCode', 'officialName'];
   const missing = required.filter(key => !String(mapping[key] || '').trim());
   if (missing.length) return { valid: false, status: 'CANDIDATE', reason: 'MAPPING_FIELDS_MISSING', missing };
-  if (!hasOfficialEvidence(mapping.evidence)) {
-    return { valid: false, status: 'CANDIDATE', reason: 'SOURCE_REVIEW_ATTESTATION_REQUIRED', missingEvidence: true };
+
+  const evidence = mapping.evidence || {};
+  if (!hasOfficialEvidence(evidence)) {
+    return { valid: false, status: 'CANDIDATE', reason: 'OFFICIAL_EVIDENCE_INCOMPLETE', missingEvidence: true };
   }
-  return { valid: true, status: 'VERIFIED', reason: 'OFFICIAL_SOURCE_AND_REVIEW_ATTESTATION_COMPLETE' };
+
+  // Fail closed: only a trusted verifier supplied by the integrating backend may attest
+  // that this source was independently checked. User-controlled evidence fields alone
+  // can never promote a mapping to VERIFIED.
+  if (typeof options.isTrustedOfficialEvidence !== 'function') {
+    return { valid: false, status: 'CANDIDATE', reason: 'TRUSTED_SOURCE_VERIFIER_NOT_CONFIGURED' };
+  }
+
+  let trusted = false;
+  try {
+    trusted = options.isTrustedOfficialEvidence(evidence, mapping) === true;
+  } catch (_) {
+    trusted = false;
+  }
+  if (!trusted) {
+    return { valid: false, status: 'CANDIDATE', reason: 'OFFICIAL_SOURCE_NOT_INDEPENDENTLY_CONFIRMED' };
+  }
+
+  return { valid: true, status: 'VERIFIED', reason: 'TRUSTED_SOURCE_VERIFIER_CONFIRMED' };
 }
 
-function resolveVillageIdentity(input = {}, mappings = []) {
+function resolveVillageIdentity(input = {}, mappings = [], options = {}) {
   const villageName = normalizeName(input.villageName || input.village || '');
   if (!villageName) {
     return { status: 'PENDING', matchCount: 0, reason: 'VILLAGE_NAME_REQUIRED', mapping: null };
@@ -71,7 +85,7 @@ function resolveVillageIdentity(input = {}, mappings = []) {
   }
 
   const mapping = candidates[0];
-  const validation = validateMapping(mapping);
+  const validation = validateMapping(mapping, options);
   return {
     status: validation.valid ? 'VERIFIED' : 'CANDIDATE',
     matchCount: 1,
