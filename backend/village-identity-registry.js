@@ -85,6 +85,23 @@ function resolveVillageIdentity(input = {}, mappings = [], options = {}) {
   }
 
   const mapping = candidates[0];
+
+  // A village LGD code must identify exactly one registry record. Even an
+  // otherwise identical duplicate is ambiguous and must never be VERIFIED.
+  const villageCode = String(mapping.villageLgdCode || '').trim();
+  const duplicateVillageCode = villageCode && (Array.isArray(mappings) ? mappings : []).filter(candidate =>
+    candidate && String(candidate.villageLgdCode || '').trim() === villageCode
+  ).length > 1;
+
+  if (duplicateVillageCode) {
+    return {
+      status: 'CONFLICT',
+      matchCount: candidates.length,
+      reason: 'DUPLICATE_VILLAGE_LGD_CODE',
+      mapping: null
+    };
+  }
+
   const validation = validateMapping(mapping, options);
   return {
     status: validation.valid ? 'VERIFIED' : 'CANDIDATE',
