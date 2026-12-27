@@ -8,7 +8,7 @@ function normalizeName(value) {
     .trim()
     .toLocaleLowerCase('en-IN')
     .replace(/[.()]/g, ' ')
-    .replace(/\\s+/g, ' ');
+    .replace(/\s+/g, ' ');
 }
 
 function hasOfficialEvidence(evidence = {}) {
