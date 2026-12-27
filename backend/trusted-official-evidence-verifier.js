@@ -6,6 +6,8 @@ function parseHttpsUrl(value) {
   try {
     const url = new URL(String(value || ''));
     if (url.protocol !== 'https:') return null;
+    // Credentials in evidence URLs can leak secrets and must never be trusted.
+    if (url.username || url.password) return null;
     return url;
   } catch (_) {
     return null;
@@ -62,7 +64,8 @@ function createTrustedOfficialEvidenceVerifier({
       const reportDateMs = Date.parse(evidence.reportDate);
       const maxClockSkewMs = 5 * 60 * 1000;
       if (retrievedAtMs > nowMs + maxClockSkewMs) return false;
-      if (reportDateMs > retrievedAtMs + maxClockSkewMs) return false;
+      // A source report cannot be dated after the moment it was retrieved.
+      if (reportDateMs > retrievedAtMs) return false;
 
       if (!evidence.recordPayload || typeof evidence.recordPayload !== 'object') return false;
       const actualFingerprint = fingerprint(evidence.recordPayload);
