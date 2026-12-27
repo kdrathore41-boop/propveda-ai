@@ -41,7 +41,7 @@ function createNarmadaXReviewRouter({ env = process.env, appendAudit } = {}) {
     });
   });
 
-  router.post('/village-identity/resolve', (req, res) => {
+  router.post('/village-identity/resolve', async (req, res) => {
     if (typeof appendAudit !== 'function') {
       return res.status(503).json({ error: 'Audit storage is unavailable; review is disabled.' });
     }
@@ -69,7 +69,7 @@ function createNarmadaXReviewRouter({ env = process.env, appendAudit } = {}) {
     const auditEntityId = mapping?.villageLgdCode || 'UNRESOLVED_VILLAGE_IDENTITY';
 
     try {
-      appendAudit('NARMADA_X_VILLAGE_IDENTITY_RESOLUTION', auditEntityId, {
+      await appendAudit('NARMADA_X_VILLAGE_IDENTITY_RESOLUTION', auditEntityId, {
         status: result.status,
         reason: result.reason,
         matchCount: result.matchCount,
