@@ -113,6 +113,15 @@ async function run() {
     assert.strictEqual(response.status, 200);
     assert.strictEqual(result.status, 'VERIFIED');
     assert.deepStrictEqual(result.mapping, mapping);
+    const verifiedAudit = auditEvents[auditEvents.length - 1];
+    assert.strictEqual(verifiedAudit[0], 'NARMADA_X_VILLAGE_IDENTITY_RESOLUTION');
+    assert.deepStrictEqual(verifiedAudit[2].reviewer, {
+      reviewerId: 'synthetic-reviewer',
+      keyId: 'synthetic-key-1',
+      algorithm: 'Ed25519',
+      reviewedAt: attestation.reviewedAt,
+      evidenceFingerprint: evidence.recordFingerprint
+    });
 
     const tamperedEvidence = { ...evidence, sourceReference: 'TAMPERED' };
     const tamperedResponse = await fetch(base + '/village-identity/resolve', {
