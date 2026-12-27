@@ -45,6 +45,8 @@ checks.push(['missing village name stays pending', resolveVillageIdentity({}, [o
 checks.push(['unknown village stays pending', resolveVillageIdentity({ villageName: 'Unknown' }, [official], { isTrustedOfficialEvidence: trustedTestVerifier }).status === 'PENDING']);
 checks.push(['wrong parent tehsil is blocked as conflict', resolveVillageIdentity({ villageName: 'Baitla', tehsilLgdCode: '3631' }, [official], { isTrustedOfficialEvidence: trustedTestVerifier }).status === 'CONFLICT']);
 checks.push(['duplicate village candidates are a conflict', resolveVillageIdentity({ villageName: 'Baitla' }, [official, { ...official, tehsilLgdCode: '3631' }], { isTrustedOfficialEvidence: trustedTestVerifier }).status === 'CONFLICT']);
+checks.push(['duplicate identical village LGD code records are a conflict', resolveVillageIdentity({ villageName: 'Baitla' }, [official, { ...official }], { isTrustedOfficialEvidence: trustedTestVerifier }).reason === 'DUPLICATE_VILLAGE_LGD_CODE']);
+checks.push(['village LGD code reused under a different name is a conflict', resolveVillageIdentity({ villageName: 'Baitla' }, [official, { ...official, officialName: 'Other Village', aliases: [] }], { isTrustedOfficialEvidence: trustedTestVerifier }).reason === 'DUPLICATE_VILLAGE_LGD_CODE']);
 checks.push(['alias can match but missing evidence remains candidate', resolveVillageIdentity({ villageName: 'Baitla Village' }, [{ ...official, evidence: {} }], { isTrustedOfficialEvidence: trustedTestVerifier }).status === 'CANDIDATE']);
 
 let passed = 0;
