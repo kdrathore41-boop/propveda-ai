@@ -51,7 +51,7 @@ checks.push(['resolver blocks registry-wide tehsil hierarchy collision', resolve
   { villageName: 'Baitla' },
   [official, { ...official, districtLgdCode: '412' }],
   { isTrustedOfficialEvidence: trustedTestVerifier }
-).reason === 'TEHSIL_LGD_CODE_HIERARCHY_COLLISION');
+).reason === 'TEHSIL_LGD_CODE_HIERARCHY_COLLISION']);
 checks.push(['normalizes spacing and case', normalizeName('  BAITLA   Village ') === 'baitla village']);
 checks.push(['trims spaces left by punctuation normalization', normalizeName(' (Baitla) ') === 'baitla']);
 checks.push(['complete metadata alone cannot verify', validateMapping(official).status === 'CANDIDATE']);
