@@ -74,6 +74,13 @@ function run() {
     'unapproved origin must fail');
   pass(trusted(fixture({ sourceUrl: 'http://records.example.gov/record' }), mapping) === false,
     'non-HTTPS source must fail');
+  pass(trusted(fixture({ sourceUrl: 'https://user:secret@records.example.gov/record' }), mapping) === false,
+    'credential-bearing evidence URL must fail');
+  pass(createTrustedOfficialEvidenceVerifier({
+    sourceRegistry: [{ ...source, baseUrl: 'https://user:secret@records.example.gov' }],
+    trustedSourcePolicies: [policy],
+    verifyReviewAttestation: () => true
+  })(fixture(), mapping) === false, 'credential-bearing registry URL must fail');
   pass(trusted(fixture({ sourceAuthority: 'Untrusted Authority' }), mapping) === false,
     'authority mismatch must fail');
   pass(trusted(fixture({ recordFingerprint: '0'.repeat(64) }), mapping) === false,
@@ -117,10 +124,10 @@ function run() {
     'malformed reviewer timestamp must fail');
 
   const futureReport = fixture({
-    reportDate: new Date(Date.parse(now) + 60 * 60 * 1000).toISOString()
+    reportDate: new Date(Date.parse(now) + 1000).toISOString()
   });
   pass(trusted(futureReport, mapping) === false,
-    'report date materially after retrieval must fail');
+    'any report date after retrieval must fail');
 
   const futureRetrieval = fixture({
     retrievedAt: new Date(Date.now() + 60 * 60 * 1000).toISOString()
