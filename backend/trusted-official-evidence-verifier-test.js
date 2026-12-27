@@ -1,0 +1,111 @@
+'use strict';
+
+const assert = require('assert');
+const { fingerprint } = require('./provenance');
+const { createTrustedOfficialEvidenceVerifier } = require('./trusted-official-evidence-verifier');
+
+const now = new Date().toISOString();
+const source = {
+  key: 'TEST_GOV_SOURCE',
+  authority: 'Synthetic Government Authority',
+  baseUrl: 'https://records.example.gov'
+};
+const policy = {
+  sourceKey: 'TEST_GOV_SOURCE',
+  enabled: true,
+  allowedOrigins: ['https://records.example.gov']
+};
+const mapping = {
+  districtLgdCode: 'TEST-D',
+  tehsilLgdCode: 'TEST-T',
+  villageLgdCode: 'TEST-V',
+  officialName: 'Synthetic Village'
+};
+
+function fixture(overrides = {}) {
+  const recordPayload = { villageCode: 'TEST-V', officialName: 'Synthetic Village' };
+  return {
+    sourceKey: 'TEST_GOV_SOURCE',
+    sourceAuthority: source.authority,
+    sourceReference: 'SYNTHETIC-REF-001',
+    sourceUrl: 'https://records.example.gov/villages/TEST-V',
+    reportDate: now,
+    retrievedAt: now,
+    recordPayload,
+    recordFingerprint: fingerprint(recordPayload),
+    reviewAttestation: {
+      reviewerId: 'synthetic-reviewer',
+      reviewedAt: now,
+      policyVersion: 'test-policy-v1',
+      signature: 'synthetic-test-signature'
+    },
+    ...overrides
+  };
+}
+
+function run() {
+  let checks = 0;
+  const pass = (condition, message) => {
+    assert.ok(condition, message);
+    checks += 1;
+  };
+
+  const trusted = createTrustedOfficialEvidenceVerifier({
+    sourceRegistry: [source],
+    trustedSourcePolicies: [policy],
+    verifyReviewAttestation: () => true
+  });
+  pass(trusted(fixture(), mapping) === true, 'valid synthetic fixture should pass injected test attestation');
+
+  const noPolicy = createTrustedOfficialEvidenceVerifier({
+    sourceRegistry: [source],
+    verifyReviewAttestation: () => true
+  });
+  pass(noPolicy(fixture(), mapping) === false, 'missing policy must fail closed');
+
+  const disabledPolicy = createTrustedOfficialEvidenceVerifier({
+    sourceRegistry: [source],
+    trustedSourcePolicies: [{ ...policy, enabled: false }],
+    verifyReviewAttestation: () => true
+  });
+  pass(disabledPolicy(fixture(), mapping) === false, 'disabled policy must fail closed');
+
+  pass(trusted(fixture({ sourceUrl: 'https://evil.example.gov/record' }), mapping) === false,
+    'unapproved origin must fail');
+  pass(trusted(fixture({ sourceUrl: 'http://records.example.gov/record' }), mapping) === false,
+    'non-HTTPS source must fail');
+  pass(trusted(fixture({ sourceAuthority: 'Untrusted Authority' }), mapping) === false,
+    'authority mismatch must fail');
+  pass(trusted(fixture({ recordFingerprint: '0'.repeat(64) }), mapping) === false,
+    'payload fingerprint mismatch must fail');
+  pass(trusted(fixture({ reviewAttestation: null }), mapping) === false,
+    'missing review attestation must fail');
+  pass(trusted(fixture(), mapping) === true, 'review callback true is required for success');
+
+  const rejectedReview = createTrustedOfficialEvidenceVerifier({
+    sourceRegistry: [source],
+    trustedSourcePolicies: [policy],
+    verifyReviewAttestation: () => false
+  });
+  pass(rejectedReview(fixture(), mapping) === false, 'review callback false must fail');
+
+  const throwingReview = createTrustedOfficialEvidenceVerifier({
+    sourceRegistry: [source],
+    trustedSourcePolicies: [policy],
+    verifyReviewAttestation: () => { throw new Error('synthetic failure'); }
+  });
+  pass(throwingReview(fixture(), mapping) === false, 'review callback exception must fail closed');
+
+  const noCallback = createTrustedOfficialEvidenceVerifier({
+    sourceRegistry: [source],
+    trustedSourcePolicies: [policy]
+  });
+  pass(noCallback(fixture(), mapping) === false, 'missing review callback must fail closed');
+
+  console.log('Trusted official evidence verifier tests passed: ' + checks);
+  return checks;
+}
+
+if (require.main === module) run();
+
+module.exports = { run };
