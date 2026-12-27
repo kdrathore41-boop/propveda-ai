@@ -3,7 +3,7 @@
 const assert = require('assert');
 const { resolveVillageIdentity, validateMapping, normalizeName } = require('./village-identity-registry');
 
-// Synthetic fixture only: these values are not a government record or a real verification.
+// Synthetic fixture only: not a government record and not proof of a real village mapping.
 const official = {
   officialName: 'Baitla',
   aliases: ['Baitla Village'],
@@ -27,18 +27,25 @@ const official = {
   }
 };
 
+// This callback simulates a separately configured trusted verifier for unit testing only.
+// Production must inject a verifier backed by an approved source registry/review process.
+const trustedTestVerifier = evidence => evidence.sourceReference === 'TEST-REPORT-001';
+
 const checks = [];
 checks.push(['normalizes spacing and case', normalizeName('  BAITLA   Village ') === 'baitla village']);
 checks.push(['trims spaces left by punctuation normalization', normalizeName(' (Baitla) ') === 'baitla']);
-checks.push(['complete source metadata and review attestation validate', validateMapping(official).status === 'VERIFIED']);
-checks.push(['source metadata without review attestation never verifies', validateMapping({ ...official, evidence: { ...official.evidence, verification: undefined } }).status === 'CANDIDATE']);
-checks.push(['missing official evidence never verifies', validateMapping({ ...official, evidence: {} }).status === 'CANDIDATE']);
-checks.push(['exact official village name resolves', resolveVillageIdentity({ villageName: 'Baitla' }, [official]).status === 'VERIFIED']);
-checks.push(['missing village name stays pending', resolveVillageIdentity({}, [official]).status === 'PENDING']);
-checks.push(['unknown village stays pending', resolveVillageIdentity({ villageName: 'Unknown' }, [official]).status === 'PENDING']);
-checks.push(['wrong parent tehsil is blocked as conflict', resolveVillageIdentity({ villageName: 'Baitla', tehsilLgdCode: '3631' }, [official]).status === 'CONFLICT']);
-checks.push(['duplicate village candidates are a conflict', resolveVillageIdentity({ villageName: 'Baitla' }, [official, { ...official, tehsilLgdCode: '3631' }]).status === 'CONFLICT']);
-checks.push(['alias can match but evidence remains required', resolveVillageIdentity({ villageName: 'Baitla Village' }, [{ ...official, evidence: {} }]).status === 'CANDIDATE']);
+checks.push(['complete metadata alone cannot verify', validateMapping(official).status === 'CANDIDATE']);
+checks.push(['trusted verifier can confirm the synthetic fixture', validateMapping(official, { isTrustedOfficialEvidence: trustedTestVerifier }).status === 'VERIFIED']);
+checks.push(['untrusted verifier result remains candidate', validateMapping(official, { isTrustedOfficialEvidence: () => false }).status === 'CANDIDATE']);
+checks.push(['verifier exception fails closed', validateMapping(official, { isTrustedOfficialEvidence: () => { throw new Error('verification unavailable'); } }).status === 'CANDIDATE']);
+checks.push(['missing source metadata remains candidate', validateMapping({ ...official, evidence: {} }, { isTrustedOfficialEvidence: trustedTestVerifier }).status === 'CANDIDATE']);
+checks.push(['exact village match remains candidate without trusted verifier', resolveVillageIdentity({ villageName: 'Baitla' }, [official]).status === 'CANDIDATE']);
+checks.push(['exact village match verifies only with trusted verifier', resolveVillageIdentity({ villageName: 'Baitla' }, [official], { isTrustedOfficialEvidence: trustedTestVerifier }).status === 'VERIFIED']);
+checks.push(['missing village name stays pending', resolveVillageIdentity({}, [official], { isTrustedOfficialEvidence: trustedTestVerifier }).status === 'PENDING']);
+checks.push(['unknown village stays pending', resolveVillageIdentity({ villageName: 'Unknown' }, [official], { isTrustedOfficialEvidence: trustedTestVerifier }).status === 'PENDING']);
+checks.push(['wrong parent tehsil is blocked as conflict', resolveVillageIdentity({ villageName: 'Baitla', tehsilLgdCode: '3631' }, [official], { isTrustedOfficialEvidence: trustedTestVerifier }).status === 'CONFLICT']);
+checks.push(['duplicate village candidates are a conflict', resolveVillageIdentity({ villageName: 'Baitla' }, [official, { ...official, tehsilLgdCode: '3631' }], { isTrustedOfficialEvidence: trustedTestVerifier }).status === 'CONFLICT']);
+checks.push(['alias can match but missing evidence remains candidate', resolveVillageIdentity({ villageName: 'Baitla Village' }, [{ ...official, evidence: {} }], { isTrustedOfficialEvidence: trustedTestVerifier }).status === 'CANDIDATE']);
 
 let passed = 0;
 for (const [name, ok] of checks) {
