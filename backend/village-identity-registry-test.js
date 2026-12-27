@@ -46,7 +46,7 @@ checks.push(['non-numeric administrative LGD code is rejected', validateRegistry
 checks.push(['same district and tehsil hierarchy remains valid', validateRegistryHierarchy([
   { districtLgdCode: '411', tehsilLgdCode: '7024', districtName: 'District A', tehsilName: 'Tehsil X' },
   { districtLgdCode: '411', tehsilLgdCode: '7025', districtName: 'District A', tehsilName: 'Tehsil Y' }
-]).valid === true);
+]).valid === true]);
 checks.push(['resolver blocks registry-wide tehsil hierarchy collision', resolveVillageIdentity(
   { villageName: 'Baitla' },
   [official, { ...official, districtLgdCode: '412' }],
