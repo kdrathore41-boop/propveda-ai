@@ -2,7 +2,7 @@
 
 const assert = require('assert');
 const { fingerprint } = require('./provenance');
-const { createTrustedOfficialEvidenceVerifier } = require('./trusted-official-evidence-verifier');
+const { createTrustedOfficialEvidenceVerifier, recordMatchesMapping } = require('./trusted-official-evidence-verifier');
 
 const now = new Date().toISOString();
 const source = {
@@ -65,6 +65,35 @@ function run() {
     verifyReviewAttestation: () => true
   });
   pass(trusted(fixture(), mapping) === true, 'valid synthetic fixture should pass injected test attestation');
+  const validRecordPayload = fixture().recordPayload;
+  pass(recordMatchesMapping(validRecordPayload, mapping) === true,
+    'complete LGD identifiers and official name should match');
+  pass(recordMatchesMapping(validRecordPayload, null) === false,
+    'null mapping must fail closed');
+  pass(recordMatchesMapping(validRecordPayload, undefined) === false,
+    'undefined mapping must fail closed');
+  pass(recordMatchesMapping(validRecordPayload, []) === false,
+    'array mapping must fail closed');
+  pass(recordMatchesMapping(validRecordPayload, {}) === false,
+    'empty mapping must fail closed');
+  pass(recordMatchesMapping(null, mapping) === false,
+    'null evidence payload must fail closed');
+  pass(recordMatchesMapping([], mapping) === false,
+    'array evidence payload must fail closed');
+
+  for (const key of ['districtLgdCode', 'tehsilLgdCode', 'villageLgdCode']) {
+    const blankEvidence = { ...validRecordPayload, [key]: '   ' };
+    pass(recordMatchesMapping(blankEvidence, mapping) === false,
+      'blank evidence ' + key + ' must fail closed');
+    const blankMapping = { ...mapping, [key]: '' };
+    pass(recordMatchesMapping(validRecordPayload, blankMapping) === false,
+      'blank mapping ' + key + ' must fail closed');
+  }
+  pass(recordMatchesMapping({ ...validRecordPayload, officialName: '  ' }, mapping) === false,
+    'blank evidence official name must fail closed');
+  pass(recordMatchesMapping(validRecordPayload, { ...mapping, officialName: '' }) === false,
+    'blank mapping official name must fail closed');
+
 
   const noPolicy = createTrustedOfficialEvidenceVerifier({
     sourceRegistry: [source],
