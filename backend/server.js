@@ -31,6 +31,7 @@ const { buildVerificationCase, appendEvent, applyResult, applyEvidenceResult, bu
 const { SupabaseLeadStore } = require('./supabase-lead-store');
 const { createWhatsAppWebhookRouter } = require('./whatsapp-webhook');
 const legalIntelligenceRouter = require('./legal-intelligence-routes');
+const { createDocumentAnalysisRouter } = require('./document-intelligence');
 const files = {
   properties: path.join(DATA, 'properties.json'),
   evidence: path.join(DATA, 'evidence.json'),
@@ -70,6 +71,7 @@ app.use((req,res,next)=>{
 app.use(express.json({ limit: '1mb', verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
 const { createApiSecurityGuard } = require('./api-security');
 app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));
+app.use('/api', createDocumentAnalysisRouter());
 app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter({ eventStore: new SupabaseLeadStore(), onLeadReady: createWhatsAppLeadFromIntake, onOptOut: withdrawWhatsAppConsent }));
 app.use('/api/legal-intelligence', legalIntelligenceRouter);
 app.use(express.static(FRONTEND));
