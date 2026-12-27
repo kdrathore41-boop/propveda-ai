@@ -65,7 +65,7 @@ function validateRegistryHierarchy(mappings = []) {
     }
     const districtCode = String(mapping.districtLgdCode || '').trim();
     const tehsilCode = String(mapping.tehsilLgdCode || '').trim();
-    if ((districtCode && !/^\\d+$/.test(districtCode)) || (tehsilCode && !/^\\d+$/.test(tehsilCode))) {
+    if ((districtCode && !/^\d+$/.test(districtCode)) || (tehsilCode && !/^\d+$/.test(tehsilCode))) {
       return { valid: false, reason: 'INVALID_ADMINISTRATIVE_LGD_CODE' };
     }
 
