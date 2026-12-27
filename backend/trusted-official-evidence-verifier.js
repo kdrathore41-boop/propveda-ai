@@ -16,7 +16,7 @@ function parseHttpsUrl(value) {
 
 function normalizeOfficialName(value) {
   return String(value || '').normalize('NFKC').toLocaleLowerCase('en-IN')
-    .replace(/[.()]/g, ' ').replace(/\\s+/g, ' ').trim();
+    .replace(/[.()]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function recordMatchesMapping(recordPayload, mapping) {
