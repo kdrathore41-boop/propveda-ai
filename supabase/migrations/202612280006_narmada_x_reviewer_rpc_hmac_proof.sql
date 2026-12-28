@@ -43,6 +43,22 @@ create table if not exists private.narmada_x_rpc_proof_uses (
 );
 revoke all on private.narmada_x_rpc_proof_uses from public, anon, authenticated, service_role;
 
+create or replace function private.narmada_x_prevent_rpc_proof_use_mutation()
+returns trigger
+language plpgsql
+security invoker
+set search_path=''
+as $
+begin
+  raise exception 'Reviewer RPC proof-use records are append-only';
+end;
+$;
+revoke all on function private.narmada_x_prevent_rpc_proof_use_mutation() from public, anon, authenticated, service_role;
+drop trigger if exists narmada_x_rpc_proof_uses_no_mutation on private.narmada_x_rpc_proof_uses;
+create trigger narmada_x_rpc_proof_uses_no_mutation
+before update or delete on private.narmada_x_rpc_proof_uses
+for each row execute function private.narmada_x_prevent_rpc_proof_use_mutation();
+
 create or replace function private.narmada_x_encode_rpc_field(p_value text)
 returns bytea language sql immutable strict set search_path=''
 as $$
