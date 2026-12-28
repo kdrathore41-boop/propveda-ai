@@ -4,7 +4,7 @@
 // lives here; the matching PostgreSQL encoder must be independently tested.
 const DOMAIN = Buffer.from('NARMADA_X_DATABASE_RPC_PROOF_V1', 'utf8');
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const TIMESTAMP = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/;
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 const SCHEMAS = Object.freeze({
   revoke: [
