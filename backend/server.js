@@ -466,7 +466,12 @@ app.post('/api/properties/:id/source-check/:key', async (req,res) => {
     const operation=await executeAuditedSourceOperation({
       audit, operation:'SOURCE_CHECK', entityId:property.id, sourceKey,
       transport:'POST', correlationId, execute:()=>runConnector(sourceKey,property),
-      isSuccess:value=>value?.ok===true && value.connector?.runtimePublicFetch?.ok!==false
+      isSuccess:value=>value?.ok===true && value.connector?.runtimePublicFetch?.ok!==false,
+      successDetails:value=>({
+        executionKind:value.connector?.runtimePublicFetch?.ok===true?'DATA_RETRIEVED':'MANUAL_LOOKUP_ONLY',
+        dataRetrieved:value.connector?.runtimePublicFetch?.ok===true,
+        connectorStatus:value.connector?.status||null
+      })
     });
     if(!operation.ok) return res.status(502).json({
       error:'Source check failed; no verified evidence was issued.',
@@ -517,7 +522,8 @@ app.post('/api/properties/:id/source-check/:key/ingest', async (req,res) => {
         write('evidence',rows);
         return {ok:true,statusCode:201,payload:{generatedAt:new Date().toISOString(),sourceKey:key,propertyId:property.id,added:added.length,matched:runtime.matched,totalPublishedRows:runtime.totalPublishedRows,evidence:added,principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE'}};
       },
-      isSuccess:value=>value?.ok===true
+      isSuccess:value=>value?.ok===true,
+      successDetails:value=>({executionKind:'EVIDENCE_INGESTED',added:value.payload?.added||0})
     });
     if(!operation.ok) {
       const failure=operation.result||{};
