@@ -21,11 +21,11 @@ cases.push(
   ['generic evidence creation rejects unattested VERIFIED before persistence',
     evidenceRoute.indexOf('isUnattestedVerifiedWrite(b.status)') >= 0 &&
     evidenceRoute.indexOf('REVIEWER_ATTESTATION_REQUIRED') >= 0 &&
-    evidenceRoute.indexOf('isUnattestedVerifiedWrite(b.status)') < evidenceRoute.indexOf('write(\'evidence\',rows)')],
+    evidenceRoute.indexOf('isUnattestedVerifiedWrite(b.status)') < evidenceRoute.indexOf("write('evidence'")],
   ['generic evidence ingest rejects unattested VERIFIED before persistence',
     ingestRoute.indexOf('isUnattestedVerifiedWrite(b.status)') >= 0 &&
     ingestRoute.indexOf('REVIEWER_ATTESTATION_REQUIRED') >= 0 &&
-    ingestRoute.indexOf('isUnattestedVerifiedWrite(b.status)') < ingestRoute.indexOf('write(\'evidence\',rows)')],
+    ingestRoute.indexOf('isUnattestedVerifiedWrite(b.status)') < ingestRoute.indexOf("write('evidence'")],
   ['verification check audit does not claim a new VERIFIED write',
     server.includes("audit('PROPERTY_VERIFICATION_CHECKED'") &&
     !server.includes("audit('PROPERTY_VERIFIED'")],
