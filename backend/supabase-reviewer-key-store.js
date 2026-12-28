@@ -61,7 +61,7 @@ class SupabaseReviewerKeyStore {
     const clean = (value, max, field) => validateCanonicalReviewerText(value, max, field);
     const input = {
       p_reviewer_id: clean(reviewerId, 120, 'reviewerId'), p_key_id: clean(keyId, 120, 'keyId'),
-      p_public_key_pem: validateCanonicalReviewerText(publicKeyPem, 4096, 'publicKeyPem', { allowEdgeWhitespace: true }), p_can_revoke_keys: canRevokeKeys === true, p_can_register_keys: canRegisterKeys === true,
+      p_public_key_pem: validateCanonicalReviewerText(publicKeyPem, 4096, 'publicKeyPem', { allowPemTrailingNewline: true }), p_can_revoke_keys: canRevokeKeys === true, p_can_register_keys: canRegisterKeys === true,
       p_valid_from: validFrom, p_valid_until: validUntil,
       p_registered_by: clean(registeredBy, 120, 'registeredBy'), p_actor_key_id: clean(actorKeyId, 120, 'actorKeyId'),
       p_reason: clean(reason, 500, 'reason'), p_event_id: eventId
@@ -83,7 +83,7 @@ class SupabaseReviewerKeyStore {
     const clean = (value, max, field) => validateCanonicalReviewerText(value, max, field);
     const input = {
       p_reviewer_id: clean(reviewerId, 120, 'reviewerId'), p_old_key_id: clean(oldKeyId, 120, 'oldKeyId'), p_new_key_id: clean(newKeyId, 120, 'newKeyId'),
-      p_new_public_key_pem: validateCanonicalReviewerText(newPublicKeyPem, 4096, 'newPublicKeyPem', { allowEdgeWhitespace: true }), p_can_revoke_keys: canRevokeKeys === true,
+      p_new_public_key_pem: validateCanonicalReviewerText(newPublicKeyPem, 4096, 'newPublicKeyPem', { allowPemTrailingNewline: true }), p_can_revoke_keys: canRevokeKeys === true,
       p_valid_from: validFrom, p_valid_until: validUntil, p_rotated_by: clean(rotatedBy, 120, 'rotatedBy'),
       p_actor_key_id: clean(actorKeyId, 120, 'actorKeyId'), p_reason: clean(reason, 500, 'reason'),
       p_registration_event_id: registrationEventId, p_retirement_event_id: retirementEventId
