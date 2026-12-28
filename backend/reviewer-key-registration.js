@@ -12,6 +12,7 @@ function buildReviewerKeyRegistrationPayload(input = {}) {
     reviewerId: input.reviewerId,
     keyId: input.keyId,
     publicKeyPem: input.publicKeyPem,
+    reason: input.reason,
     validFrom: input.validFrom,
     validUntil: input.validUntil,
     canRevokeKeys: input.canRevokeKeys === true,
@@ -22,10 +23,10 @@ function buildReviewerKeyRegistrationPayload(input = {}) {
 
 function verifyReviewerKeyRegistration(input = {}, reviewerKeys = [], now = Date.now()) {
   try {
-    const required = ['actorReviewerId', 'actorKeyId', 'reviewerId', 'keyId', 'publicKeyPem', 'validFrom', 'validUntil', 'eventId', 'issuedAt', 'signature'];
+    const required = ['actorReviewerId', 'actorKeyId', 'reviewerId', 'keyId', 'publicKeyPem', 'reason', 'validFrom', 'validUntil', 'eventId', 'issuedAt', 'signature'];
     if (required.some(key => typeof input[key] !== 'string' || !input[key].trim())) return false;
     if (['actorReviewerId', 'actorKeyId', 'reviewerId', 'keyId'].some(key => input[key].length > 120)) return false;
-    if (input.publicKeyPem.length > 4096 || input.publicKeyPem.includes('PRIVATE KEY')) return false;
+    if (input.publicKeyPem.length > 4096 || input.publicKeyPem.includes('PRIVATE KEY') || input.reason.length > 500) return false;
     if (typeof input.canRevokeKeys !== 'boolean') return false;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.eventId)) return false;
 
@@ -45,7 +46,7 @@ function verifyReviewerKeyRegistration(input = {}, reviewerKeys = [], now = Date
     if (!actor || !actor.publicKeyPem) return false;
 
     const newPublicKey = crypto.createPublicKey(input.publicKeyPem);
-    if (newPublicKey.asymmetricKeyType !== 'ed25519') return false;
+    if (newPublicKey.asymmetricKeyType !== 'ed25519' || newPublicKey.type !== 'public') return false;
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(input.signature)) return false;
     const signature = Buffer.from(input.signature, 'base64');
     if (!signature.length || signature.toString('base64') !== input.signature) return false;
