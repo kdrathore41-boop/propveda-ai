@@ -32,7 +32,7 @@ function verifyReviewerKeyRegistration(input = {}, reviewerKeys = [], now = Date
     validateCanonicalReviewerText(input.publicKeyPem, 4096, 'publicKeyPem', { allowEdgeWhitespace: true });
     if (input.publicKeyPem.includes('PRIVATE KEY')) return false;
     if (typeof input.canRevokeKeys !== 'boolean' || typeof input.canRegisterKeys !== 'boolean') return false;
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.eventId)) return false;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(input.eventId)) return false;
     const issuedAt = Date.parse(input.issuedAt), validFrom = Date.parse(input.validFrom), validUntil = Date.parse(input.validUntil);
     if (![issuedAt, validFrom, validUntil].every(Number.isFinite)) return false;
     if ([input.issuedAt, input.validFrom, input.validUntil].some(value => new Date(Date.parse(value)).toISOString() !== value)) return false;
