@@ -152,3 +152,9 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - Preflight change commit: `f8e6f3f8e2c35716520446293f4fb812449ec211`; static guard commit: `eabda22dca5d0ad27f95895ca6ce19b9c032e550`.
 - CI runs were visible for preflight commit `f8e6f3f...` and still in progress at last poll; no run was yet visible for the later static-guard commit. Do not claim the latest head passed CI until checked.
 - Source/preflight coverage only. No database queried, migration applied, HMAC key provisioned, reviewer bootstrap, merge, or deployment.
+
+
+## 2026-12-28 — CR-A58: CR-A57 preflight CI result
+
+- The three workflows completed successfully on preflight code commit `f8e6f3f8e2c35716520446293f4fb812449ec211`: Backend Checks, Backend Smoke Test, and ABPAS Diagnostics. This confirms the SQL preflight change compiles through repository checks.
+- Static guard commit `eabda22dca5d0ad27f95895ca6ce19b9c032e550` and later register-only commits are newer; no workflow run was visible for the static-guard commit at last check. Do not claim latest branch head has full CI confirmation.
