@@ -25,6 +25,7 @@ select
  to_regclass('private.narmada_x_rpc_proof_uses') is not null as replay_registry_available,
  (select n.nspname='extensions' from pg_extension e join pg_namespace n on n.oid=e.extnamespace where e.extname='pgcrypto') as pgcrypto_in_extensions,
  (select schemas<>'' from exposed) as postgrest_schema_config_detected,
+ (select schemas<>'' and not (','||replace(lower(schemas),' ','')||',') like '%,vault,%' from exposed) as vault_not_exposed_to_postgrest,
  (select schemas<>'' and not (','||replace(lower(schemas),' ','')||',') like '%,private,%' from exposed) as private_not_exposed_to_postgrest,
  not has_schema_privilege('service_role','private','USAGE') as service_role_cannot_use_private_schema,
  not has_function_privilege('service_role','private.narmada_x_verify_rpc_proof(text,text,timestamp with time zone,text,bytea,uuid)','EXECUTE') as service_role_cannot_call_proof_verifier,
