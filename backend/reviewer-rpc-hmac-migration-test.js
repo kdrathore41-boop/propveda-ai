@@ -68,13 +68,14 @@ assert.strictEqual((directCallNegative.match(/Invalid reviewer RPC proof frame/g
   'direct service_role negative test must assert proof-frame rejection for all three RPCs');
 assert.strictEqual((directCallNegative.match(/SECURITY FAILURE:/g) || []).length, 3,
   'direct service_role negative test must fail if any RPC accepts missing proof');
-for (const scenario of ['wrong_mac', 'altered_argument', 'stale_timestamp', 'future_timestamp', 'replayed_proof_uuid', 'retired_key']) {
+for (const scenario of ['wrong_mac', 'altered_argument', 'stale_timestamp', 'future_timestamp', 'replayed_proof_uuid', 'retired_key', 'unknown_key']) {
   assert(negativeCases.includes("'" + scenario + "'"), 'staging negative SQL must cover ' + scenario);
 }
 assert(negativeCases.includes('set local role service_role'), 'negative SQL must invoke RPC as service_role');
 assert(negativeCases.includes('rollback;'), 'negative SQL must roll back its replay fixture and all test work');
 assert(negativeCases.includes('nx_hmac_negative_baseline'), 'negative SQL must assert no reviewer state/event writes');
 assert(negativeCases.includes("status='RETIRED'"), 'staging negative SQL must temporarily exercise retired proof-key rejection');
+assert(negativeCases.includes("'narmada-x-unknown-test-key'"), 'staging negative SQL must exercise unknown proof-key rejection');
 assert(negativeCases.includes("status='ACTIVE', retired_at=null"), 'staging negative SQL must restore the key before final assertions');
 assert.strictEqual((negativeCases.match(/^do \$\$/gm) || []).length,
   (negativeCases.match(/^\$\$;$/gm) || []).length,
