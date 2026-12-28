@@ -13,6 +13,12 @@ with auth_config as (
  select coalesce(
   (select pg_catalog.split_part(setting,'=',2) from auth_config where setting is not null limit 1),
   pg_catalog.current_setting('pgrst.db_schemas',true),'') as schemas
+), public_rpc_counts as (
+ select p.proname,count(*) as overload_count
+ from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+ where n.nspname='public' and p.proname in (
+  'register_narmada_x_reviewer_key','rotate_narmada_x_reviewer_key','revoke_narmada_x_reviewer_key')
+ group by p.proname
 )
 select
  to_regclass('vault.decrypted_secrets') is not null as vault_available,
@@ -25,6 +31,17 @@ select
  not has_schema_privilege('service_role','private','USAGE') as service_role_cannot_use_private_schema,
  not has_function_privilege('service_role','private.narmada_x_verify_rpc_proof(text,text,timestamp with time zone,text,bytea,uuid)','EXECUTE') as service_role_cannot_call_proof_verifier,
  has_function_privilege('service_role','public.revoke_narmada_x_reviewer_key(text,text,text,text,text,uuid,text,timestamp with time zone,text)','EXECUTE') as service_role_can_call_revocation_rpc,
+ coalesce((select overload_count=1 from public_rpc_counts where proname='register_narmada_x_reviewer_key'),false) as exactly_one_register_rpc_overload,
+ coalesce((select overload_count=1 from public_rpc_counts where proname='rotate_narmada_x_reviewer_key'),false) as exactly_one_rotate_rpc_overload,
+ coalesce((select overload_count=1 from public_rpc_counts where proname='revoke_narmada_x_reviewer_key'),false) as exactly_one_revoke_rpc_overload,
+ (to_regprocedure('public.bootstrap_narmada_x_first_reviewer(text,text,text,timestamp with time zone,timestamp with time zone,text,uuid)') is not null
+  and not has_function_privilege('service_role',to_regprocedure('public.bootstrap_narmada_x_first_reviewer(text,text,text,timestamp with time zone,timestamp with time zone,text,uuid)'),'EXECUTE')) as service_role_cannot_bootstrap_first_reviewer,
+ (to_regclass('public.narmada_x_reviewer_keys') is not null and not has_table_privilege('service_role',to_regclass('public.narmada_x_reviewer_keys'),'INSERT')
+  and not has_table_privilege('service_role',to_regclass('public.narmada_x_reviewer_keys'),'UPDATE')
+  and not has_table_privilege('service_role',to_regclass('public.narmada_x_reviewer_keys'),'DELETE')) as service_role_cannot_directly_mutate_reviewer_keys,
+ (to_regclass('public.narmada_x_reviewer_key_events') is not null and not has_table_privilege('service_role',to_regclass('public.narmada_x_reviewer_key_events'),'INSERT')
+  and not has_table_privilege('service_role',to_regclass('public.narmada_x_reviewer_key_events'),'UPDATE')
+  and not has_table_privilege('service_role',to_regclass('public.narmada_x_reviewer_key_events'),'DELETE')) as service_role_cannot_directly_mutate_reviewer_events,
  (to_regclass('vault.decrypted_secrets') is not null and not has_table_privilege('service_role',to_regclass('vault.decrypted_secrets'),'SELECT')) as service_role_cannot_read_decrypted_vault_secrets,
  (to_regclass('vault.secrets') is not null and not has_table_privilege('service_role',to_regclass('vault.secrets'),'SELECT')) as service_role_cannot_read_vault_secret_metadata,
  (to_regclass('vault.secrets') is not null and not has_table_privilege('service_role',to_regclass('vault.secrets'),'DELETE')) as service_role_cannot_delete_vault_secrets,
