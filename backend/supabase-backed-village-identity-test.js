@@ -12,6 +12,7 @@ const { createSupabaseBackedVillageIdentityResolver } = require('./supabase-back
   const isoNow = now.toISOString();
   const recordPayload = { village: 'Barela', district: 'Jabalpur', lgdCode: '123456' };
   const evidence = {
+    sourceType: 'GOVERNMENT_OFFICIAL',
     sourceKey: 'MP_LGD_TEST',
     sourceAuthority: 'Government of Madhya Pradesh',
     sourceReference: 'LGD-TEST-123',
