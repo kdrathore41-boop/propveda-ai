@@ -66,6 +66,12 @@ function buildReviewerRpcProofFrame(operation, input = {}) {
   if (!schema) throw new Error('Unsupported reviewer RPC proof operation');
   const parts = [encodeLengthPrefixed(DOMAIN.toString('utf8'), 64, 'domain'),
     encodeLengthPrefixed(operation, 16, 'operation')];
+  // Key version and issue time are framed before operation arguments so the
+  // database can reject unknown/retired proof keys and stale proofs.
+  if (!Object.prototype.hasOwnProperty.call(input, 'p_proof_key_id')) throw new Error('p_proof_key_id is required');
+  if (!Object.prototype.hasOwnProperty.call(input, 'p_proof_issued_at')) throw new Error('p_proof_issued_at is required');
+  parts.push(canonicalField(input.p_proof_key_id, 'text', 120, 'p_proof_key_id'));
+  parts.push(canonicalField(input.p_proof_issued_at, 'timestamp', 24, 'p_proof_issued_at'));
   for (const [name, type, maxBytes] of schema) {
     if (!Object.prototype.hasOwnProperty.call(input, name)) throw new Error(name + ' is required');
     parts.push(canonicalField(input[name], type, maxBytes, name));
