@@ -22,7 +22,7 @@ The same 32-byte HMAC key must be present in the trusted application runtime and
      ('hmac-key-v1', 'narmada_x_rpc_hmac_hmac-key-v1', 'ACTIVE',
       now() - interval '1 minute', now() + interval '365 days');
    ```
-5. Run `supabase/diagnostics/narmada-x-rpc-hmac-preflight.sql`. Confirm Vault and both private registries exist, pgcrypto is in `extensions`, `vault` and `private` are not exposed through PostgREST, `service_role` cannot use or call the private schema, and `service_role` cannot SELECT decrypted Vault secrets or secret metadata or DELETE Vault secrets. Do not proceed if any check is false.
+5. Run `supabase/diagnostics/narmada-x-rpc-hmac-preflight.sql`. Confirm Vault and both private registries exist, pgcrypto is in `extensions`, `vault` and `private` are not exposed through PostgREST, `service_role` cannot use or call the private schema, cannot directly mutate reviewer keys/events, cannot invoke first-reviewer bootstrap, cannot read or delete Vault secrets, and each reviewer lifecycle RPC has exactly one overload. Do not proceed if any check is false.
 6. Run `supabase/diagnostics/narmada-x-rpc-proof-frame-helper-parity.sql`. All three operation rows must return `matches = true`.
 
 ## Rotation
