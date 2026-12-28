@@ -21,6 +21,7 @@ const { buildReviewerKeyRotationPayload } = require('./reviewer-key-rotation');
   const publicKeyPem = pair.publicKey.export({ type: 'spki', format: 'pem' });
   let revokeCalls = 0;
   let registerCalls = 0;
+  let grantedRegisterCapability = null;
   let rotateCalls = 0;
   let canRevokeKeys = true;
   let actorStatus = 'ACTIVE';
@@ -29,7 +30,7 @@ const { buildReviewerKeyRotationPayload } = require('./reviewer-key-rotation');
       reviewerId: actor.actorReviewerId, keyId: actor.actorKeyId,
       publicKeyPem, status: actorStatus, enabled: actorStatus === 'ACTIVE', canRevokeKeys, canRegisterKeys: actorStatus === 'ACTIVE', validFrom: new Date(Date.now() - 60000).toISOString(), validUntil: new Date(Date.now() + 86400000).toISOString()
     }],
-    registerReviewerKey: async input => { registerCalls++; return { status: 'REGISTERED', event_id: input.eventId, reviewer_id: input.reviewerId, key_id: input.keyId, valid_from: input.validFrom, valid_until: input.validUntil }; },
+    registerReviewerKey: async input => { registerCalls++; grantedRegisterCapability = input.canRegisterKeys; return { status: 'REGISTERED', event_id: input.eventId, reviewer_id: input.reviewerId, key_id: input.keyId, valid_from: input.validFrom, valid_until: input.validUntil }; },
     rotateReviewerKey: async input => { rotateCalls++; return { status: 'ROTATED', reviewer_id: input.reviewerId, old_key_id: input.oldKeyId, new_key_id: input.newKeyId, registration_event_id: input.registrationEventId, retirement_event_id: input.retirementEventId }; },
     revokeReviewerKey: async input => {
       revokeCalls++;
@@ -49,12 +50,13 @@ const { buildReviewerKeyRotationPayload } = require('./reviewer-key-rotation');
   try {
     await new Promise(resolve => server.once('listening', resolve));
     const base = 'http://127.0.0.1:' + server.address().port;
-    const registrationPayload = { actorReviewerId: actor.actorReviewerId, actorKeyId: actor.actorKeyId, reviewerId: 'new-reviewer', keyId: 'new-reviewer-key-1', publicKeyPem: crypto.generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }), reason: 'APPROVED_REVIEWER_ONBOARDING', validFrom: new Date(Date.now() - 1000).toISOString(), validUntil: new Date(Date.now() + 86400000).toISOString(), canRevokeKeys: false, eventId: '123e4567-e89b-42d3-a456-426614174001', issuedAt: new Date().toISOString() };
+    const registrationPayload = { actorReviewerId: actor.actorReviewerId, actorKeyId: actor.actorKeyId, reviewerId: 'new-reviewer', keyId: 'new-reviewer-key-1', publicKeyPem: crypto.generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }), reason: 'APPROVED_REVIEWER_ONBOARDING', validFrom: new Date(Date.now() - 1000).toISOString(), validUntil: new Date(Date.now() + 86400000).toISOString(), canRevokeKeys: false, canRegisterKeys: true, eventId: '123e4567-e89b-42d3-a456-426614174001', issuedAt: new Date().toISOString() };
     const registrationSignature = crypto.sign(null, Buffer.from(JSON.stringify(buildReviewerKeyRegistrationPayload(registrationPayload))), pair.privateKey).toString('base64');
     const registrationResponse = await fetch(base + '/reviewer-keys/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...registrationPayload, signature: registrationSignature }) });
     assert.strictEqual(registrationResponse.status, 201);
     assert.strictEqual((await registrationResponse.json()).status, 'REGISTERED');
     assert.strictEqual(registerCalls, 1);
+    assert.strictEqual(grantedRegisterCapability, true);
     const rejectedRegistration = await fetch(base + '/reviewer-keys/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...registrationPayload, keyId: 'tampered-key', signature: registrationSignature }) });
     assert.strictEqual(rejectedRegistration.status, 401);
     assert.strictEqual(registerCalls, 1);
