@@ -101,3 +101,10 @@ Pull request: #45 (Draft/Open; not merged)
 - This was a test-script correctness defect, not evidence of a bypass in the HMAC verifier. The negative SQL remains staging-only and has not been executed against PostgreSQL.
 - Backend Checks and Backend Smoke Test passed for the SQL fix commit; ABPAS Diagnostics was still in progress at last poll. The later static-guard commit has no visible workflow run yet. Do not attribute prior CI results to the later head.
 - High risk remains open/unvalidated. No staging database, HMAC key, migration, reviewer state, merge, or deployment changed.
+
+
+## 2026-12-28 — CR-A55: private HMAC helper execution privilege preflight
+
+- Added a read-only target-database assertion that every reviewer lifecycle wrapper owner can EXECUTE both private proof-frame and HMAC-verification helpers. This supplements wrapper/table ownership and SECURITY DEFINER/search_path checks; otherwise a correctly owned wrapper could still fail closed if helper EXECUTE privileges were absent.
+- Added a static CI guard for the new assertion. This is a source/preflight improvement only; no live database privilege result exists and no SQL was executed.
+- Latest code head at update: `165ea8ea9d29633ee4caf2a818f97fb4b2aabbc3`; fresh CI not yet visible. High risk remains open/unvalidated. No secret provisioning, migration application, bootstrap, merge, or deployment.
