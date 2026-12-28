@@ -30,6 +30,19 @@ select
  not has_schema_privilege('service_role','private','USAGE') as service_role_cannot_use_private_schema,
  not has_function_privilege('service_role','private.narmada_x_verify_rpc_proof(text,text,timestamp with time zone,text,bytea,uuid)','EXECUTE') as service_role_cannot_call_proof_verifier,
  has_function_privilege('service_role','public.revoke_narmada_x_reviewer_key(text,text,text,text,text,uuid,text,timestamp with time zone,text)','EXECUTE') as service_role_can_call_revocation_rpc,
+ (select count(*)=3 and count(distinct p.proowner)=1
+    and bool_and(p.prosecdef)
+    and bool_and(coalesce(p.proconfig,'{}'::text[]) @> array['search_path=""'])
+    and bool_and(pg_catalog.pg_get_userbyid(p.proowner) not in ('service_role','anon','authenticated'))
+  from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.proname in ('register_narmada_x_reviewer_key','rotate_narmada_x_reviewer_key','revoke_narmada_x_reviewer_key')) as reviewer_wrappers_secure_definer_with_pinned_search_path,
+ (select bool_and(p.proowner=(select c.relowner from pg_catalog.pg_class c where c.oid=to_regclass('private.narmada_x_rpc_proof_keys')))
+    and bool_and(p.proowner=(select c.relowner from pg_catalog.pg_class c where c.oid=to_regclass('private.narmada_x_rpc_proof_uses')))
+  from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public' and p.proname in ('register_narmada_x_reviewer_key','rotate_narmada_x_reviewer_key','revoke_narmada_x_reviewer_key')) as wrapper_owner_matches_private_registry_owner,
+ (select p.prosecdef is false and coalesce(p.proconfig,'{}'::text[]) @> array['search_path=""']
+    and pg_catalog.pg_get_userbyid(p.proowner) not in ('service_role','anon','authenticated')
+  from pg_catalog.pg_proc p where p.oid=to_regprocedure('private.narmada_x_verify_rpc_proof(text,text,timestamp with time zone,text,bytea,uuid)')) as proof_verifier_invoker_with_pinned_search_path,
  coalesce((select overload_count=1 from public_rpc_counts where proname='register_narmada_x_reviewer_key'),false) as exactly_one_register_rpc_overload,
  coalesce((select overload_count=1 from public_rpc_counts where proname='rotate_narmada_x_reviewer_key'),false) as exactly_one_rotate_rpc_overload,
  coalesce((select overload_count=1 from public_rpc_counts where proname='revoke_narmada_x_reviewer_key'),false) as exactly_one_revoke_rpc_overload,
