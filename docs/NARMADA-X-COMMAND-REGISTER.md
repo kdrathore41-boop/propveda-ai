@@ -209,3 +209,11 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - Added static migration regression assertions for all three operation schemas, byte bounds, argument counts, and timestamp checks. Source-level change only; PostgreSQL has not executed this migration or proved live Node/SQL parity.
 - Latest source/test commits: migration `5ef453f19b07b99460923bbd1f490305f03e5984`; static test `cf74ac8fc02380efa8bdfd8b82defba7df2f8cf3`. Fresh CI has not yet been observed for these commits.
 - No staging project identified/authorized, no database preflight or SQL diagnostic execution, no HMAC secret provisioning, migration application, reviewer bootstrap, merge, or deployment. High risk remains open/unvalidated.
+
+
+## 2026-12-28 — CR-A66: SQL migration structure and CI regression corrections
+
+- CI exposed two defects in the initial CR-A65 edit sequence: a static test string had invalid JavaScript quoting, and an editing pass left a duplicated/orphaned SQL helper tail. Both were corrected; the migration now has exactly one frame builder, one proof verifier, one each of register/rotate/revoke wrappers, three verifier invocations, and balanced eight PL/pgSQL opening/closing delimiters.
+- Corrected test assertion uses a double-quoted JavaScript literal for the embedded SQL UTF-8 expression. Earlier failed runs are retained as failed intermediate validation, not hidden or described as passes.
+- Corrected source commit: `fd5f78857e408b3541f7b6f6f609e10a32d300e6`. CI on this exact source commit was queued/in progress at register update time; final outcome must be checked before claiming CI success.
+- No live PostgreSQL execution, staging validation, HMAC key provisioning, migration application, reviewer bootstrap, merge, or deployment. High risk remains open/unvalidated.
