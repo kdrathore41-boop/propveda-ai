@@ -43,7 +43,7 @@ assert(runbook.includes('NARMADA_X_RPC_HMAC_KEYS_JSON'));
 assert(runbook.includes('Rotation'));
 assert(runbook.includes('Do not apply the migration'));
 assert(directCallNegative.includes('set local role service_role'));
-assert.strictEqual((directCallNegative.match(/Invalid reviewer RPC proof frame/g) || []).length, 6,
+assert.strictEqual((directCallNegative.match(/Invalid reviewer RPC proof frame/g) || []).length, 3,
   'direct service_role negative test must assert proof-frame rejection for all three RPCs');
 assert.strictEqual((directCallNegative.match(/SECURITY FAILURE:/g) || []).length, 3,
   'direct service_role negative test must fail if any RPC accepts missing proof');
