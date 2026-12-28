@@ -62,6 +62,18 @@ function canonicalField(value, type, maxBytes, field) {
     if (typeof value !== 'string' || !value.trim()) throw new Error(field + ' is required');
     if (value.trim() !== value) throw new Error(field + ' must not contain leading or trailing whitespace');
     canonical = value;
+    if (field.endsWith('_pem')) {
+      // PEM encoders conventionally append one final LF (or CRLF). Preserve
+      // those exact bytes while still rejecting leading whitespace and extra
+      // trailing whitespace that would make signed intent ambiguous.
+      const pemBody = canonical.endsWith('\\r\\n') ? canonical.slice(0, -2)
+        : canonical.endsWith('\\n') ? canonical.slice(0, -1) : canonical;
+      if (canonical.trimStart() !== canonical || pemBody.trimEnd() !== pemBody) {
+        throw new Error(field + ' must not contain leading or extra trailing whitespace');
+      }
+    } else if (canonical.trim() !== canonical) {
+      throw new Error(field + ' must not contain leading or trailing whitespace');
+    }
     if (type === 'uuid') {
       if (!UUID_V4.test(value)) throw new Error(field + ' must be a canonical lowercase UUID v4');
     } else if (type === 'timestamp') {
