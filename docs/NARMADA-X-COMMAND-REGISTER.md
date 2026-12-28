@@ -114,3 +114,9 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - Latest PR #55 head before this register entry had all three CI checks completed successfully: two `backend-checks` and one `smoke`. The subsequent runbook-only edit clarifies the single key-provisioning step and changes rotation order to insert the new registry key before switching server instances, retaining the old key through rollout/rollback. CI must be checked again for the final docs head.
 - Independent source review confirmed the HMAC verifier is SECURITY INVOKER, called from SECURITY DEFINER reviewer lifecycle RPCs with pinned empty search paths; private helper EXECUTE is revoked from API roles; proof-use ledger blocks UPDATE/DELETE and uses a unique event UUID for replay prevention; the private key registry denies `service_role` table access in migration grants and preflight checks.
 - No live PostgreSQL execution, privilege proof, SQL/Node parity run, staging negative tests, key provisioning, migration, bootstrap, merge, or deployment. PR #55 remains draft and High risk remains open.
+
+
+## 2026-12-28 — CR-A53: reviewer SECURITY DEFINER owner-context preflight
+
+- Extended read-only HMAC preflight to verify all three reviewer lifecycle wrappers are SECURITY DEFINER, pin an empty search_path, share one trusted owner, and match the owner of both private HMAC registries. It also verifies the proof verifier is SECURITY INVOKER with an empty search_path and a non-API owner. Added static CI guards for all three outputs.
+- This closes a source-review observability gap: effective function owner and definer context must be verified on the target database, not inferred from migration source alone. No database was queried and no runtime ownership claim is made.
