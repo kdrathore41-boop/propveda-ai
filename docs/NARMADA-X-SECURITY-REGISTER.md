@@ -52,6 +52,7 @@ Pull request: #45 (Draft/Open; not merged)
 
 
 ## 2026-12-28 — CR-A48: retired proof-key rejection coverage
+- The staging negative matrix now also includes an unknown proof-key ID, alongside missing-proof direct calls and retired-key rejection. This remains unexecuted staging test coverage, not live validation.
 
 - Added a staging-only negative case that temporarily marks the single test HMAC proof key RETIRED, verifies the lifecycle RPC rejects it with the inactive-key error, restores its metadata row, and rolls the entire test transaction back.
 - Independent review found malformed dollar-quote delimiters in the staging diagnostic; these were corrected and a static CI guard now checks balanced PostgreSQL DO blocks and rejects malformed single-dollar delimiters.
