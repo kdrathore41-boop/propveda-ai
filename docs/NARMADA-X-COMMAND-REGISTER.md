@@ -120,3 +120,12 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 
 - Extended read-only HMAC preflight to verify all three reviewer lifecycle wrappers are SECURITY DEFINER, pin an empty search_path, share one trusted owner, and match the owner of both private HMAC registries. It also verifies the proof verifier is SECURITY INVOKER with an empty search_path and a non-API owner. Added static CI guards for all three outputs.
 - This closes a source-review observability gap: effective function owner and definer context must be verified on the target database, not inferred from migration source alone. No database was queried and no runtime ownership claim is made.
+
+
+## 2026-12-28 — CR-A54: staging negative-test secret alias corrected
+
+- Fresh source review found a concrete SQL diagnostic defect: the HMAC negative-test CTE exposed the staging secret as `proof_secret`, while its MAC expression referenced undefined `decrypted_secret`. This would stop the staging test before its negative cases ran.
+- Corrected the expression to use `proof_secret` in commit `8787cfb326511dd23e6819ddcb8a8a068943ef06`; no secret is selected into the temporary fixture output or printed.
+- Added a static CI assertion that requires the declared alias and rejects the stale identifier in commit `b3911b9fa1a09b2bbf02d44e11fa09cd1ca6bfdf`.
+- On code commit `8787cfb326511dd23e6819ddcb8a8a068943ef06`, Backend Checks and Backend Smoke Test passed; ABPAS Diagnostics was still running at the last poll. No workflow run was yet visible for the subsequent static-guard commit `b3911b9fa1a09b2bbf02d44e11fa09cd1ca6bfdf`.
+- PR #55 description corrected to document private-table key storage rather than the removed Vault design. PR remains Draft/Open. No staging SQL, migration, secret provisioning, merge, or deployment occurred.
