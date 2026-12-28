@@ -167,3 +167,10 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - Added static CI guards for both altered-argument cases, rollback assertions, and absence of the old secret-exposure pattern in temporary fixture output.
 - Diagnostic commit: 9593f83a4b7d61e84896147fcd745fc3baf318f4; secret-exposure correction: 7d10f4b1ccaceedbeddac7e9a29af5ab2294a205; static guard: 3e02033e7bc5166720c86740d0899f5186995a33; regex/static guard correction: 5e48a9992e8c320ac03163c86286666809dd7304.
 - CI on diagnostic and secret-exposure commits passed all three workflows. The first static-guard commit had CI queued/in progress; latest corrected guard requires CI confirmation. SQL has not been executed against any database; this is unexecuted staging test coverage only.
+
+
+## 2026-12-28 — CR-A60: corrected static guard and final CI confirmation
+
+- The first static-guard commit 3e02033 failed CI because its secret-exposure regex was over-escaped. Replaced it with a direct assertion against the exact unsafe fixture projection string; this was a test-guard defect, not an application or SQL migration defect.
+- All three workflows passed on corrected code commit 5e48a9992e8c320ac03163c86286666809dd7304: Backend Checks, Backend Smoke Test, and ABPAS Diagnostics. Backend Checks log confirms `Reviewer RPC HMAC migration security invariants: PASS`, reviewer-key store tests, Node proof-frame tests, and PostgreSQL parity-vector fixture tests.
+- Documentation-only register commits followed. No source code changed after the CI-tested code commit. No live PostgreSQL execution, migration, key provisioning, bootstrap, merge, or deployment.
