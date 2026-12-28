@@ -25,5 +25,8 @@ select
  not has_schema_privilege('service_role','private','USAGE') as service_role_cannot_use_private_schema,
  not has_function_privilege('service_role','private.narmada_x_verify_rpc_proof(text,text,timestamp with time zone,text,bytea,uuid)','EXECUTE') as service_role_cannot_call_proof_verifier,
  has_function_privilege('service_role','public.revoke_narmada_x_reviewer_key(text,text,text,text,text,uuid,text,timestamp with time zone,text)','EXECUTE') as service_role_can_call_revocation_rpc,
+ (to_regclass('vault.decrypted_secrets') is not null and not has_table_privilege('service_role',to_regclass('vault.decrypted_secrets'),'SELECT')) as service_role_cannot_read_decrypted_vault_secrets,
+ (to_regclass('vault.secrets') is not null and not has_table_privilege('service_role',to_regclass('vault.secrets'),'SELECT')) as service_role_cannot_read_vault_secret_metadata,
+ (to_regclass('vault.secrets') is not null and not has_table_privilege('service_role',to_regclass('vault.secrets'),'DELETE')) as service_role_cannot_delete_vault_secrets,
  (select count(*) from private.narmada_x_rpc_proof_keys where status='ACTIVE') as active_proof_key_count,
  (select count(*) from private.narmada_x_rpc_proof_uses) as consumed_proof_count;
