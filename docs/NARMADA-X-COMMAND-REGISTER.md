@@ -248,7 +248,7 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 
 - Active integration branch for this workstream: `security/narmada-x-reviewer-rpc-hmac-proof-ci`; PR #55 is Draft/Open, unmerged, based on PR #45 head `414e7a1d5022367d257de100d8bf4452628ba2e9`.
 - Reviewed PR #55 code HEAD: `541a47607b36c3acd7e68268e5832c12ced0d955`.
-- Reconciled into this branch: PR #46 fail-closed LGD identity matching (district, tehsil, village LGD codes and official village name); PR #52 durable reviewer route/key registry/audit integration and migration `202612280005_narmada_x_audit_events.sql); PR #55 database HMAC RPC proof boundary and migration `202612280006_narmada_x_reviewer_rpc_proof.sql`.
+- Reconciled into this branch: PR #46 fail-closed LGD identity matching (district, tehsil, village LGD codes and official village name); PR #52 durable reviewer route/key registry/audit integration and migration `202612280005_narmada_x_audit_events.sql`; PR #55 database HMAC RPC proof boundary and migration `202612280006_narmada_x_reviewer_rpc_proof.sql`.
 - Migration sequence represented by this branch: `202612280001` through `202612280006`. Do not apply PR #48's duplicate audit migration `202612270001_narmada_x_audit_events.sql` together with migration `005`.
 - CI on reviewed HEAD: Backend Checks, Backend Smoke Test, ABPAS Diagnostics — **3/3 PASS**. CI does not execute the Supabase SQL diagnostics or establish live database behavior.
 - **Remaining finite gate:** disposable staging project identification and explicit authorization; read-only preflight; approved staging migration execution; Node/SQL parity; HMAC positive/negative tests; role/grant isolation; append-only audit and rollback validation. No staging target is currently verified/authorized.
