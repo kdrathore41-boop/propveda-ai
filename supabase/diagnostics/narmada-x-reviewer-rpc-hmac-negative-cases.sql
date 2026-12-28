@@ -34,7 +34,8 @@ scenarios(scenario, issued_at, event_id, signed_reason, call_reason) as (
     ('stale_timestamp', date_trunc('milliseconds',clock_timestamp()-interval '6 minutes'), '123e4567-e89b-42d3-a456-426614174403'::uuid, 'negative test', 'negative test'),
     ('future_timestamp', date_trunc('milliseconds',clock_timestamp()+interval '31 seconds'), '123e4567-e89b-42d3-a456-426614174404'::uuid, 'negative test', 'negative test'),
     ('replayed_proof_uuid', date_trunc('milliseconds',clock_timestamp()), '123e4567-e89b-42d3-a456-426614174405'::uuid, 'negative test', 'negative test'),
-    ('retired_key', date_trunc('milliseconds',clock_timestamp()), '123e4567-e89b-42d3-a456-426614174406'::uuid, 'negative test', 'negative test')
+    ('retired_key', date_trunc('milliseconds',clock_timestamp()), '123e4567-e89b-42d3-a456-426614174406'::uuid, 'negative test', 'negative test'),
+    ('unknown_key', date_trunc('milliseconds',clock_timestamp()), '123e4567-e89b-42d3-a456-426614174407'::uuid, 'negative test', 'negative test')
 ),
 framed as (
   select s.*, a.key_id,
@@ -46,7 +47,8 @@ framed as (
     a.decrypted_secret
   from scenarios s cross join active_key a
 )
-select scenario, key_id, issued_at, event_id, call_reason,
+select scenario, case when scenario='unknown_key' then 'narmada-x-unknown-test-key' else key_id end as key_id,
+  issued_at, event_id, call_reason,
   case when scenario='wrong_mac' then repeat('0',64)
        else encode(extensions.hmac(proof_frame,decode(decrypted_secret,'hex'),'sha256'),'hex')
   end as proof_mac
@@ -72,7 +74,7 @@ set local role service_role;
 do $$
 declare r record; v_message text; v_expected text;
 begin
-  for r in select * from pg_temp.nx_hmac_negative_fixtures where scenario <> 'retired_key' order by scenario loop
+  for r in select * from pg_temp.nx_hmac_negative_fixtures where scenario not in ('retired_key','unknown_key') order by scenario loop
     v_expected := case
       when r.scenario in ('wrong_mac','altered_argument') then 'Reviewer RPC proof signature is invalid'
       when r.scenario in ('stale_timestamp','future_timestamp') then 'Reviewer RPC proof is outside allowed time window'
