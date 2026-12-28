@@ -24,12 +24,12 @@ for (const required of [
   'coalesce(p_can_register_keys,false)', 'pg_catalog.strpos'
 ]) assert(migration.toLowerCase().includes(required.toLowerCase()), 'migration missing security invariant: ' + required);
 
-assert.strictEqual((migration.match(/perform private\\.narmada_x_verify_rpc_proof\\(/g) || []).length, 3,
+assert.strictEqual((migration.match(/perform private\.narmada_x_verify_rpc_proof\(/g) || []).length, 3,
   'all three SECURITY DEFINER RPCs must invoke the database-side proof verifier');
-assert(!/^as \\$$/m.test(migration) && !/^\\$;$/m.test(migration),
+assert(!/^as \$$/m.test(migration) && !/^\$;$/m.test(migration),
   'migration must not contain malformed single-dollar PL/pgSQL delimiters');
-assert.strictEqual((migration.match(/^(?:as|do) \\$\\$/gm) || []).length,
-  (migration.match(/^\\$\\$;$/gm) || []).length,
+assert.strictEqual((migration.match(/^(?:as|do) \$\$/gm) || []).length,
+  (migration.match(/^\$\$;$/gm) || []).length,
   'all PL/pgSQL dollar-quoted function bodies must have balanced delimiters');
 assert(migration.includes('drop function if exists public.register_narmada_x_reviewer_key(text,text,text,boolean,boolean,timestamptz,timestamptz,text,text,text,uuid);'),
   'legacy 11-argument registration overload must be dropped to prevent unsigned service_role bypass');
@@ -37,11 +37,11 @@ assert(migration.includes('drop function if exists public.revoke_narmada_x_revie
   'legacy unsigned revoke overload must be dropped');
 assert(migration.includes('drop function if exists public.rotate_narmada_x_reviewer_key(text,text,text,text,boolean,timestamptz,timestamptz,text,text,text,uuid,uuid);'),
   'legacy unsigned rotate overload must be dropped');
-assert(!/grant\\s+execute[^;]*bootstrap_narmada_x_first_reviewer/i.test(migration),
+assert(!/grant\s+execute[^;]*bootstrap_narmada_x_first_reviewer/i.test(migration),
   'SQL-operator-only first reviewer bootstrap must not be exposed through the HMAC API migration');
 assert(!/narmada_x_rpc_placeholder|YOUR_SECRET|[0-9a-f]{64}/i.test(migration),
   'migration must not contain placeholders or HMAC secret material');
-assert(!/grant\\s+execute[^;]*private\\.narmada_x_verify_rpc_proof/i.test(migration),
+assert(!/grant\s+execute[^;]*private\.narmada_x_verify_rpc_proof/i.test(migration),
   'private proof verifier must not be granted to API roles');
 for (const required of [
   'postgrest_schema_config_detected', 'vault_not_exposed_to_postgrest',
@@ -50,7 +50,7 @@ for (const required of [
   'service_role_cannot_read_vault_secret_metadata',
   'service_role_cannot_delete_vault_secrets'
 ]) assert(preflight.includes(required), 'preflight missing Vault/API security check: ' + required);
-assert(!/decrypted_secret\\s*,|select\\s+\\*\\s+from\\s+vault\\.decrypted_secrets/i.test(preflight),
+assert(!/decrypted_secret\s*,|select\s+\*\s+from\s+vault\.decrypted_secrets/i.test(preflight),
   'preflight must not display Vault secret contents');
 
 assert(parity.includes('private.narmada_x_build_rpc_proof_frame'));
