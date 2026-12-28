@@ -38,13 +38,13 @@ The HMAC key should be a separately provisioned high-entropy secret stored in a 
 
 ## Node-side frame prototype (not an active control)
 
-A pure Node encoder now exists at `backend/reviewer-rpc-proof-frame.js`, with `backend/reviewer-rpc-proof-frame-test.js` in the backend smoke suite. It creates a deterministic length-prefixed frame for the three current RPC argument sets:
+A pure Node encoder now exists at `backend/reviewer-rpc-proof-frame.js`, with `backend/reviewer-rpc-proof-frame-test.js` in the backend smoke suite. It creates a deterministic length-prefixed frame with proof-key version and canonical proof issue timestamp first, followed by the three operation argument sets:
 
 - `revoke`: reviewer, target key, actor reviewer, actor key, reason, event UUID.
 - `register`: reviewer, new key, public PEM, revoke/register capabilities, validity timestamps, registrar, actor key, reason, event UUID.
 - `rotate`: reviewer, old/new key IDs, new public PEM, revoke capability, validity timestamps, actor, actor key, reason, registration event UUID, retirement event UUID.
 
-The encoder rejects missing values, non-NFC text, leading/trailing whitespace, over-limit UTF-8 byte lengths, noncanonical UTC millisecond timestamps, and non-lowercase UUIDv4 values. It is deliberately not wired into the Supabase store and contains no HMAC secret or MAC generation. CI passing its Node unit tests is not evidence of PostgreSQL parity or a security boundary. The database encoder, HMAC key storage/verification, constant-time comparison, and live non-production validation remain unimplemented.
+The encoder rejects missing values, non-NFC text, leading/trailing whitespace, over-limit UTF-8 byte lengths, noncanonical UTC millisecond timestamps, and non-lowercase UUIDv4 values. Both proof metadata fields are cryptographically intended to be bound by the future MAC; the database must enforce key validity and a short age window against its own clock. It is deliberately not wired into the Supabase store and contains no HMAC secret or MAC generation. CI passing its Node unit tests is not evidence of PostgreSQL parity or a security boundary. The database encoder, HMAC key storage/verification, constant-time comparison, and live non-production validation remain unimplemented.
 
 ## Mandatory pre-implementation checks
 
