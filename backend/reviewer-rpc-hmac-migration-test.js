@@ -26,7 +26,7 @@ for (const required of [
 
 assert.strictEqual((migration.match(/perform private\.narmada_x_verify_rpc_proof\(/g) || []).length, 3,
   'all three SECURITY DEFINER RPCs must invoke the database-side proof verifier');
-assert(!/^as \$/m.test(migration) && !/^\$;$/m.test(migration),
+assert(!/^as \$$/m.test(migration) && !/^\$;$/m.test(migration),
   'migration must not contain malformed single-dollar PL/pgSQL delimiters');
 assert.strictEqual((migration.match(/^as \$\$/gm) || []).length,
   (migration.match(/^\$\$;$/gm) || []).length,
