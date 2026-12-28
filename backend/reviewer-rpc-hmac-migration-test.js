@@ -8,6 +8,7 @@ const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrat
 const preflight = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-rpc-hmac-preflight.sql'), 'utf8');
 const parity = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-rpc-proof-frame-helper-parity.sql'), 'utf8');
 const runbook = fs.readFileSync(path.join(__dirname, '..', 'docs', 'narmada-x-reviewer-rpc-hmac-operations.md'), 'utf8');
+const directCallNegative = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-reviewer-rpc-hmac-direct-call-negative.sql'), 'utf8');
 
 for (const required of [
   'vault.decrypted_secrets', 'extensions.hmac', 'clock_timestamp()',
@@ -41,5 +42,10 @@ assert.strictEqual((parity.match(/'hmac-key-v1'/g) || []).length, 3, 'SQL helper
 assert(runbook.includes('NARMADA_X_RPC_HMAC_KEYS_JSON'));
 assert(runbook.includes('Rotation'));
 assert(runbook.includes('Do not apply the migration'));
+assert(directCallNegative.includes('set local role service_role'));
+assert.strictEqual((directCallNegative.match(/Invalid reviewer RPC proof frame/g) || []).length, 6,
+  'direct service_role negative test must assert proof-frame rejection for all three RPCs');
+assert.strictEqual((directCallNegative.match(/SECURITY FAILURE:/g) || []).length, 3,
+  'direct service_role negative test must fail if any RPC accepts missing proof');
 
 console.log('Reviewer RPC HMAC migration security invariants: PASS');
