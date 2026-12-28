@@ -142,7 +142,31 @@ update private.narmada_x_rpc_proof_keys
  where key_id=(select key_id from pg_temp.nx_hmac_negative_fixtures where scenario='retired_key')
    and status='RETIRED';
 
-do $$
+-- Unknown key IDs must be rejected before any secret lookup or MAC comparison.
+set local role service_role;
+do $
+declare r record; v_message text;
+begin
+  select * into r from pg_temp.nx_hmac_negative_fixtures where scenario='unknown_key';
+  begin
+    perform public.revoke_narmada_x_reviewer_key(
+      'nx-hmac-test-target','nx-hmac-test-target-key',
+      'nx-hmac-test-actor','nx-hmac-test-actor-key',
+      r.call_reason,r.event_id,r.key_id,r.issued_at,r.proof_mac
+    );
+    raise exception 'SECURITY FAILURE: unknown HMAC proof key was accepted';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message not like '%Reviewer RPC proof key is not active%' then
+      raise exception 'Unexpected unknown-key rejection: %', v_message;
+    end if;
+    raise notice 'PASS: unknown HMAC proof key rejected';
+  end;
+end;
+$;
+reset role;
+
+do $
 declare v_keys bigint; v_events bigint; v_uses bigint; b record;
 begin
   select * into b from pg_temp.nx_hmac_negative_baseline;
