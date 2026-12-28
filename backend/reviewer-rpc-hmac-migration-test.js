@@ -9,6 +9,7 @@ const preflight = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagno
 const parity = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-rpc-proof-frame-helper-parity.sql'), 'utf8');
 const runbook = fs.readFileSync(path.join(__dirname, '..', 'docs', 'narmada-x-reviewer-rpc-hmac-operations.md'), 'utf8');
 const directCallNegative = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-reviewer-rpc-hmac-direct-call-negative.sql'), 'utf8');
+const registerRotateNegative = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-reviewer-rpc-hmac-register-rotate-negative.sql'), 'utf8');
 const negativeCases = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-reviewer-rpc-hmac-negative-cases.sql'), 'utf8');
 
 for (const required of [
@@ -97,5 +98,11 @@ assert.strictEqual((negativeCases.match(/^do \$\$/gm) || []).length,
   'staging negative SQL must have balanced PostgreSQL dollar-quoted blocks');
 assert(!/^do \$(?=\s*$)/m.test(negativeCases) && !/^\$;$/m.test(negativeCases),
   'staging negative SQL must not contain malformed single-dollar delimiters');
+assert(registerRotateNegative.includes('register rejects altered signed argument'), 'staging SQL must verify register argument binding');
+assert(registerRotateNegative.includes('rotate rejects altered signed argument'), 'staging SQL must verify rotate argument binding');
+assert(registerRotateNegative.includes('altered register/rotate calls made no persistent reviewer or proof-use writes'), 'register/rotate negative SQL must assert rollback invariants');
+assert(registerRotateNegative.includes('rollback;'), 'register/rotate negative SQL must roll back all test work');
+assert(!/select \\*,\\s*encode\\(extensions\\.hmac\\(proof_frame,decode\\(secret_hex/i.test(registerRotateNegative),
+  'temporary service_role fixtures must not expose the HMAC secret');
 
 console.log('Reviewer RPC HMAC migration security invariants: PASS');
