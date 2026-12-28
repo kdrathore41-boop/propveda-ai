@@ -77,6 +77,29 @@ class SupabaseReviewerKeyStore {
     if (!result || result.status !== 'REGISTERED' || result.event_id !== input.p_event_id) throw new Error('Reviewer key registration was not durably acknowledged.');
     return result;
   }
+  async rotateReviewerKey({ reviewerId, oldKeyId, newKeyId, newPublicKeyPem, canRevokeKeys = false, validFrom, validUntil, rotatedBy, actorKeyId, reason, registrationEventId, retirementEventId } = {}) {
+    if (!this.configured) throw new Error('Reviewer key storage is not configured.');
+    const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+    const input = {
+      p_reviewer_id: clean(reviewerId, 120), p_old_key_id: clean(oldKeyId, 120), p_new_key_id: clean(newKeyId, 120),
+      p_new_public_key_pem: clean(newPublicKeyPem, 4096), p_can_revoke_keys: canRevokeKeys === true,
+      p_valid_from: validFrom, p_valid_until: validUntil, p_rotated_by: clean(rotatedBy, 120),
+      p_actor_key_id: clean(actorKeyId, 120), p_reason: clean(reason, 500),
+      p_registration_event_id: registrationEventId, p_retirement_event_id: retirementEventId
+    };
+    if (!input.p_reviewer_id || !input.p_old_key_id || !input.p_new_key_id || input.p_old_key_id === input.p_new_key_id || !input.p_new_public_key_pem || !input.p_valid_from || !input.p_valid_until || !input.p_rotated_by || !input.p_actor_key_id || !input.p_reason) throw new Error('Reviewer, old/new keys, validity, actor, and reason are required.');
+    if (input.p_new_public_key_pem.includes('PRIVATE KEY') || !input.p_new_public_key_pem.startsWith('-----BEGIN PUBLIC KEY-----')) throw new Error('Only a PEM-encoded public key may be rotated in.');
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuid.test(input.p_registration_event_id || '') || !uuid.test(input.p_retirement_event_id || '') || input.p_registration_event_id === input.p_retirement_event_id) throw new Error('Two distinct valid UUID event IDs are required.');
+    const headers = { apikey: this.serviceRoleKey, 'Content-Type': 'application/json' };
+    if (!this.serviceRoleKey.startsWith('sb_secret_')) headers.Authorization = 'Bearer ' + this.serviceRoleKey;
+    const response = await this.fetchImpl(this.url + '/rest/v1/rpc/rotate_narmada_x_reviewer_key', { method: 'POST', headers, body: JSON.stringify(input) });
+    const body = await response.text();
+    if (!response.ok) { const error = new Error('Reviewer key rotation failed (' + response.status + '): ' + body.slice(0, 400)); error.status = response.status === 409 || response.status === 23505 ? 409 : response.status; throw error; }
+    const result = body ? JSON.parse(body) : null;
+    if (!result || result.status !== 'ROTATED' || result.registration_event_id !== input.p_registration_event_id || result.retirement_event_id !== input.p_retirement_event_id) throw new Error('Reviewer key rotation was not durably acknowledged.');
+    return result;
+  }
   async revokeReviewerKey({ reviewerId, keyId, revokedBy, actorKeyId, reason, eventId = crypto.randomUUID() } = {}) {
     if (!this.configured) throw new Error('Reviewer key storage is not configured.');
     const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
