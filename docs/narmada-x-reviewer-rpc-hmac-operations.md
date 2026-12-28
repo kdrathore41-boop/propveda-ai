@@ -13,7 +13,7 @@ The same 32-byte HMAC key must be present in the trusted application runtime and
    - `NARMADA_X_RPC_HMAC_KEYS_JSON` to a JSON object mapping the key ID to the same 64-character hex value.
    - `NARMADA_X_RPC_HMAC_ACTIVE_KEY_ID` to that key ID.
    Never expose either variable to browser code, logs, public diagnostics, or API responses.
-4. Using a controlled privileged SQL operator session, insert the secret into the private registry. Do not place it in a migration, repository, issue, or application logs. Treat SQL session/query history as sensitive because it may contain the literal. The registry row is protected from `service_role` by private-schema and table grants; database owners/privileged operators remain trusted:
+3. Using a controlled privileged SQL operator session, insert the secret into the private registry. Do not place it in a migration, repository, issue, or application logs. Treat SQL session/query history as sensitive because it may contain the literal. The registry row is protected from `service_role` by private-schema and table grants; database owners/privileged operators remain trusted:
    ```sql
    insert into private.narmada_x_rpc_proof_keys
      (key_id, secret_hex, status, valid_from, valid_until)
@@ -21,8 +21,8 @@ The same 32-byte HMAC key must be present in the trusted application runtime and
      ('hmac-key-v1', '<64-lowercase-hex-secret>', 'ACTIVE',
       now() - interval '1 minute', now() + interval '365 days');
    ```
-5. Run `supabase/diagnostics/narmada-x-rpc-hmac-preflight.sql`. Confirm both private registries exist, pgcrypto is in `extensions`, `private` is not exposed through PostgREST, `service_role` cannot use or call the private schema, cannot read or mutate the proof-key registry, cannot directly mutate reviewer keys/events, cannot invoke first-reviewer bootstrap, and each reviewer lifecycle RPC has exactly one overload. Do not proceed if any check is false.
-6. Run `supabase/diagnostics/narmada-x-rpc-proof-frame-helper-parity.sql`. All three operation rows must return `matches = true`.
+4. Run `supabase/diagnostics/narmada-x-rpc-hmac-preflight.sql`. Confirm both private registries exist, pgcrypto is in `extensions`, `private` is not exposed through PostgREST, `service_role` cannot use or call the private schema, cannot read or mutate the proof-key registry, cannot directly mutate reviewer keys/events, cannot invoke first-reviewer bootstrap, and each reviewer lifecycle RPC has exactly one overload. Do not proceed if any check is false.
+5. Run `supabase/diagnostics/narmada-x-rpc-proof-frame-helper-parity.sql`. All three operation rows must return `matches = true`.
 
 ## Rotation
 
@@ -39,6 +39,7 @@ The same 32-byte HMAC key must be present in the trusted application runtime and
 - proof older than five minutes or more than 30 seconds in the future;
 - replay of a previously consumed event UUID;
 - direct invocation of each SECURITY DEFINER RPC with service_role but without a valid HMAC proof;
+- altered-argument valid-MAC tests for register, rotate, and revoke;
 - service_role cannot access the private schema or execute its helper functions;
 - The private schema is not exposed by PostgREST;
 - all RPC state and event writes roll back if proof verification fails.
