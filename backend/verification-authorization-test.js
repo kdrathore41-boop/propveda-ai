@@ -26,6 +26,9 @@ cases.push(
     ingestRoute.indexOf('isUnattestedVerifiedWrite(b.status)') >= 0 &&
     ingestRoute.indexOf('REVIEWER_ATTESTATION_REQUIRED') >= 0 &&
     ingestRoute.indexOf('isUnattestedVerifiedWrite(b.status)') < ingestRoute.indexOf('write(\'evidence\',rows)')],
+  ['verification check audit does not claim a new VERIFIED write',
+    server.includes("audit('PROPERTY_VERIFICATION_CHECKED'") &&
+    !server.includes("audit('PROPERTY_VERIFIED'")],
   ['verification case result rejects unattested VERIFIED before case or evidence mutation',
     resultRoute.indexOf('isUnattestedVerifiedWrite(result)') >= 0 &&
     resultRoute.indexOf('REVIEWER_ATTESTATION_REQUIRED') >= 0 &&
