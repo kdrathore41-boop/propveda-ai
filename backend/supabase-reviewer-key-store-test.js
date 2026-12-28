@@ -133,6 +133,11 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
   assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_registered_by, 'owner-reviewer-001');
   assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_can_revoke_keys, false);
   assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_can_register_keys, true);
+  const registrationBody = JSON.parse(registrationCalls[0].options.body);
+  assert.strictEqual(registrationBody.p_proof_key_id, 'hmac-key-v1');
+  assert.strictEqual(registrationBody.p_proof_mac,
+    crypto.createHmac('sha256', Buffer.from(proofSecret, 'hex'))
+      .update(buildReviewerRpcProofFrame('register', registrationBody)).digest('hex'));
   assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_public_key_pem, publicPemWithFinalNewline,
     'the PEM bytes must not be silently trimmed or rewritten');
   await assert.rejects(() => registrationStore.registerReviewerKey({
@@ -159,6 +164,10 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
   assert.strictEqual(rotationBody.p_old_key_id, 'old-key');
   assert.strictEqual(rotationBody.p_new_key_id, 'new-key');
   assert.notStrictEqual(rotationBody.p_registration_event_id, rotationBody.p_retirement_event_id);
+  assert.strictEqual(rotationBody.p_proof_key_id, 'hmac-key-v1');
+  assert.strictEqual(rotationBody.p_proof_mac,
+    crypto.createHmac('sha256', Buffer.from(proofSecret, 'hex'))
+      .update(buildReviewerRpcProofFrame('rotate', rotationBody)).digest('hex'));
 
   const unconfiguredProofStore = new SupabaseReviewerKeyStore({
     url: 'https://example.supabase.co', serviceRoleKey: 'server-only-secret',
