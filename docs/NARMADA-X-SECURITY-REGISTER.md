@@ -128,3 +128,11 @@ Pull request: #45 (Draft/Open; not merged)
 
 - All three CI workflows passed for the preflight SQL code commit `f8e6f3f8e2c35716520446293f4fb812449ec211`. This is static/repository evidence only, not a target-database permission result.
 - The following static-guard commit `eabda22dca5d0ad27f95895ca6ce19b9c032e550` has no visible CI run yet. Latest branch head must not be marked CI-green until that guard and subsequent changes are covered.
+
+
+## 2026-12-28 — CR-A59: per-operation HMAC argument-binding coverage
+
+- Added explicit staging negative cases for register and rotate using a valid HMAC over original inputs, then altering the signed reason in the RPC call. Both must fail at HMAC verification before reviewer actor lookup. This closes the prior coverage imbalance where the full altered-argument matrix targeted revoke while register/rotate only had missing-proof direct-call tests.
+- Added no-write assertions for reviewer keys, lifecycle events, and proof-use ledger. Test fixtures do not select or expose the private HMAC secret to service_role; outer transaction rolls back.
+- CI passed all three workflows on SQL diagnostic commit 9593f83a4b7d61e84896147fcd745fc3baf318f4 and secret-exposure correction 7d10f4b1ccaceedbeddac7e9a29af5ab2294a205. Static guard commit 3e02033e7bc5166720c86740d0899f5186995a33 and its correction 5e48a9992e8c320ac03163c86286666809dd7304 require final CI confirmation.
+- The SQL remains unexecuted. No staging database identified/authorized, no migration applied, no HMAC key provisioned, no bootstrap, merge, or deployment. High risk remains open/unvalidated.
