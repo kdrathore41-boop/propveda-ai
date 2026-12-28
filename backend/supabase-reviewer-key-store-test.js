@@ -75,7 +75,7 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
     fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ status: 'ERROR' }) })
   });
   await assert.rejects(() => noAck.revokeReviewerKey({
-    reviewerId: 'reviewer-1', keyId: 'key-1', revokedBy: 'admin', reason: 'test', eventId
+    reviewerId: 'reviewer-1', keyId: 'key-1', revokedBy: 'admin', actorKeyId: 'security-key-001', reason: 'test', eventId
   }), /not durably acknowledged/);
 
   await assert.rejects(() => store.revokeReviewerKey({
