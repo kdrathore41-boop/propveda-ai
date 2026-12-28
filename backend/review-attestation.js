@@ -50,7 +50,15 @@ function createEd25519ReviewAttestationVerifier({ reviewers = [], policyVersion 
       if (!attestation || attestation.algorithm !== 'Ed25519') return false;
       if (!policyVersion || attestation.policyVersion !== policyVersion) return false;
       const reviewer = keys.get(String(attestation.reviewerId || '') + ':' + String(attestation.keyId || ''));
-      if (!reviewer || reviewer.enabled !== true) return false;
+      if (!reviewer || reviewer.enabled !== true || reviewer.status !== 'ACTIVE') return false;
+      const validFrom = Date.parse(reviewer.validFrom);
+      const validUntil = Date.parse(reviewer.validUntil);
+      const reviewedAt = Date.parse(attestation.reviewedAt);
+      const now = Date.now();
+      if (!Number.isFinite(validFrom) || !Number.isFinite(validUntil) ||
+          validFrom >= validUntil || !Number.isFinite(reviewedAt) ||
+          reviewedAt < validFrom || reviewedAt > validUntil ||
+          now < validFrom || now > validUntil) return false;
       if (typeof attestation.signature !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(attestation.signature)) return false;
 
       const signature = Buffer.from(attestation.signature, 'base64');
