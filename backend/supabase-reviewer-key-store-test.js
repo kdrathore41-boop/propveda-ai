@@ -6,6 +6,7 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
 (async () => {
   const calls = [];
   const eventId = '123e4567-e89b-42d3-a456-426614174000';
+  const publicPemWithFinalNewline = ['-----BEGIN PUBLIC KEY-----', 'ABC', '-----END PUBLIC KEY-----', ''].join('\\n');
   const store = new SupabaseReviewerKeyStore({
     url: 'https://example.supabase.co',
     serviceRoleKey: 'server-only-secret',
@@ -82,6 +83,21 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
   await assert.rejects(() => store.revokeReviewerKey({
     reviewerId: 'reviewer-1', keyId: 'key-1', revokedBy: '', reason: 'test', eventId
   }), /required/);
+  await assert.rejects(() => store.revokeReviewerKey({
+    reviewerId: ' reviewer-1', keyId: 'key-1', revokedBy: 'admin', actorKeyId: 'security-key-001', reason: 'test', eventId
+  }), /leading or trailing whitespace/);
+  await assert.rejects(() => store.revokeReviewerKey({
+    reviewerId: 'reviewer-1', keyId: 'key-1', revokedBy: 'admin', actorKeyId: 'security-key-001', reason: 'é'.repeat(251), eventId
+  }), /UTF-8 byte limit/);
+  await assert.rejects(() => store.revokeReviewerKey({
+    reviewerId: 'reviewer-1', keyId: 'key-1', revokedBy: 'admin', actorKeyId: 'security-key-001', reason: 'é', eventId
+  }), /NFC/);
+  await assert.rejects(() => store.revokeReviewerKey({
+    reviewerId: 'reviewer-1', keyId: 'key-1', revokedBy: 'admin', actorKeyId: 'security-key-001', reason: 'nul' + String.fromCharCode(0) + 'byte', eventId
+  }), /NUL/);
+  await assert.rejects(() => store.revokeReviewerKey({
+    reviewerId: 'reviewer-1', keyId: 'key-1', revokedBy: 'admin', actorKeyId: 'security-key-001', reason: String.fromCharCode(0xD800), eventId
+  }), /malformed Unicode/);
 
   const registrationCalls = [];
   const registrationStore = new SupabaseReviewerKeyStore({
@@ -92,7 +108,7 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
     }
   });
   const registration = await registrationStore.registerReviewerKey({
-    reviewerId: 'reviewer-2', keyId: 'key-2', publicKeyPem: '-----BEGIN PUBLIC KEY-----\\nABC\\n-----END PUBLIC KEY-----',
+    reviewerId: 'reviewer-2', keyId: 'key-2', publicKeyPem: publicPemWithFinalNewline,
     canRevokeKeys: false, canRegisterKeys: true, validFrom: '2026-12-28T00:00:00.000Z', validUntil: '2027-12-28T00:00:00.000Z',
     registeredBy: 'owner-reviewer-001', actorKeyId: 'security-key-001', reason: 'ONBOARDING', eventId
   });
@@ -103,6 +119,8 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
   assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_registered_by, 'owner-reviewer-001');
   assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_can_revoke_keys, false);
   assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_can_register_keys, true);
+  assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_public_key_pem, publicPemWithFinalNewline,
+    'the PEM bytes must not be silently trimmed or rewritten');
   await assert.rejects(() => registrationStore.registerReviewerKey({
     reviewerId: 'reviewer-2', keyId: 'key-2', publicKeyPem: '-----BEGIN PRIVATE KEY-----BAD',
     validFrom: '2026-12-28T00:00:00.000Z', validUntil: '2027-12-28T00:00:00.000Z',
