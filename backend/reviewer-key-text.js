@@ -1,7 +1,7 @@
 'use strict';
 
 function validateCanonicalReviewerText(value, maxBytes, field, { allowEdgeWhitespace = false } = {}) {
-  if (typeof value !== 'string' || value.length === 0) throw new Error(field + ' must be a non-empty string');
+  if (typeof value !== 'string' || value.length === 0) throw new Error(field + ' is required and must be a non-empty string');
   if (value.includes('\u0000')) throw new Error(field + ' must not contain NUL');
   if (value.normalize('NFC') !== value) throw new Error(field + ' must be NFC-normalized');
   if (!allowEdgeWhitespace && value.trim() !== value) throw new Error(field + ' must not have leading or trailing whitespace');
