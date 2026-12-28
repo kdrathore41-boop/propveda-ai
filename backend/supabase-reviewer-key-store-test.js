@@ -82,5 +82,30 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
     reviewerId: 'reviewer-1', keyId: 'key-1', revokedBy: '', reason: 'test', eventId
   }), /required/);
 
+  const registrationCalls = [];
+  const registrationStore = new SupabaseReviewerKeyStore({
+    url: 'https://example.supabase.co', serviceRoleKey: 'sb_secret_registration',
+    fetchImpl: async (url, options) => {
+      registrationCalls.push({ url, options });
+      return { ok: true, status: 200, text: async () => JSON.stringify({ status: 'REGISTERED', event_id: eventId, reviewer_id: 'reviewer-2', key_id: 'key-2' }) };
+    }
+  });
+  const registration = await registrationStore.registerReviewerKey({
+    reviewerId: 'reviewer-2', keyId: 'key-2', publicKeyPem: '-----BEGIN PUBLIC KEY-----\\nABC\\n-----END PUBLIC KEY-----',
+    canRevokeKeys: false, validFrom: '2026-12-28T00:00:00.000Z', validUntil: '2027-12-28T00:00:00.000Z',
+    registeredBy: 'owner-reviewer-001', actorKeyId: 'security-key-001', reason: 'ONBOARDING', eventId
+  });
+  assert.strictEqual(registration.status, 'REGISTERED');
+  assert.strictEqual(registrationCalls.length, 1);
+  assert(registrationCalls[0].url.endsWith('/rest/v1/rpc/register_narmada_x_reviewer_key'));
+  assert.strictEqual(registrationCalls[0].options.headers.Authorization, undefined);
+  assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_registered_by, 'owner-reviewer-001');
+  assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_can_revoke_keys, false);
+  await assert.rejects(() => registrationStore.registerReviewerKey({
+    reviewerId: 'reviewer-2', keyId: 'key-2', publicKeyPem: '-----BEGIN PRIVATE KEY-----BAD',
+    validFrom: '2026-12-28T00:00:00.000Z', validUntil: '2027-12-28T00:00:00.000Z',
+    registeredBy: 'owner-reviewer-001', actorKeyId: 'security-key-001', reason: 'ONBOARDING', eventId
+  }), /Only a PEM-encoded public key/);
+
   console.log('Supabase reviewer key store tests: PASS');
 })().catch(error => { console.error(error); process.exit(1); });
