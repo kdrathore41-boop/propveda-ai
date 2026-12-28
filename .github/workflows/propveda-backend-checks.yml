@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - feature/village-identity-registry
+      - integration/narmada-x-durable-reviewer-runtime
     paths:
       - "backend/**"
       - ".github/workflows/propveda-backend-checks.yml"
