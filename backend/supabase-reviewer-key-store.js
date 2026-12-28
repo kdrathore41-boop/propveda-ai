@@ -2,12 +2,43 @@
 
 const crypto = require('crypto');
 const { validateCanonicalReviewerText } = require('./reviewer-key-text');
+const { buildReviewerRpcProofFrame } = require('./reviewer-rpc-proof-frame');
 
 class SupabaseReviewerKeyStore {
-  constructor({ url = process.env.SUPABASE_URL, serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY, fetchImpl = global.fetch } = {}) {
+  constructor({ url = process.env.SUPABASE_URL, serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY, fetchImpl = global.fetch, proofKeysJson = process.env.NARMADA_X_RPC_HMAC_KEYS_JSON, activeProofKeyId = process.env.NARMADA_X_RPC_HMAC_ACTIVE_KEY_ID, now = () => new Date() } = {}) {
     this.url = String(url || '').replace(/\/+$/, '');
     this.serviceRoleKey = String(serviceRoleKey || '');
     this.fetchImpl = fetchImpl;
+    this.proofKeysJson = proofKeysJson;
+    this.activeProofKeyId = activeProofKeyId;
+    this.now = now;
+  }
+
+  createRpcProof(operation, input) {
+    let keys;
+    try { keys = JSON.parse(String(this.proofKeysJson || '')); }
+    catch (_) { throw new Error('Reviewer RPC proof signing is not configured.'); }
+    if (!keys || Array.isArray(keys) || typeof keys !== 'object' ||
+        !/^[A-Za-z0-9._-]{1,80}$/.test(String(this.activeProofKeyId || ''))) {
+      throw new Error('Reviewer RPC proof signing is not configured.');
+    }
+    const secretHex = keys[this.activeProofKeyId];
+    if (typeof secretHex !== 'string' || !/^[0-9a-f]{64}$/.test(secretHex)) {
+      throw new Error('Active reviewer RPC proof key is unavailable.');
+    }
+    const issuedAt = this.now().toISOString();
+    const proofInput = {
+      ...input,
+      p_proof_key_id: this.activeProofKeyId,
+      p_proof_issued_at: issuedAt
+    };
+    const frame = buildReviewerRpcProofFrame(operation, proofInput);
+    const mac = crypto.createHmac('sha256', Buffer.from(secretHex, 'hex')).update(frame).digest('hex');
+    return {
+      p_proof_key_id: this.activeProofKeyId,
+      p_proof_issued_at: issuedAt,
+      p_proof_mac: mac
+    };
   }
 
   get configured() {
@@ -69,6 +100,7 @@ class SupabaseReviewerKeyStore {
     if (!input.p_reviewer_id || !input.p_key_id || !input.p_public_key_pem || !input.p_valid_from || !input.p_valid_until || !input.p_registered_by || !input.p_actor_key_id || !input.p_reason) throw new Error('Reviewer, public key, validity, registering actor, and reason are required.');
     if (input.p_public_key_pem.includes('PRIVATE KEY') || !input.p_public_key_pem.startsWith('-----BEGIN PUBLIC KEY-----')) throw new Error('Only a PEM-encoded public key may be registered.');
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(input.p_event_id || '')) throw new Error('A valid UUID event ID is required.');
+    Object.assign(input, this.createRpcProof('register', input));
     const headers = { apikey: this.serviceRoleKey, 'Content-Type': 'application/json' };
     if (!this.serviceRoleKey.startsWith('sb_secret_')) headers.Authorization = 'Bearer ' + this.serviceRoleKey;
     const response = await this.fetchImpl(this.url + '/rest/v1/rpc/register_narmada_x_reviewer_key', { method: 'POST', headers, body: JSON.stringify(input) });
@@ -92,6 +124,7 @@ class SupabaseReviewerKeyStore {
     if (input.p_new_public_key_pem.includes('PRIVATE KEY') || !input.p_new_public_key_pem.startsWith('-----BEGIN PUBLIC KEY-----')) throw new Error('Only a PEM-encoded public key may be rotated in.');
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
     if (!uuid.test(input.p_registration_event_id || '') || !uuid.test(input.p_retirement_event_id || '') || input.p_registration_event_id === input.p_retirement_event_id) throw new Error('Two distinct valid UUID event IDs are required.');
+    Object.assign(input, this.createRpcProof('rotate', input));
     const headers = { apikey: this.serviceRoleKey, 'Content-Type': 'application/json' };
     if (!this.serviceRoleKey.startsWith('sb_secret_')) headers.Authorization = 'Bearer ' + this.serviceRoleKey;
     const response = await this.fetchImpl(this.url + '/rest/v1/rpc/rotate_narmada_x_reviewer_key', { method: 'POST', headers, body: JSON.stringify(input) });
@@ -118,6 +151,8 @@ class SupabaseReviewerKeyStore {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(input.p_event_id)) {
       throw new Error('A valid UUID event ID is required.');
     }
+
+    Object.assign(input, this.createRpcProof('revoke', input));
 
     const headers = {
       apikey: this.serviceRoleKey,
