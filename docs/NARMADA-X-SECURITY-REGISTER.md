@@ -93,3 +93,11 @@ Pull request: #45 (Draft/Open; not merged)
 
 - Added preflight assertions for all three public reviewer lifecycle RPCs: SECURITY DEFINER, empty pinned search_path, single shared owner, and owner equality with the private HMAC key and replay registries. Added a check that the proof verifier is SECURITY INVOKER with pinned empty search_path and a non-API owner. CI static guards require these checks to remain present.
 - These are target-database runtime assertions, not evidence that they have passed. PostgreSQL execution, actual effective owner/grants, SQL/Node parity, and negative rollback tests remain pending. High risk remains open; no key provisioning, migration application, bootstrap, merge, or deployment.
+
+
+## 2026-12-28 — CR-A54: negative-test SQL alias defect and correction
+
+- Source review identified an undefined identifier in the staging HMAC negative-test fixture: `decrypted_secret` was referenced although the CTE column is `proof_secret`. Corrected the expression and added a static CI guard requiring the correct alias and forbidding the stale one.
+- This was a test-script correctness defect, not evidence of a bypass in the HMAC verifier. The negative SQL remains staging-only and has not been executed against PostgreSQL.
+- Backend Checks and Backend Smoke Test passed for the SQL fix commit; ABPAS Diagnostics was still in progress at last poll. The later static-guard commit has no visible workflow run yet. Do not attribute prior CI results to the later head.
+- High risk remains open/unvalidated. No staging database, HMAC key, migration, reviewer state, merge, or deployment changed.
