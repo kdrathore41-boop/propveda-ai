@@ -54,6 +54,7 @@ for (const required of [
   'wrapper_owner_matches_private_registry_owner',
   'proof_verifier_invoker_with_pinned_search_path',
   'private_helpers_executable_by_reviewer_wrapper_owner',
+  'count(*)=6 and bool_and(has_function_privilege',
   'service_role_can_call_registration_rpc',
   'service_role_can_call_rotation_rpc',
   'service_role_can_call_revocation_rpc',
