@@ -90,3 +90,11 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - Source review added an own-property check before reading the configured active HMAC key, preventing inherited JavaScript object properties from being treated as configured key material; added a regression test for `toString` as an inherited property.
 - Found a staging test coverage gap: the `unknown_key` fixture was created and excluded from the general loop, but no RPC invocation actually tested it. Added an explicit `service_role` RPC invocation expecting inactive/unknown-key rejection and strengthened the static CI guard to require that invocation and expected rejection.
 - These changes are source/test-only. SQL remains unexecuted; no staging target or authorization has been supplied. No Vault secret, migration, reviewer record, merge, or deployment was changed. Re-check CI on the new code head before relying on these additions.
+
+
+## 2026-12-28 — CR-A50: unknown-key SQL execution and CI repair
+- PR #55 CI on code head `ffec25933eb82273b2a5e34c3bf129dada237cff` failed: the staging negative SQL had malformed single-dollar delimiters in the newly added unknown-key and final assertion DO blocks. The static balance guard exposed this defect; it was not a PostgreSQL runtime test.
+- Repaired both malformed blocks to `DO $$ ... $$;` and locally counted six opening and six closing dollar-quoted blocks, with zero malformed single-dollar delimiters.
+- Latest code head `91ada97f1f1350385d20beb97ac81fe08b0f99ab` now has all three CI checks successful: two `backend-checks` and `smoke`.
+- Independent source review also rechecked the Node/SQL proof-frame domain separator, UTF-8 length-prefix encoding, UTC millisecond timestamp representation, operation-specific field order, and three committed parity vectors. These are static/vector checks only; no PostgreSQL execution occurred.
+- No staging database identified or authorized; no migration, secret provisioning, bootstrap, merge, or deployment performed. Live Vault isolation and SQL execution remain open gates.
