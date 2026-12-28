@@ -23,6 +23,8 @@ assert.strictEqual(verifyReviewerKeyRotation({ ...signed, newKeyId: 'tampered' }
 assert.strictEqual(verifyReviewerKeyRotation({ ...signed, retirementEventId: input.registrationEventId }, [actor, oldKey], now), false);
 assert.strictEqual(verifyReviewerKeyRotation({ ...signed, validFrom: iso(now + 60000) }, [actor, oldKey], now), false);
 assert.strictEqual(verifyReviewerKeyRotation({ ...signed, newPublicKeyPem: 'not-a-key' }, [actor, oldKey], now), false);
+const paddedRotationPem = { ...input, newPublicKeyPem: ' ' + input.newPublicKeyPem };
+assert.strictEqual(verifyReviewerKeyRotation({ ...paddedRotationPem, signature: sign(paddedRotationPem) }, [actor, oldKey], now), false);
 assert.strictEqual(verifyReviewerKeyRotation({ ...signed, reason: ' ' + input.reason }, [actor, oldKey], now), false);
 const oversizedRotationReason = { ...input, reason: 'é'.repeat(251) };
 assert.strictEqual(verifyReviewerKeyRotation({ ...oversizedRotationReason, signature: sign(oversizedRotationReason) }, [actor, oldKey], now), false);
