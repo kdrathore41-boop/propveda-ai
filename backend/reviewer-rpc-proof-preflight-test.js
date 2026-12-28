@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-rpc-proof-preflight.sql'), 'utf8');
-const withoutComments = sql.replace(/--[^\\n]*/g, '');
+const withoutComments = sql.replace(/--[^\n]*/g, '');
 const executable = withoutComments.toLowerCase();
 const withoutStringLiterals = executable.replace(/'(?:''|[^'])*'/g, "''");
 
