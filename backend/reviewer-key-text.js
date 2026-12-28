@@ -1,10 +1,18 @@
 'use strict';
 
-function validateCanonicalReviewerText(value, maxBytes, field, { allowEdgeWhitespace = false } = {}) {
+function validateCanonicalReviewerText(value, maxBytes, field, { allowPemTrailingNewline = false } = {}) {
   if (typeof value !== 'string' || value.length === 0) throw new Error(field + ' is required and must be a non-empty string');
   if (value.includes('\u0000')) throw new Error(field + ' must not contain NUL');
   if (value.normalize('NFC') !== value) throw new Error(field + ' must be NFC-normalized');
-  if (!allowEdgeWhitespace && value.trim() !== value) throw new Error(field + ' must not have leading or trailing whitespace');
+  if (allowPemTrailingNewline) {
+    const body = value.endsWith('\\r\\n') ? value.slice(0, -2)
+      : value.endsWith('\\n') ? value.slice(0, -1) : value;
+    if (value.trimStart() !== value || body.trimEnd() !== body) {
+      throw new Error(field + ' must not contain leading or extra trailing whitespace');
+    }
+  } else if (value.trim() !== value) {
+    throw new Error(field + ' must not have leading or trailing whitespace');
+  }
   for (let i = 0; i < value.length; i += 1) {
     const unit = value.charCodeAt(i);
     if (unit >= 0xD800 && unit <= 0xDBFF) {
