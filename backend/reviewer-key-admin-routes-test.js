@@ -25,6 +25,8 @@ const { buildReviewerKeyRevocationPayload } = require('./reviewer-key-revocation
     }],
     revokeReviewerKey: async input => {
       revokeCalls++;
+      assert.strictEqual(input.actorKeyId, actor.actorKeyId);
+      assert.strictEqual(input.revokedBy, actor.actorReviewerId);
       return {
         status: 'REVOKED', event_id: input.eventId,
         reviewer_id: input.reviewerId, key_id: input.keyId,
