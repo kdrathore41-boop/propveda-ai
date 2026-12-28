@@ -192,3 +192,11 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - CR-A63: Corrected HMAC operations runbook provisioning sequence numbering (1–5) and added explicit altered-argument valid-MAC coverage for register, rotate, and revoke.
 - Staging SQL review: register/rotate fixtures grant service_role SELECT only and do not project secret_hex into fixture tables; negative calls run under service_role; invalid MAC cases are expected to fail before actor lookup; proof-use/reviewer/event baselines are asserted; outer transaction ends in ROLLBACK. These are source-level observations, not execution evidence.
 - No staging database was identified or queried. No migration, key provisioning, bootstrap, merge, or deployment.
+
+
+## 2026-12-28 — CR-A64: SQL/Node Unicode NFC canonicalization parity
+
+- Independent source review found Node proof-frame builder rejects non-NFC Unicode strings, but PostgreSQL `narmada_x_encode_rpc_field` previously accepted them. This could produce distinct frames for canonically equivalent text if a caller bypassed Node-side canonicalization while possessing the HMAC signing capability.
+- Changed the SQL field encoder to reject non-NFC text using PostgreSQL `normalize(..., NFC)`, matching Node behavior. Added a static regression assertion.
+- Initial test run exposed a malformed dollar-quote delimiter in the edited SQL function; corrected it before final validation. Final corrected code commit `1348a6a6067d1eb31e52d00acff5d643a72ce7f8` passed Backend Checks, ABPAS Diagnostics, and Backend Smoke Test. Backend Checks log confirms canonical proof frame tests, PostgreSQL parity-vector fixture tests, and HMAC migration security invariants PASS.
+- No PostgreSQL instance was used to execute the changed PL/pgSQL function. SQL runtime compatibility and NFC rejection behavior remain to be confirmed on authorized staging.
