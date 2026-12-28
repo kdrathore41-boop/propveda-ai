@@ -24,7 +24,7 @@ function createReviewerKeyAdminRouter({ keyStore } = {}) {
         canRevokeKeys: body.canRevokeKeys, canRegisterKeys: body.canRegisterKeys, validFrom: body.validFrom, validUntil: body.validUntil,
         registeredBy: body.actorReviewerId, actorKeyId: body.actorKeyId, reason: body.reason, eventId: body.eventId
       });
-      return res.status(201).json({ status: result.status, eventId: result.event_id, reviewerId: result.reviewer_id, keyId: result.key_id, validFrom: result.valid_from, validUntil: result.valid_until });
+      return res.status(201).json({ status: result.status, eventId: result.event_id, reviewerId: result.reviewer_id, keyId: result.key_id, validFrom: result.valid_from, validUntil: result.valid_until, canRevokeKeys: result.can_revoke_keys, canRegisterKeys: result.can_register_keys });
     } catch (error) {
       const status = error.status === 409 ? 409 : 503;
       return res.status(status).json({ error: status === 503 ? 'Reviewer key registration is unavailable.' : 'Reviewer key or event ID already exists.' });
