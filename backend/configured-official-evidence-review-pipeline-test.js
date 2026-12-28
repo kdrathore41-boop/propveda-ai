@@ -21,9 +21,6 @@ function fixture() {
     reviewerId: 'synthetic-reviewer',
     keyId: 'synthetic-key-1',
     enabled: true,
-    status: 'ACTIVE',
-    validFrom: '2026-01-01T00:00:00.000Z',
-    validUntil: '2027-01-01T00:00:00.000Z',
     publicKeyPem
   };
   const env = {
@@ -36,7 +33,12 @@ function fixture() {
     [ENV_KEYS.reviewers]: JSON.stringify([reviewer]),
     [ENV_KEYS.policyVersion]: policyVersion
   };
-  const recordPayload = { villageCode: 'TEST-V', officialName: 'Synthetic Village' };
+  const recordPayload = {
+    districtLgdCode: 'TEST-D',
+    tehsilLgdCode: 'TEST-T',
+    villageLgdCode: 'TEST-V',
+    officialName: 'Synthetic Village'
+  };
   const evidence = {
     sourceType: 'GOVERNMENT_OFFICIAL',
     sourceKey: source.key,
