@@ -465,7 +465,8 @@ app.post('/api/properties/:id/source-check/:key', async (req,res) => {
   try {
     const operation=await executeAuditedSourceOperation({
       audit, operation:'SOURCE_CHECK', entityId:property.id, sourceKey,
-      transport:'POST', correlationId, execute:()=>runConnector(sourceKey,property)
+      transport:'POST', correlationId, execute:()=>runConnector(sourceKey,property),
+      isSuccess:value=>value?.ok===true && value.connector?.runtimePublicFetch?.ok!==false
     });
     if(!operation.ok) return res.status(502).json({
       error:'Source check failed; no verified evidence was issued.',
