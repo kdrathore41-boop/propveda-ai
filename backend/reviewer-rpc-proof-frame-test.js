@@ -27,7 +27,9 @@ for (const field of Object.keys(base).filter(name => !name.startsWith('p_proof_'
     'every security-relevant field must be bound: ' + field);
 }
 
-assert.notStrictEqual(buildReviewerRpcProofFrame('revoke', { ...base, p_proof_key_id: 'hmac-key-v2' }).toString('hex'), frame.toString('hex'), 'proof key version must be bound');\nassert.notStrictEqual(buildReviewerRpcProofFrame('revoke', { ...base, p_proof_issued_at: '2026-12-28T09:00:01.000Z' }).toString('hex'), frame.toString('hex'), 'proof issue time must be bound');\nassert.throws(() => buildReviewerRpcProofFrame('unknown', base), /Unsupported/);
+assert.notStrictEqual(buildReviewerRpcProofFrame('revoke', { ...base, p_proof_key_id: 'hmac-key-v2' }).toString('hex'), frame.toString('hex'), 'proof key version must be bound');
+assert.notStrictEqual(buildReviewerRpcProofFrame('revoke', { ...base, p_proof_issued_at: '2026-12-28T09:00:01.000Z' }).toString('hex'), frame.toString('hex'), 'proof issue time must be bound');
+assert.throws(() => buildReviewerRpcProofFrame('unknown', base), /Unsupported/);
 assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: null }), /required/);
 assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_event_id: base.p_event_id.toUpperCase() }), /UUID/);
 assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: 'é'.repeat(251) }), /byte limit/);
