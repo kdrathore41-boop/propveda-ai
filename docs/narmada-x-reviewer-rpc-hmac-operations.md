@@ -9,12 +9,11 @@ The same 32-byte HMAC key must be present in the trusted application runtime and
 ## One-time provisioning (after the migration is separately approved)
 
 1. Generate a cryptographically random 32-byte key and represent it as exactly 64 lowercase hexadecimal characters. Do not generate it in a source file, commit it, paste it into an issue, or place it in application logs.
-2. Provision the 64-character hex value into the private registry using a controlled privileged SQL operator session. Do not place it in a migration, repository, issue, or application logs. Treat the SQL session/query history as sensitive because it may contain the literal. The registry row is protected from `service_role` by private-schema and table grants; database owners/privileged operators remain trusted.
-3. In the trusted server environment, set:
+2. In the trusted server environment, set:
    - `NARMADA_X_RPC_HMAC_KEYS_JSON` to a JSON object mapping the key ID to the same 64-character hex value.
    - `NARMADA_X_RPC_HMAC_ACTIVE_KEY_ID` to that key ID.
    Never expose either variable to browser code, logs, public diagnostics, or API responses.
-4. Using the privileged Supabase SQL Editor, insert the secret into the private registry through an approved privileged operator session:
+4. Using a controlled privileged SQL operator session, insert the secret into the private registry. Do not place it in a migration, repository, issue, or application logs. Treat SQL session/query history as sensitive because it may contain the literal. The registry row is protected from `service_role` by private-schema and table grants; database owners/privileged operators remain trusted:
    ```sql
    insert into private.narmada_x_rpc_proof_keys
      (key_id, secret_hex, status, valid_from, valid_until)
@@ -28,8 +27,8 @@ The same 32-byte HMAC key must be present in the trusted application runtime and
 ## Rotation
 
 1. Create a new independent 32-byte key using a new key ID.
-2. Add the new key to the server JSON map, set the active key ID to the new ID, and deploy the server configuration.
-3. Insert a new ACTIVE private-registry row containing the new key. Keep the previous row ACTIVE during the deployment overlap.
+2. Insert a new ACTIVE private-registry row containing the new key. Keep the previous row ACTIVE; do not retire it yet.
+3. Add the new key to the server JSON map, set the active key ID to the new ID, and deploy the server configuration. The previous key remains valid during rollout and rollback.
 4. After all server instances use the new key and at least the five-minute proof acceptance window has elapsed, mark the old row RETIRED and set `retired_at = now()`. Then remove the old value from server environment configuration and securely retire the old registry key material under the approved key-retention procedure.
 5. Confirm the preflight and negative tests again.
 
