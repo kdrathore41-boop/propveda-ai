@@ -4,7 +4,7 @@ const crypto = require('crypto');
 
 class SupabaseNarmadaAuditStore {
   constructor({ url = process.env.SUPABASE_URL, serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY, fetchImpl = global.fetch } = {}) {
-    this.url = String(url || '').replace(/\\/+$/, '');
+    this.url = String(url || '').replace(/\/+$/, '');
     this.serviceRoleKey = String(serviceRoleKey || '');
     this.fetchImpl = fetchImpl;
   }
