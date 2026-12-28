@@ -34,7 +34,9 @@ function verifyReviewerKeyRevocation(input = {}, reviewerKeys = [], now = Date.n
     const key = reviewerKeys.find(item =>
       item && item.reviewerId === input.actorReviewerId &&
       item.keyId === input.actorKeyId && item.status === 'ACTIVE' &&
-      item.enabled === true && item.canRevokeKeys === true
+      item.enabled === true && item.canRevokeKeys === true &&
+      Number.isFinite(Date.parse(item.validFrom)) && Date.parse(item.validFrom) <= now &&
+      Number.isFinite(Date.parse(item.validUntil)) && Date.parse(item.validUntil) >= now
     );
     if (!key || !key.publicKeyPem) return false;
 
