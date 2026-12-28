@@ -174,3 +174,11 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - The first static-guard commit 3e02033 failed CI because its secret-exposure regex was over-escaped. Replaced it with a direct assertion against the exact unsafe fixture projection string; this was a test-guard defect, not an application or SQL migration defect.
 - All three workflows passed on corrected code commit 5e48a9992e8c320ac03163c86286666809dd7304: Backend Checks, Backend Smoke Test, and ABPAS Diagnostics. Backend Checks log confirms `Reviewer RPC HMAC migration security invariants: PASS`, reviewer-key store tests, Node proof-frame tests, and PostgreSQL parity-vector fixture tests.
 - Documentation-only register commits followed. No source code changed after the CI-tested code commit. No live PostgreSQL execution, migration, key provisioning, bootstrap, merge, or deployment.
+
+
+## 2026-12-28 — CR-A61: register/rotate SQL test guard correction and CI
+
+- Added static assertions that the new register/rotate staging SQL uses the database proof-frame helper for each operation, runs the RPC calls as service_role, grants only fixture SELECT, and has balanced PostgreSQL dollar-quoted blocks.
+- First CI run failed because the new static assertion expected the helper operation literal on the same line as the function name; the SQL correctly places it on the next line. Corrected the assertion to check the actual operation/key/timestamp tuple. This was a test assertion false-negative, not an HMAC SQL failure.
+- Corrected code commit `e17fad3204f62ab7f4e25b8c3c8b647de1ccd9bc` passed all three workflows: Backend Checks, ABPAS Diagnostics, Backend Smoke Test. Backend Checks log confirms canonical proof frame tests, PostgreSQL parity vector tests, and HMAC migration security invariants PASS.
+- No SQL was executed against a database. No migration, key provisioning, bootstrap, merge, or deployment.
