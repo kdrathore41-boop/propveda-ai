@@ -22,7 +22,7 @@ assert(executable.includes("n.nspname = 'private'"), 'preflight must inspect pri
 // inspection for a data-changing statement.
 assert(!/\\b(create|alter|drop|insert|update|delete|grant|revoke|truncate)\\b/i.test(withoutStringLiterals),
   'preflight must remain strictly read-only');
-assert(!/select\\s+.*(decrypted_secret|secret_value|secret)\\s+from\\s+vault/i.test(withoutStringLiterals),
+assert(!/\\bfrom\\s+vault\\.(?:decrypted_secrets|secrets)\\b/i.test(withoutStringLiterals),
   'preflight must never read Vault secret contents');
 
 console.log('Reviewer RPC proof preflight SQL safety checks: PASS');
