@@ -200,3 +200,12 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - Changed the SQL field encoder to reject non-NFC text using PostgreSQL `normalize(..., NFC)`, matching Node behavior. Added a static regression assertion.
 - Initial test run exposed a malformed dollar-quote delimiter in the edited SQL function; corrected it before final validation. Final corrected code commit `1348a6a6067d1eb31e52d00acff5d643a72ce7f8` passed Backend Checks, ABPAS Diagnostics, and Backend Smoke Test. Backend Checks log confirms canonical proof frame tests, PostgreSQL parity-vector fixture tests, and HMAC migration security invariants PASS.
 - No PostgreSQL instance was used to execute the changed PL/pgSQL function. SQL runtime compatibility and NFC rejection behavior remain to be confirmed on authorized staging.
+
+
+## 2026-12-28 — CR-A65: PostgreSQL proof-frame UTF-8 bounds and timestamp canonicalization
+
+- Source audit found PostgreSQL's canonical frame helper did not independently enforce Node's per-field UTF-8 byte limits or exact operation-specific argument counts. Added per-operation byte-limit arrays for register/rotate/revoke, cardinality checks, and UTF-8 octet-length enforcement before framing.
+- SQL now rejects non-finite proof timestamps, sub-millisecond precision, and timestamps outside the four-digit ISO year range; registration/rotation validity timestamps must also be finite and millisecond-precise. The canonical UTC proof timestamp is required to encode to exactly 24 UTF-8 bytes.
+- Added static migration regression assertions for all three operation schemas, byte bounds, argument counts, and timestamp checks. Source-level change only; PostgreSQL has not executed this migration or proved live Node/SQL parity.
+- Latest source/test commits: migration `5ef453f19b07b99460923bbd1f490305f03e5984`; static test `cf74ac8fc02380efa8bdfd8b82defba7df2f8cf3`. Fresh CI has not yet been observed for these commits.
+- No staging project identified/authorized, no database preflight or SQL diagnostic execution, no HMAC secret provisioning, migration application, reviewer bootstrap, merge, or deployment. High risk remains open/unvalidated.
