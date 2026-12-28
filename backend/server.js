@@ -28,6 +28,7 @@ const { buildPropertyTimeline } = require('./property-timeline');
 const { buildSnapshot, compareSnapshots } = require('./evidence-snapshot');
 const { buildProvenance, verifyProvenance } = require('./provenance');
 const { buildVerificationCase, appendEvent, applyResult, applyEvidenceResult, buildWorkspace, STATUSES, RESULTS } = require('./verification-workflow');
+const { isUnattestedVerifiedWrite } = require('./verification-authorization');
 const { SupabaseLeadStore } = require('./supabase-lead-store');
 const { createWhatsAppWebhookRouter } = require('./whatsapp-webhook');
 const legalIntelligenceRouter = require('./legal-intelligence-routes');
@@ -494,7 +495,9 @@ app.post('/api/properties/:id/source-check/:key/ingest', async (req,res) => {
 
 app.post('/api/properties/:id/evidence/ingest', (req,res) => {
   const p=read('properties').find(x=>x.id===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
-  const b=req.body||{}; const sourceKey=String(b.sourceKey||'').toUpperCase(); const source=getSource(sourceKey);
+  const b=req.body||{};
+  if(isUnattestedVerifiedWrite(b.status)) return res.status(403).json({error:'VERIFIED requires a cryptographically authenticated reviewer decision.',code:'REVIEWER_ATTESTATION_REQUIRED'});
+  const sourceKey=String(b.sourceKey||'').toUpperCase(); const source=getSource(sourceKey);
   if(!source) return res.status(400).json({error:'Unknown sourceKey'});
   if(!b.dimension || !b.observation) return res.status(400).json({error:'dimension and observation are required'});
   const row={ id:id('ev'), propertyId:p.id, dimension:String(b.dimension).toUpperCase(), observation:String(b.observation), source:source.name,
@@ -615,7 +618,9 @@ app.post('/api/properties/:id/verification-cases/:caseId/start', (req,res) => {
 app.post('/api/properties/:id/verification-cases/:caseId/result', (req,res) => {
   const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const rows=read('verification_cases'); const row=rows.find(x=>x.propertyId===p.id&&x.caseId===req.params.caseId); if(!row) return res.status(404).json({error:'Verification case not found'});
-  const result=String(req.body?.result||'').toUpperCase(); if(!RESULTS.includes(result)) return res.status(400).json({error:'Invalid verification result'});
+  const result=String(req.body?.result||'').toUpperCase();
+  if(isUnattestedVerifiedWrite(result)) return res.status(403).json({error:'VERIFIED requires a cryptographically authenticated reviewer decision.',code:'REVIEWER_ATTESTATION_REQUIRED'});
+  if(!RESULTS.includes(result)) return res.status(400).json({error:'Invalid verification result'});
   const actor=req.body?.actor||'USER';
   applyResult(row,result,req.body?.notes||'',req.body?.confidenceImpact||'UNCHANGED',actor);
   const evidenceRows=read('evidence');
@@ -844,6 +849,7 @@ app.post('/api/properties/:id/evidence', (req, res) => {
   if (!props.some(p => p.id === req.params.id)) return res.status(404).json({ error: 'Property not found' });
   const b = req.body || {};
   if (!b.dimension || !b.observation || !b.source) return res.status(400).json({ error: 'dimension, observation and source are required' });
+  if (isUnattestedVerifiedWrite(b.status)) return res.status(403).json({ error: 'VERIFIED requires a cryptographically authenticated reviewer decision.', code: 'REVIEWER_ATTESTATION_REQUIRED' });
   const status = VALID_STATUS.includes(b.status) ? b.status : 'NOT_CHECKED';
   const confidence = VALID_CONFIDENCE.includes(b.confidence) ? b.confidence : 'UNKNOWN';
   const closureStage = String(b.closureStage || '').toUpperCase();
@@ -858,8 +864,8 @@ app.post('/api/properties/:id/verify', (req, res) => {
   const rows = read('evidence');
   const matches = rows.filter(e => e.propertyId === req.params.id);
   if (!matches.length) return res.status(400).json({ error: 'No evidence exists for this property' });
-  const result = { verifiedAt: new Date().toISOString(), evidenceCount: matches.length, status: matches.some(e => e.status === 'CONFLICTING') ? 'CONFLICTING' : matches.some(e => e.status === 'UNRESOLVED') ? 'UNRESOLVED' : matches.some(e => e.status === 'PARTIALLY_VERIFIED') ? 'PARTIALLY_VERIFIED' : matches.every(e => e.status === 'VERIFIED') ? 'VERIFIED' : 'NOT_CHECKED' };
-  audit('PROPERTY_VERIFIED', req.params.id, result); res.json(result);
+  const result = { checkedAt: new Date().toISOString(), evidenceCount: matches.length, status: matches.some(e => e.status === 'CONFLICTING') ? 'CONFLICTING' : matches.some(e => e.status === 'UNRESOLVED') ? 'UNRESOLVED' : matches.some(e => e.status === 'PARTIALLY_VERIFIED') ? 'PARTIALLY_VERIFIED' : matches.every(e => e.status === 'VERIFIED') ? 'VERIFIED' : 'NOT_CHECKED' };
+  audit('PROPERTY_VERIFICATION_CHECKED', req.params.id, result); res.json(result);
 });
 app.get('/api/properties/:id/assessment', (req, res) => { const a = assessment(req.params.id); if (!a) return res.status(404).json({ error: 'Property not found' }); res.json(a); });
 
