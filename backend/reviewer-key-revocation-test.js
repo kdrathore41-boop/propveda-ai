@@ -34,6 +34,15 @@ assert.strictEqual(verifyReviewerKeyRevocation({ ...request, eventId: 'not-a-uui
 assert.strictEqual(verifyReviewerKeyRevocation({ ...request, issuedAt: new Date(now - 6 * 60 * 1000).toISOString() }, keys, now), false);
 assert.strictEqual(verifyReviewerKeyRevocation(request, [{ ...keys[0], canRevokeKeys: false }], now), false);
 assert.strictEqual(verifyReviewerKeyRevocation(request, [{ ...keys[0], status: 'REVOKED' }], now), false);
+const paddedReason = { ...input, reason: ' ' + input.reason };
+const paddedSignature = crypto.sign(null, Buffer.from(JSON.stringify(buildReviewerKeyRevocationPayload(paddedReason))), pair.privateKey).toString('base64');
+assert.strictEqual(verifyReviewerKeyRevocation({ ...paddedReason, signature: paddedSignature }, keys, now), false);
+const unicodeReason = { ...input, reason: 'é'.repeat(251) };
+const unicodeSignature = crypto.sign(null, Buffer.from(JSON.stringify(buildReviewerKeyRevocationPayload(unicodeReason))), pair.privateKey).toString('base64');
+assert.strictEqual(verifyReviewerKeyRevocation({ ...unicodeReason, signature: unicodeSignature }, keys, now), false);
+const uppercaseId = { ...input, eventId: input.eventId.toUpperCase() };
+const uppercaseSignature = crypto.sign(null, Buffer.from(JSON.stringify(buildReviewerKeyRevocationPayload(uppercaseId))), pair.privateKey).toString('base64');
+assert.strictEqual(verifyReviewerKeyRevocation({ ...uppercaseId, signature: uppercaseSignature }, keys, now), false);
 assert.strictEqual(verifyReviewerKeyRevocation({ ...request, signature: 'AAAA' }, keys, now), false);
 
 console.log('Reviewer key revocation signature tests: PASS');
