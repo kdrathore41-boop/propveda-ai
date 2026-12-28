@@ -1,0 +1,61 @@
+'use strict';
+
+const assert = require('assert');
+const { buildReviewerRpcProofFrame } = require('./reviewer-rpc-proof-frame');
+
+const base = {
+  p_reviewer_id: 'reviewer-a',
+  p_key_id: 'key-a',
+  p_revoked_by: 'reviewer-admin',
+  p_actor_key_id: 'admin-key',
+  p_reason: 'Compromised key',
+  p_event_id: '123e4567-e89b-42d3-a456-426614174000'
+};
+
+const frame = buildReviewerRpcProofFrame('revoke', base);
+assert(Buffer.isBuffer(frame), 'proof frame must be a Buffer');
+assert.strictEqual(frame.toString('hex'), buildReviewerRpcProofFrame('revoke', { ...base }).toString('hex'),
+  'identical inputs must produce identical frames');
+
+for (const field of Object.keys(base)) {
+  const changed = { ...base, [field]: field === 'p_event_id'
+    ? '123e4567-e89b-42d3-a456-426614174001'
+    : base[field] + 'x' };
+  assert.notStrictEqual(buildReviewerRpcProofFrame('revoke', changed).toString('hex'), frame.toString('hex'),
+    'every security-relevant field must be bound: ' + field);
+}
+
+assert.throws(() => buildReviewerRpcProofFrame('unknown', base), /Unsupported/);
+assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: null }), /required/);
+assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_event_id: base.p_event_id.toUpperCase() }), /UUID/);
+assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: 'é'.repeat(251) }), /byte limit/);
+assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: 'e\\u0301' }), /NFC/);
+
+const registration = {
+  p_reviewer_id: 'reviewer-new', p_key_id: 'key-new',
+  p_public_key_pem: '-----BEGIN PUBLIC KEY-----\\nabc\\n-----END PUBLIC KEY-----',
+  p_can_revoke_keys: true, p_can_register_keys: false,
+  p_valid_from: '2026-12-28T00:00:00.000Z', p_valid_until: '2027-12-28T00:00:00.000Z',
+  p_registered_by: 'reviewer-admin', p_actor_key_id: 'admin-key',
+  p_reason: 'Initial registration', p_event_id: base.p_event_id
+};
+const registered = buildReviewerRpcProofFrame('register', registration);
+assert.notStrictEqual(registered.toString('hex'),
+  buildReviewerRpcProofFrame('register', { ...registration, p_can_register_keys: true }).toString('hex'),
+  'registrar capability must be bound into the proof');
+assert.throws(() => buildReviewerRpcProofFrame('register', { ...registration, p_valid_from: '2026-12-28T00:00:00Z' }), /timestamp/);
+
+const rotation = {
+  p_reviewer_id: 'reviewer-a', p_old_key_id: 'old-key', p_new_key_id: 'new-key',
+  p_new_public_key_pem: registration.p_public_key_pem, p_can_revoke_keys: false,
+  p_valid_from: registration.p_valid_from, p_valid_until: registration.p_valid_until,
+  p_rotated_by: 'reviewer-admin', p_actor_key_id: 'admin-key',
+  p_reason: 'Scheduled rotation',
+  p_registration_event_id: base.p_event_id,
+  p_retirement_event_id: '123e4567-e89b-42d3-a456-426614174001'
+};
+assert.notStrictEqual(buildReviewerRpcProofFrame('rotate', rotation).toString('hex'),
+  buildReviewerRpcProofFrame('rotate', { ...rotation, p_retirement_event_id: base.p_event_id }).toString('hex'),
+  'both rotation event IDs must be bound');
+
+console.log('Reviewer RPC canonical proof frame tests: PASS');
