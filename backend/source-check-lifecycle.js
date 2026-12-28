@@ -1,4 +1,4 @@
-function executeAuditedSourceOperation({
+async function executeAuditedSourceOperation({
   audit, operation, entityId, sourceKey, transport, correlationId, execute,
   isSuccess = value => value?.ok === true
 }) {
