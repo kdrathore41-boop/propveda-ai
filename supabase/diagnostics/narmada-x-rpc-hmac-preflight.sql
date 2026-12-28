@@ -1,15 +1,18 @@
 -- READ-ONLY deployment preflight. Run after migration 202612280006 is applied.
 -- Never returns Vault secret contents.
 with auth_config as (
- select cfg as setting from pg_catalog.pg_roles r
+ select u.cfg as setting from pg_catalog.pg_roles r
  left join lateral pg_catalog.unnest(coalesce(
-  (select s.setconfig from pg_catalog.pg_db_role_setting s where s.setrole=r.oid and s.setdatabase in (0,(select oid from pg_database where datname=current_database()))),
-  array[]::text[])) cfg on cfg like 'pgrst.db_schemas=%'
+  (select s.setconfig from pg_catalog.pg_db_role_setting s
+   where s.setrole=r.oid and s.setdatabase in (0,(select oid from pg_catalog.pg_database where datname=pg_catalog.current_database()))
+   order by (s.setdatabase=(select oid from pg_catalog.pg_database where datname=pg_catalog.current_database())) desc
+   limit 1),
+  array[]::text[])) as u(cfg) on u.cfg like 'pgrst.db_schemas=%'
  where r.rolname='authenticator'
 ), exposed as (
  select coalesce(
   (select pg_catalog.split_part(setting,'=',2) from auth_config where setting is not null limit 1),
-  current_setting('pgrst.db_schemas',true),'') as schemas
+  pg_catalog.current_setting('pgrst.db_schemas',true),'') as schemas
 )
 select
  to_regclass('vault.decrypted_secrets') is not null as vault_available,
