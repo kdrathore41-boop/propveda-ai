@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, feature/narmada-x-durable-audit]
+    branches: [main, feature/narmada-x-backend-integration, feature/narmada-x-durable-audit]
 
 jobs:
   smoke:
