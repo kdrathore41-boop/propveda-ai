@@ -54,17 +54,18 @@ class SupabaseReviewerKeyStore {
     }));
   }
 
-  async revokeReviewerKey({ reviewerId, keyId, revokedBy, reason, eventId = crypto.randomUUID() } = {}) {
+  async revokeReviewerKey({ reviewerId, keyId, revokedBy, actorKeyId, reason, eventId = crypto.randomUUID() } = {}) {
     if (!this.configured) throw new Error('Reviewer key storage is not configured.');
     const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
     const input = {
       p_reviewer_id: clean(reviewerId, 120),
       p_key_id: clean(keyId, 120),
       p_revoked_by: clean(revokedBy, 120),
+      p_actor_key_id: clean(actorKeyId, 120),
       p_reason: clean(reason, 500),
       p_event_id: eventId
     };
-    if (!input.p_reviewer_id || !input.p_key_id || !input.p_revoked_by || !input.p_reason) {
+    if (!input.p_reviewer_id || !input.p_key_id || !input.p_revoked_by || !input.p_actor_key_id || !input.p_reason) {
       throw new Error('Reviewer, key, revoking actor, and reason are required.');
     }
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.p_event_id)) {
