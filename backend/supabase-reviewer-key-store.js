@@ -2,6 +2,25 @@
 
 const crypto = require('crypto');
 
+function validateUnicodeText(value, maxBytes, field, { allowEdgeWhitespace = false } = {}) {
+  if (typeof value !== 'string' || value.length === 0) throw new Error(field + ' must be a non-empty string');
+  if (value.includes('\\u0000')) throw new Error(field + ' must not contain NUL');
+  if (value.normalize('NFC') !== value) throw new Error(field + ' must be NFC-normalized');
+  if (!allowEdgeWhitespace && value.trim() !== value) throw new Error(field + ' must not have leading or trailing whitespace');
+  for (let i = 0; i < value.length; i += 1) {
+    const unit = value.charCodeAt(i);
+    if (unit >= 0xD800 && unit <= 0xDBFF) {
+      const next = value.charCodeAt(i + 1);
+      if (!(next >= 0xDC00 && next <= 0xDFFF)) throw new Error(field + ' contains malformed Unicode');
+      i += 1;
+    } else if (unit >= 0xDC00 && unit <= 0xDFFF) {
+      throw new Error(field + ' contains malformed Unicode');
+    }
+  }
+  if (Buffer.byteLength(value, 'utf8') > maxBytes) throw new Error(field + ' exceeds its UTF-8 byte limit');
+  return value;
+}
+
 class SupabaseReviewerKeyStore {
   constructor({ url = process.env.SUPABASE_URL, serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY, fetchImpl = global.fetch } = {}) {
     this.url = String(url || '').replace(/\/+$/, '');
@@ -57,13 +76,13 @@ class SupabaseReviewerKeyStore {
 
   async registerReviewerKey({ reviewerId, keyId, publicKeyPem, canRevokeKeys = false, canRegisterKeys = false, validFrom, validUntil, registeredBy, actorKeyId, reason, eventId } = {}) {
     if (!this.configured) throw new Error('Reviewer key storage is not configured.');
-    const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+    const clean = (value, max, field) => validateUnicodeText(value, max, field);
     const input = {
-      p_reviewer_id: clean(reviewerId, 120), p_key_id: clean(keyId, 120),
-      p_public_key_pem: clean(publicKeyPem, 4096), p_can_revoke_keys: canRevokeKeys === true, p_can_register_keys: canRegisterKeys === true,
+      p_reviewer_id: clean(reviewerId, 120, 'reviewerId'), p_key_id: clean(keyId, 120, 'keyId'),
+      p_public_key_pem: validateUnicodeText(publicKeyPem, 4096, 'publicKeyPem', { allowEdgeWhitespace: true }), p_can_revoke_keys: canRevokeKeys === true, p_can_register_keys: canRegisterKeys === true,
       p_valid_from: validFrom, p_valid_until: validUntil,
-      p_registered_by: clean(registeredBy, 120), p_actor_key_id: clean(actorKeyId, 120),
-      p_reason: clean(reason, 500), p_event_id: eventId
+      p_registered_by: clean(registeredBy, 120, 'registeredBy'), p_actor_key_id: clean(actorKeyId, 120, 'actorKeyId'),
+      p_reason: clean(reason, 500, 'reason'), p_event_id: eventId
     };
     if (!input.p_reviewer_id || !input.p_key_id || !input.p_public_key_pem || !input.p_valid_from || !input.p_valid_until || !input.p_registered_by || !input.p_actor_key_id || !input.p_reason) throw new Error('Reviewer, public key, validity, registering actor, and reason are required.');
     if (input.p_public_key_pem.includes('PRIVATE KEY') || !input.p_public_key_pem.startsWith('-----BEGIN PUBLIC KEY-----')) throw new Error('Only a PEM-encoded public key may be registered.');
@@ -79,12 +98,12 @@ class SupabaseReviewerKeyStore {
   }
   async rotateReviewerKey({ reviewerId, oldKeyId, newKeyId, newPublicKeyPem, canRevokeKeys = false, validFrom, validUntil, rotatedBy, actorKeyId, reason, registrationEventId, retirementEventId } = {}) {
     if (!this.configured) throw new Error('Reviewer key storage is not configured.');
-    const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+    const clean = (value, max, field) => validateUnicodeText(value, max, field);
     const input = {
-      p_reviewer_id: clean(reviewerId, 120), p_old_key_id: clean(oldKeyId, 120), p_new_key_id: clean(newKeyId, 120),
-      p_new_public_key_pem: clean(newPublicKeyPem, 4096), p_can_revoke_keys: canRevokeKeys === true,
-      p_valid_from: validFrom, p_valid_until: validUntil, p_rotated_by: clean(rotatedBy, 120),
-      p_actor_key_id: clean(actorKeyId, 120), p_reason: clean(reason, 500),
+      p_reviewer_id: clean(reviewerId, 120, 'reviewerId'), p_old_key_id: clean(oldKeyId, 120, 'oldKeyId'), p_new_key_id: clean(newKeyId, 120, 'newKeyId'),
+      p_new_public_key_pem: validateUnicodeText(newPublicKeyPem, 4096, 'newPublicKeyPem', { allowEdgeWhitespace: true }), p_can_revoke_keys: canRevokeKeys === true,
+      p_valid_from: validFrom, p_valid_until: validUntil, p_rotated_by: clean(rotatedBy, 120, 'rotatedBy'),
+      p_actor_key_id: clean(actorKeyId, 120, 'actorKeyId'), p_reason: clean(reason, 500, 'reason'),
       p_registration_event_id: registrationEventId, p_retirement_event_id: retirementEventId
     };
     if (!input.p_reviewer_id || !input.p_old_key_id || !input.p_new_key_id || input.p_old_key_id === input.p_new_key_id || !input.p_new_public_key_pem || !input.p_valid_from || !input.p_valid_until || !input.p_rotated_by || !input.p_actor_key_id || !input.p_reason) throw new Error('Reviewer, old/new keys, validity, actor, and reason are required.');
@@ -104,11 +123,11 @@ class SupabaseReviewerKeyStore {
     if (!this.configured) throw new Error('Reviewer key storage is not configured.');
     const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
     const input = {
-      p_reviewer_id: clean(reviewerId, 120),
-      p_key_id: clean(keyId, 120),
-      p_revoked_by: clean(revokedBy, 120),
-      p_actor_key_id: clean(actorKeyId, 120),
-      p_reason: clean(reason, 500),
+      p_reviewer_id: clean(reviewerId, 120, 'reviewerId'),
+      p_key_id: clean(keyId, 120, 'keyId'),
+      p_revoked_by: clean(revokedBy, 120, 'revokedBy'),
+      p_actor_key_id: clean(actorKeyId, 120, 'actorKeyId'),
+      p_reason: clean(reason, 500, 'reason'),
       p_event_id: eventId
     };
     if (!input.p_reviewer_id || !input.p_key_id || !input.p_revoked_by || !input.p_actor_key_id || !input.p_reason) {
