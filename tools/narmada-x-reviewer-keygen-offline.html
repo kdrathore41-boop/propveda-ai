@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Narmada X — Offline Reviewer Key Generator</title>
+<style>
+:root{color-scheme:light dark;font:16px system-ui,sans-serif}body{max-width:760px;margin:0 auto;padding:20px;line-height:1.5}h1{font-size:1.4rem}label{display:block;margin:14px 0 6px;font-weight:600}input,textarea,button{box-sizing:border-box;width:100%;padding:12px;border-radius:8px;border:1px solid #888;font:inherit}textarea{min-height:150px;overflow-wrap:anywhere}button{margin-top:12px;font-weight:700;cursor:pointer}button:disabled{opacity:.5}small,.muted{opacity:.8}.warning{border:1px solid #b87900;border-radius:8px;padding:12px;margin:14px 0}.status{min-height:24px;margin-top:12px}.hidden{display:none}
+</style>
+</head>
+<body>
+<h1>Narmada X — Offline Ed25519 Reviewer Key Generator</h1>
+<p>This page generates keys locally in this browser. It contains no external scripts, analytics, network calls, or API submission.</p>
+<div class="warning"><strong>Security:</strong> Use a device you control. Choose a strong, unique passphrase. Save the encrypted private-key file and passphrase separately. Never send the private key or passphrase to anyone, including the Narmada X team. The public key is the only part entered into Supabase.</div>
+<label for="passphrase">Encryption passphrase</label>
+<input id="passphrase" type="password" autocomplete="new-password" minlength="14" placeholder="Use a long unique passphrase">
+<label for="confirm">Confirm passphrase</label>
+<input id="confirm" type="password" autocomplete="new-password" minlength="14" placeholder="Re-enter passphrase">
+<button id="generate">Generate Ed25519 keypair and encrypt private key</button>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<section id="result" class="hidden">
+<h2>Public key — safe to provide to the database operator</h2>
+<textarea id="publicKey" readonly spellcheck="false"></textarea>
+<button id="copy">Copy public key</button>
+<button id="download">Download encrypted private-key backup</button>
+<p class="muted">The private key is encrypted with PBKDF2-HMAC-SHA-256 (310,000 iterations) and AES-256-GCM. The plaintext private-key bytes are not displayed or downloaded.</p>
+</section>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let encryptedBackup = null;
+  const encoder = new TextEncoder();
+  const b64 = bytes => {
+    let binary = '';
+    new Uint8Array(bytes).forEach(byte => binary += String.fromCharCode(byte));
+    return btoa(binary);
+  };
+  const pem = (label, bytes) => {
+    const encoded = b64(bytes).match(/.{1,64}/g).join('\n');
+    return '-----BEGIN ' + label + '-----\n' + encoded + '\n-----END ' + label + '-----';
+  };
+  const downloadJson = (name, value) => {
+    const blob = new Blob([JSON.stringify(value, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.rel = 'noopener'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  $('generate').addEventListener('click', async () => {
+    $('status').textContent = '';
+    $('result').classList.add('hidden');
+    encryptedBackup = null;
+    const pass = $('passphrase').value;
+    if (pass.length < 14 || pass !== $('confirm').value) {
+      $('status').textContent = 'Use at least 14 characters and make both passphrases match.';
+      return;
+    }
+    if (!globalThis.crypto?.subtle || !globalThis.isSecureContext) {
+      $('status').textContent = 'WebCrypto is unavailable in this browser context. Open this saved file in a modern browser that supports local WebCrypto; do not use an online key generator.';
+      return;
+    }
+    $('generate').disabled = true;
+    try {
+      const pair = await crypto.subtle.generateKey({name:'Ed25519'}, true, ['sign','verify']);
+      const publicBytes = await crypto.subtle.exportKey('spki', pair.publicKey);
+      const privateBytes = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey));
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const material = await crypto.subtle.importKey('raw', encoder.encode(pass), 'PBKDF2', false, ['deriveKey']);
+      const aesKey = await crypto.subtle.deriveKey(
+        {name:'PBKDF2', salt, iterations:310000, hash:'SHA-256'},
+        material, {name:'AES-GCM', length:256}, false, ['encrypt']
+      );
+      const ciphertext = await crypto.subtle.encrypt({name:'AES-GCM', iv}, aesKey, privateBytes);
+      privateBytes.fill(0);
+      encryptedBackup = {
+        format:'NARMADA_X_ED25519_ENCRYPTED_PKCS8_V1',
+        kdf:{name:'PBKDF2',hash:'SHA-256',iterations:310000,salt:b64(salt)},
+        cipher:{name:'AES-256-GCM',iv:b64(iv),ciphertext:b64(ciphertext)},
+        createdAt:new Date().toISOString()
+      };
+      $('publicKey').value = pem('PUBLIC KEY', publicBytes);
+      $('result').classList.remove('hidden');
+      $('status').textContent = 'Keypair generated locally. Download the encrypted backup now, and store the passphrase separately.';
+      $('passphrase').value = ''; $('confirm').value = '';
+    } catch (error) {
+      $('status').textContent = 'Key generation failed: ' + String(error && error.message || error);
+    } finally {
+      $('generate').disabled = false;
+    }
+  });
+  $('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('publicKey').value);
+      $('status').textContent = 'Public key copied.';
+    } catch (_) {
+      $('publicKey').focus(); $('publicKey').select();
+      $('status').textContent = 'Select and copy the public key manually.';
+    }
+  });
+  $('download').addEventListener('click', () => {
+    if (!encryptedBackup) return;
+    downloadJson('narmada-x-reviewer-private-key.encrypted.json', encryptedBackup);
+    $('status').textContent = 'Encrypted private-key backup downloaded. Keep it and the passphrase separately.';
+  });
+})();
+</script>
+</body>
+</html>
