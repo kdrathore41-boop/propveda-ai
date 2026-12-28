@@ -158,3 +158,12 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 
 - The three workflows completed successfully on preflight code commit `f8e6f3f8e2c35716520446293f4fb812449ec211`: Backend Checks, Backend Smoke Test, and ABPAS Diagnostics. This confirms the SQL preflight change compiles through repository checks.
 - Static guard commit `eabda22dca5d0ad27f95895ca6ce19b9c032e550` and later register-only commits are newer; no workflow run was visible for the static-guard commit at last check. Do not claim latest branch head has full CI confirmation.
+
+
+## 2026-12-28 — CR-A59: register/rotate HMAC argument-binding negative tests
+
+- Independent review found the existing detailed wrong-MAC, altered-argument, stale/future timestamp, replay, retired-key, and unknown-key negative matrix exercised the revoke RPC; register/rotate were only covered for direct calls with missing proof. Added a staging-only SQL diagnostic that computes valid MACs for register and rotate fixtures, changes the signed reason at invocation, and requires PostgreSQL to reject both with the invalid-proof-signature error before actor authorization.
+- The new diagnostic snapshots reviewer-key, event, and proof-use counts and asserts no persistent writes. Temporary fixtures intentionally omit the HMAC secret from their selected columns before granting service_role SELECT. The entire test is wrapped in ROLLBACK.
+- Added static CI guards for both altered-argument cases, rollback assertions, and absence of the old secret-exposure pattern in temporary fixture output.
+- Diagnostic commit: 9593f83a4b7d61e84896147fcd745fc3baf318f4; secret-exposure correction: 7d10f4b1ccaceedbeddac7e9a29af5ab2294a205; static guard: 3e02033e7bc5166720c86740d0899f5186995a33; regex/static guard correction: 5e48a9992e8c320ac03163c86286666809dd7304.
+- CI on diagnostic and secret-exposure commits passed all three workflows. The first static-guard commit had CI queued/in progress; latest corrected guard requires CI confirmation. SQL has not been executed against any database; this is unexecuted staging test coverage only.
