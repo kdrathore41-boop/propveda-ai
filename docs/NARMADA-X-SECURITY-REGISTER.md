@@ -65,3 +65,10 @@ Pull request: #45 (Draft/Open; not merged)
 - Corrected a test coverage defect: the staging SQL had generated an `unknown_key` fixture but did not invoke the lifecycle RPC with it. Added an explicit `service_role` call and assertion that the unknown key is rejected as inactive; the static CI test now guards for both invocation and expected rejection.
 - CI passed on earlier code head `8182f6b2284fa5a4edab6196edd9ff22c8b945b2` (two backend checks and smoke). The CR-A49 code changes have a newer head and require fresh CI; do not infer their pass status from the earlier run.
 - No live SQL execution, staging preflight, Vault isolation verification, or Node/SQL runtime parity evidence exists. High risk remains open. No secrets, migration, reviewer registry state, merge, or deployment were touched.
+
+
+## 2026-12-28 — CR-A50: staging SQL delimiter defect corrected; CI green
+- A failed CI run exposed malformed single-dollar PL/pgSQL delimiters in the unknown-key negative case and final assertion block. Both were corrected; the staging diagnostic now has six balanced `DO $$` blocks and no malformed single-dollar delimiters.
+- All three checks pass on code head `91ada97f1f1350385d20beb97ac81fe08b0f99ab`: both backend-check jobs and smoke. This confirms repository tests/static guards only.
+- Reviewed Node/SQL frame construction for shared domain string, UTF-8 octet-length prefix, UTC timestamp at millisecond precision, and argument ordering for revoke/register/rotate. The three Node/SQL fixture vectors match in repository tests; no live PostgreSQL parity run has occurred.
+- High risk remains open until a disposable staging project is explicitly identified and authorized, followed by read-only preflight, Vault access isolation evidence, live parity, negative SQL execution, and rollback/no-state-change assertions. No secret, database, migration, merge, or deployment action taken.
