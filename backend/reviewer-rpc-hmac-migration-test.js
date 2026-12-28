@@ -45,7 +45,7 @@ assert(!/narmada_x_rpc_placeholder|YOUR_SECRET|[0-9a-f]{64}/i.test(migration),
 assert(!/grant\s+execute[^;]*private\.narmada_x_verify_rpc_proof/i.test(migration),
   'private proof verifier must not be granted to API roles');
 for (const required of [
-  'postgrest_schema_config_detected', 'vault_not_exposed_to_postgrest',
+  'postgrest_schema_config_detected',
   'private_not_exposed_to_postgrest', 'service_role_cannot_call_proof_verifier',
   'service_role_cannot_read_proof_key_registry',
   'service_role_cannot_mutate_proof_key_registry',
@@ -53,11 +53,11 @@ for (const required of [
   'exactly_one_revoke_rpc_overload', 'service_role_cannot_bootstrap_first_reviewer',
   'service_role_cannot_directly_mutate_reviewer_keys',
   'service_role_cannot_directly_mutate_reviewer_events'
-]) assert(preflight.includes(required), 'preflight missing Vault/API security check: ' + required);
-assert(!/vault\\./i.test(preflight), 'preflight must not assume Vault can protect secrets from service_role');
+]) assert(preflight.includes(required), 'preflight missing API/private-registry security check: ' + required);
+assert(!/vault\./i.test(preflight), 'preflight must not assume Vault can protect secrets from service_role');
 assert(migration.includes("secret_hex text not null check (secret_hex ~ '^[0-9a-f]{64}$')"),
   'proof-key registry must validate and store a 32-byte lowercase hex key');
-assert(!/vault\\.decrypted_secrets|vault_secret_name/i.test(migration),
+assert(!/vault\.decrypted_secrets|vault_secret_name/i.test(migration),
   'HMAC verifier must not rely on Vault because service_role can read Vault secrets');
 assert(preflight.includes('service_role_cannot_read_proof_key_registry'),
   'preflight must verify service_role cannot read the private proof-key registry');
