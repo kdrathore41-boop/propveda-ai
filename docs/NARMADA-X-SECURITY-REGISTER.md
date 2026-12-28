@@ -38,3 +38,12 @@ Pull request: #45 (Draft/Open; not merged)
 - Keep service-role credential server-only and review secret access/rotation.
 - Complete source-specific legal/authorization and data-access verification.
 - Record test evidence and rollback/recovery plan. Do not mark controls complete from CI alone.
+
+
+## 2026-12-28 — HMAC RPC proof boundary implementation status (supersedes earlier design-only wording)
+
+- The HMAC proof boundary is now implemented in the PR #55 branch migration `202612280006_narmada_x_reviewer_rpc_hmac_proof.sql`: PostgreSQL verifies the HMAC for register/rotate/revoke, checks active proof-key metadata and time window, consumes proof UUIDs transactionally, and keeps helper/registry objects private. The Node store signs each lifecycle RPC and fails closed when key configuration is missing or malformed. This is an additional server-to-database control; Ed25519 reviewer signature verification remains mandatory in the application layer.
+- Static migration, grant, overload, Vault isolation, proof-frame, and CI guards are present. A new disposable-staging diagnostic now covers wrong MAC, altered argument, stale/future timestamp, replay, service_role invocation, and rollback invariants. These are test artifacts only; they are not live execution evidence.
+- **Unresolved High risk:** no target Supabase preflight output, SQL/Node live parity output, live HMAC negative-test output, or demonstrated Vault grant isolation has been collected. The HMAC key has not been provisioned. Migration remains unapplied. Do not mark the control validated or enable reviewer administration.
+- Latest recorded branch head at CR-A47: `a29c9f3c08de23b98e566d523c52f105795bd2ca`; CI was queued/in progress. PR #55 remains Draft/open and unmerged. No staging/production SQL, key provisioning, bootstrap, merge, or deployment performed.
+- Next evidence gate: CI pass on latest head; explicit identification and authorization of a disposable staging project; read-only preflight; SQL/Node frame parity; staging negative tests; capture outputs and verify no permanent test rows or reviewer-state changes. Production remains out of scope.
