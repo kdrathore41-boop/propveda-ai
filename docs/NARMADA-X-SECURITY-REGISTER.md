@@ -122,3 +122,9 @@ Pull request: #45 (Draft/Open; not merged)
 - Added explicit read-only preflight checks that service_role has EXECUTE on register and rotate RPCs, matching the existing revocation permission check. This makes the intended API permission model observable for all three lifecycle RPCs rather than only one. Static CI guard now requires all three result columns.
 - Commits: preflight `f8e6f3f8e2c35716520446293f4fb812449ec211`; static guard `eabda22dca5d0ad27f95895ca6ce19b9c032e550`.
 - No live database was queried; checks have not been run against staging. CI for preflight commit was still in progress at last poll; latest static-guard head requires fresh CI confirmation. High risk remains open/unvalidated.
+
+
+## 2026-12-28 — CR-A58: CI status for lifecycle EXECUTE preflight
+
+- All three CI workflows passed for the preflight SQL code commit `f8e6f3f8e2c35716520446293f4fb812449ec211`. This is static/repository evidence only, not a target-database permission result.
+- The following static-guard commit `eabda22dca5d0ad27f95895ca6ce19b9c032e550` has no visible CI run yet. Latest branch head must not be marked CI-green until that guard and subsequent changes are covered.
