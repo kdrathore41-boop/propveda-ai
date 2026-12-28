@@ -212,6 +212,9 @@ begin
     raise exception 'Invalid initial reviewer bootstrap request';
   end if;
 
+  -- Serialize concurrent bootstrap attempts; only one transaction may inspect/consume the empty registry.
+  perform pg_advisory_xact_lock(741920281);
+
   if exists (select 1 from public.narmada_x_reviewer_keys)
      or exists (select 1 from public.narmada_x_reviewer_key_events) then
     raise exception 'Reviewer trust bootstrap has already been consumed';
