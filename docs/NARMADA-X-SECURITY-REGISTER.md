@@ -115,3 +115,10 @@ Pull request: #45 (Draft/Open; not merged)
 - Backend Checks, ABPAS Diagnostics, and Backend Smoke Test all passed on code head `165ea8ea9d29633ee4caf2a818f97fb4b2aabbc3`. Backend Checks logs confirm HMAC migration invariants, Node proof-frame tests, PostgreSQL parity-vector fixture tests, and reviewer-key store tests passed.
 - Register-only commits followed; no source code changed after the tested head. This remains CI/static evidence only: no PostgreSQL database execution, actual function-owner/grant proof, or staging negative-case run has occurred.
 - High risk remains open/unvalidated. No key, migration, reviewer bootstrap, merge, or deployment action was performed.
+
+
+## 2026-12-28 — CR-A57: lifecycle RPC service_role grants included in preflight
+
+- Added explicit read-only preflight checks that service_role has EXECUTE on register and rotate RPCs, matching the existing revocation permission check. This makes the intended API permission model observable for all three lifecycle RPCs rather than only one. Static CI guard now requires all three result columns.
+- Commits: preflight `f8e6f3f8e2c35716520446293f4fb812449ec211`; static guard `eabda22dca5d0ad27f95895ca6ce19b9c032e550`.
+- No live database was queried; checks have not been run against staging. CI for preflight commit was still in progress at last poll; latest static-guard head requires fresh CI confirmation. High risk remains open/unvalidated.
