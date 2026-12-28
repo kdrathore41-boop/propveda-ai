@@ -17,6 +17,9 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 | `6d541f5` | Include bootstrap migration test in backend smoke suite |
 | `25b82f0` | Document database-side reviewer RPC proof threat model and proposed HMAC boundary; design only |
 | `3e4d2c0` | Refine proof design with Supabase Vault/service_role privilege findings, private-schema requirements, and canonical binary framing proposal |
+| `3b384f3` | Add read-only Supabase SQL preflight for pgcrypto, Vault, schema/table/function grants, and current RPC permissions |
+| `0dcc740` | Add static safety test ensuring the preflight SQL is read-only and never reads secret values |
+| `9068b31` | Include RPC proof preflight safety test in backend smoke suite |
 
 ## Commands / state
 
@@ -25,5 +28,7 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - No code/runtime behavior changed in this step. No PR merge, deployment, live database migration, HMAC secret provisioning, or reviewer key bootstrap has been performed.
 - Supabase migration order remains: `202612280001`, `202612280002`, `202612280003`, `202612280004`.
 - Supabase documentation review found `service_role` may have Vault secret read/delete grants; do not use Vault as the default HMAC-key store. Private-schema secret storage is only a candidate pending actual target-project grants. Canonical binary frame proposal now avoids JSON serialization parity assumptions.
+- Added read-only preflight SQL and static guard test to smoke suite. The SQL reports pgcrypto/HMAC signatures, Data API exposed schemas, Vault grants, private-schema grants, and current reviewer RPC execute privileges without reading secret contents or changing database state.
+- The static preflight test is included in `backend/package.json`; no CI result is available yet for commit `9068b31`. No SQL was run against Supabase and no project configuration or secret was changed.
 - Next engineering task: obtain/inspect target-project grant and extension metadata without changing production, then validate a Node/SQL binary-frame and HMAC prototype in an isolated non-production database. Implement register/rotate/revoke only after proof verification, private-key secrecy, constant-time compare, replay, rotation, and fail-closed behavior are demonstrated. Do not claim independent database Ed25519 verification.
 - Live DB action requires separate explicit approval and a verified target project.
