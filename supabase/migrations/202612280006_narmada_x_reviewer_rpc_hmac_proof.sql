@@ -48,11 +48,11 @@ returns trigger
 language plpgsql
 security invoker
 set search_path=''
-as $
+as $$
 begin
   raise exception 'Reviewer RPC proof-use records are append-only';
 end;
-$;
+$$;
 revoke all on function private.narmada_x_prevent_rpc_proof_use_mutation() from public, anon, authenticated, service_role;
 drop trigger if exists narmada_x_rpc_proof_uses_no_mutation on private.narmada_x_rpc_proof_uses;
 create trigger narmada_x_rpc_proof_uses_no_mutation
