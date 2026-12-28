@@ -83,3 +83,10 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - The retired-key scenario now exercises a temporarily RETIRED proof-key row inside the disposable staging transaction, expects the database verifier to reject it as inactive, restores the row before final assertions, and relies on the outer ROLLBACK as the final safety net.
 - Added static CI assertions for the retired-key path, restoration, balanced dollar-quoted blocks, and rejection of malformed single-dollar delimiters. Latest branch head: c77f29e0110bb64d161de55387962f3c0977f711. No workflow run was yet visible at register update time.
 - No SQL was executed, no HMAC key or Supabase configuration was changed, and no merge/deployment occurred. Live staging validation and High-risk closure remain blocked on an explicitly identified and authorized disposable staging project.
+
+
+## 2026-12-28 — CR-A49: HMAC key-map hardening and executable unknown-key negative case
+- Re-checked PR #55 CI on code head `8182f6b2284fa5a4edab6196edd9ff22c8b945b2`: both `backend-checks` runs and `smoke` completed successfully. The PR subsequently received docs-only commits, so those checks were not attributed to the docs head.
+- Source review added an own-property check before reading the configured active HMAC key, preventing inherited JavaScript object properties from being treated as configured key material; added a regression test for `toString` as an inherited property.
+- Found a staging test coverage gap: the `unknown_key` fixture was created and excluded from the general loop, but no RPC invocation actually tested it. Added an explicit `service_role` RPC invocation expecting inactive/unknown-key rejection and strengthened the static CI guard to require that invocation and expected rejection.
+- These changes are source/test-only. SQL remains unexecuted; no staging target or authorization has been supplied. No Vault secret, migration, reviewer record, merge, or deployment was changed. Re-check CI on the new code head before relying on these additions.
