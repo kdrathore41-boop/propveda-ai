@@ -21,12 +21,10 @@ with auth_config as (
  group by p.proname
 )
 select
- to_regclass('vault.decrypted_secrets') is not null as vault_available,
  to_regclass('private.narmada_x_rpc_proof_keys') is not null as proof_key_registry_available,
  to_regclass('private.narmada_x_rpc_proof_uses') is not null as replay_registry_available,
  (select n.nspname='extensions' from pg_extension e join pg_namespace n on n.oid=e.extnamespace where e.extname='pgcrypto') as pgcrypto_in_extensions,
  (select schemas<>'' from exposed) as postgrest_schema_config_detected,
- (select schemas<>'' and not (','||replace(lower(schemas),' ','')||',') like '%,vault,%' from exposed) as vault_not_exposed_to_postgrest,
  (select schemas<>'' and not (','||replace(lower(schemas),' ','')||',') like '%,private,%' from exposed) as private_not_exposed_to_postgrest,
  not has_schema_privilege('service_role','private','USAGE') as service_role_cannot_use_private_schema,
  not has_function_privilege('service_role','private.narmada_x_verify_rpc_proof(text,text,timestamp with time zone,text,bytea,uuid)','EXECUTE') as service_role_cannot_call_proof_verifier,
@@ -42,8 +40,7 @@ select
  (to_regclass('public.narmada_x_reviewer_key_events') is not null and not has_table_privilege('service_role',to_regclass('public.narmada_x_reviewer_key_events'),'INSERT')
   and not has_table_privilege('service_role',to_regclass('public.narmada_x_reviewer_key_events'),'UPDATE')
   and not has_table_privilege('service_role',to_regclass('public.narmada_x_reviewer_key_events'),'DELETE')) as service_role_cannot_directly_mutate_reviewer_events,
- (to_regclass('vault.decrypted_secrets') is not null and not has_table_privilege('service_role',to_regclass('vault.decrypted_secrets'),'SELECT')) as service_role_cannot_read_decrypted_vault_secrets,
- (to_regclass('vault.secrets') is not null and not has_table_privilege('service_role',to_regclass('vault.secrets'),'SELECT')) as service_role_cannot_read_vault_secret_metadata,
- (to_regclass('vault.secrets') is not null and not has_table_privilege('service_role',to_regclass('vault.secrets'),'DELETE')) as service_role_cannot_delete_vault_secrets,
+ not has_table_privilege('service_role','private.narmada_x_rpc_proof_keys','SELECT') as service_role_cannot_read_proof_key_registry,
+ (not has_table_privilege('service_role','private.narmada_x_rpc_proof_keys','INSERT') and not has_table_privilege('service_role','private.narmada_x_rpc_proof_keys','UPDATE') and not has_table_privilege('service_role','private.narmada_x_rpc_proof_keys','DELETE')) as service_role_cannot_mutate_proof_key_registry,
  (select count(*) from private.narmada_x_rpc_proof_keys where status='ACTIVE') as active_proof_key_count,
  (select count(*) from private.narmada_x_rpc_proof_uses) as consumed_proof_count;
