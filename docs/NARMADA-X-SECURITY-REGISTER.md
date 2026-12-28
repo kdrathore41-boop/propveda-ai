@@ -150,3 +150,11 @@ Pull request: #45 (Draft/Open; not merged)
 - Added static guards for SQL canonical-frame helper usage, service_role execution, fixture SELECT grants, and balanced dollar-quoted blocks. An initial guard assertion was too strict about line formatting and caused CI failure; it was corrected to match the actual SQL source structure.
 - All three CI workflows passed on corrected code commit `e17fad3204f62ab7f4e25b8c3c8b647de1ccd9bc`. Backend Checks logs confirm canonical proof-frame tests, PostgreSQL parity-vector fixtures, and HMAC migration security invariants PASS.
 - These are repository tests only. Register/rotate SQL negative diagnostics remain unexecuted on staging PostgreSQL. No database state was changed; no secret provisioned, no bootstrap, merge, or deployment. High-risk live validation remains open.
+
+
+## 2026-12-28 — CR-A62/CR-A63: HMAC preflight matrix hardening and staging test review
+
+- CR-A62: Hardened the read-only HMAC preflight helper permission aggregate to require all six wrapper/helper combinations (three SECURITY DEFINER RPC wrappers × frame builder and proof verifier) to exist and have EXECUTE permission for the wrapper owner. Added a static regression guard. All three CI workflows passed on code commit `792f9c423907d55bef8dda7a4c301d12062572c4`.
+- CR-A63: Audited the staging negative SQL source. The register/rotate test fixtures expose only proof MAC and arguments to service_role, not the HMAC secret; calls are executed under service_role; tampered reason must be rejected at MAC verification; final assertions compare reviewer keys/events/proof-use counts before explicit rollback. The revoke negative matrix uses one intentional replay fixture and expects exactly baseline+1 before outer rollback.
+- Operations runbook numbering corrected and register/rotate altered-argument test requirement made explicit.
+- Evidence remains limited to repository source and CI. PostgreSQL staging diagnostics remain unexecuted; target owners/grants, SQL/Node live parity, negative-case runtime behavior, and rollback behavior are unverified. No secret provisioned, no migration, no reviewer bootstrap, no merge/deploy.
