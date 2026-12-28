@@ -55,12 +55,12 @@ class SupabaseReviewerKeyStore {
     }));
   }
 
-  async registerReviewerKey({ reviewerId, keyId, publicKeyPem, canRevokeKeys = false, validFrom, validUntil, registeredBy, actorKeyId, reason, eventId } = {}) {
+  async registerReviewerKey({ reviewerId, keyId, publicKeyPem, canRevokeKeys = false, canRegisterKeys = false, validFrom, validUntil, registeredBy, actorKeyId, reason, eventId } = {}) {
     if (!this.configured) throw new Error('Reviewer key storage is not configured.');
     const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
     const input = {
       p_reviewer_id: clean(reviewerId, 120), p_key_id: clean(keyId, 120),
-      p_public_key_pem: clean(publicKeyPem, 4096), p_can_revoke_keys: canRevokeKeys === true,
+      p_public_key_pem: clean(publicKeyPem, 4096), p_can_revoke_keys: canRevokeKeys === true, p_can_register_keys: canRegisterKeys === true,
       p_valid_from: validFrom, p_valid_until: validUntil,
       p_registered_by: clean(registeredBy, 120), p_actor_key_id: clean(actorKeyId, 120),
       p_reason: clean(reason, 500), p_event_id: eventId
