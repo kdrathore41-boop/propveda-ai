@@ -76,6 +76,8 @@ assert(negativeCases.includes('rollback;'), 'negative SQL must roll back its rep
 assert(negativeCases.includes('nx_hmac_negative_baseline'), 'negative SQL must assert no reviewer state/event writes');
 assert(negativeCases.includes("status='RETIRED'"), 'staging negative SQL must temporarily exercise retired proof-key rejection');
 assert(negativeCases.includes("'narmada-x-unknown-test-key'"), 'staging negative SQL must exercise unknown proof-key rejection');
+assert(negativeCases.includes('SECURITY FAILURE: unknown HMAC proof key was accepted'), 'staging negative SQL must actually invoke the unknown-key RPC case');
+assert(negativeCases.includes('PASS: unknown HMAC proof key rejected'), 'staging negative SQL must assert the expected unknown-key rejection');
 assert(negativeCases.includes("status='ACTIVE', retired_at=null"), 'staging negative SQL must restore the key before final assertions');
 assert.strictEqual((negativeCases.match(/^do \$\$/gm) || []).length,
   (negativeCases.match(/^\$\$;$/gm) || []).length,
