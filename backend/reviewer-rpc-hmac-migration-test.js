@@ -30,7 +30,7 @@ for (const required of [
   'v_limits:=array[120,120,4096,5,5,24,24,120,120,500,36]',
   'v_limits:=array[120,120,120,4096,5,24,24,120,120,500,36,36]',
   'pg_catalog.date_trunc(\'milliseconds\',p_proof_issued_at)<>p_proof_issued_at',
-  'pg_catalog.octet_length(pg_catalog.convert_to(v_issued,\\'UTF8\\'))<>24',
+  "pg_catalog.octet_length(pg_catalog.convert_to(v_issued,'UTF8'))<>24",
   'Reviewer RPC proof timestamp is outside canonical ISO-8601 range',
   'pg_catalog.isfinite(p_valid_from)', 'pg_catalog.date_trunc(\'milliseconds\',p_valid_until)<>p_valid_until'
 ]) assert(migration.toLowerCase().includes(required.toLowerCase()), 'migration missing security invariant: ' + required);
