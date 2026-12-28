@@ -5,6 +5,7 @@ create table if not exists public.narmada_x_reviewer_keys (
   reviewer_id text not null check (length(reviewer_id) between 1 and 120),
   key_id text not null check (length(key_id) between 1 and 120),
   public_key_pem text not null,
+  can_revoke_keys boolean not null default false,
   status text not null check (status in ('ACTIVE', 'REVOKED', 'RETIRED')),
   valid_from timestamptz not null,
   valid_until timestamptz not null,
