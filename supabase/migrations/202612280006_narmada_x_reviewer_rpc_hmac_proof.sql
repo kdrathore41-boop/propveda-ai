@@ -59,7 +59,7 @@ for each row execute function private.narmada_x_prevent_rpc_proof_use_mutation()
 
 create or replace function private.narmada_x_encode_rpc_field(p_value text)
 returns bytea language plpgsql immutable strict set search_path=''
-as $
+as $$
 begin
   -- Match the Node proof-frame builder: reject non-NFC text rather than
   -- allowing visually identical Unicode strings to produce distinct frames.
@@ -69,7 +69,7 @@ begin
   return pg_catalog.int4send(pg_catalog.octet_length(pg_catalog.convert_to(p_value,'UTF8')))
          || pg_catalog.convert_to(p_value,'UTF8');
 end;
-$;
+$$;
 revoke all on function private.narmada_x_encode_rpc_field(text) from public, anon, authenticated, service_role;
 
 create or replace function private.narmada_x_build_rpc_proof_frame(
