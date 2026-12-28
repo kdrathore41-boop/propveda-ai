@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('assert');
-const { buildReviewerRpcProofFrame } = require('./reviewer-rpc-proof-frame');
+const { buildReviewerRpcProofFrame, REVIEWER_RPC_PROOF_SCHEMAS } = require('./reviewer-rpc-proof-frame');
 
 const base = {
   p_proof_key_id: 'hmac-key-v1',
@@ -68,5 +68,34 @@ const rotation = {
 assert.notStrictEqual(buildReviewerRpcProofFrame('rotate', rotation).toString('hex'),
   buildReviewerRpcProofFrame('rotate', { ...rotation, p_retirement_event_id: base.p_event_id }).toString('hex'),
   'both rotation event IDs must be bound');
+
+
+function changedValue(type, value) {
+  if (type === 'boolean') return !value;
+  if (type === 'uuid') return value === '123e4567-e89b-42d3-a456-426614174000'
+    ? '123e4567-e89b-42d3-a456-426614174001'
+    : '123e4567-e89b-42d3-a456-426614174000';
+  if (type === 'timestamp') return value === '2026-12-28T09:00:00.000Z'
+    ? '2026-12-28T09:00:01.000Z' : '2026-12-28T09:00:00.000Z';
+  return value + 'x';
+}
+
+const operationFixtures = { revoke: base, register: registration, rotate: rotation };
+for (const [operation, schema] of Object.entries(REVIEWER_RPC_PROOF_SCHEMAS)) {
+  const fixture = operationFixtures[operation];
+  const original = buildReviewerRpcProofFrame(operation, fixture);
+  for (const [field, type] of schema) {
+    assert(Object.prototype.hasOwnProperty.call(fixture, field), operation + ' fixture missing ' + field);
+    const altered = { ...fixture, [field]: changedValue(type, fixture[field]) };
+    assert.notStrictEqual(buildReviewerRpcProofFrame(operation, altered).toString('hex'), original.toString('hex'),
+      operation + ' frame must bind every RPC argument: ' + field);
+    const missing = { ...fixture };
+    delete missing[field];
+    assert.throws(() => buildReviewerRpcProofFrame(operation, missing), new RegExp(field));
+  }
+}
+assert.notStrictEqual(buildReviewerRpcProofFrame('revoke', base).toString('hex'),
+  buildReviewerRpcProofFrame('register', registration).toString('hex'),
+  'operation/domain separation must distinguish operation frames');
 
 console.log('Reviewer RPC canonical proof frame tests: PASS');
