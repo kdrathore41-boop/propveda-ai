@@ -30,9 +30,12 @@ order by n.nspname, identity_arguments;
 select
   schema_name,
   exists (select 1 from pg_namespace where nspname = schema_name) as schema_exists,
-  has_schema_privilege('service_role', schema_name, 'USAGE') as service_role_has_usage,
-  has_schema_privilege('anon', schema_name, 'USAGE') as anon_has_usage,
-  has_schema_privilege('authenticated', schema_name, 'USAGE') as authenticated_has_usage
+  case when exists (select 1 from pg_namespace where nspname = schema_name)
+       then has_schema_privilege('service_role', schema_name, 'USAGE') else false end as service_role_has_usage,
+  case when exists (select 1 from pg_namespace where nspname = schema_name)
+       then has_schema_privilege('anon', schema_name, 'USAGE') else false end as anon_has_usage,
+  case when exists (select 1 from pg_namespace where nspname = schema_name)
+       then has_schema_privilege('authenticated', schema_name, 'USAGE') else false end as authenticated_has_usage
 from (values ('private'), ('extensions'), ('vault')) as schemas(schema_name);
 
 -- 4) Vault table grants only; does not read any Vault rows or secret values.
