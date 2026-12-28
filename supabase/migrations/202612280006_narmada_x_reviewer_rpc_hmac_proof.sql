@@ -219,9 +219,11 @@ begin
  select * into v_old from public.narmada_x_reviewer_keys where reviewer_id=p_reviewer_id and key_id=p_old_key_id for update;
  if not found or v_old.status<>'ACTIVE' or v_now<v_old.valid_from or v_now>v_old.valid_until
  then raise exception 'Old reviewer key is not currently active'; end if;
+ if p_can_revoke_keys is distinct from v_old.can_revoke_keys then
+  raise exception 'Key rotation cannot change reviewer capabilities'; end if;
  insert into public.narmada_x_reviewer_keys(reviewer_id,key_id,public_key_pem,can_revoke_keys,can_register_keys,status,valid_from,valid_until,created_at)
- values(pg_catalog.btrim(p_reviewer_id),pg_catalog.btrim(p_new_key_id),p_new_public_key_pem,coalesce(p_can_revoke_keys,false),
-  false,'ACTIVE',p_valid_from,p_valid_until,v_now);
+ values(pg_catalog.btrim(p_reviewer_id),pg_catalog.btrim(p_new_key_id),p_new_public_key_pem,v_old.can_revoke_keys,
+  v_old.can_register_keys,'ACTIVE',p_valid_from,p_valid_until,v_now);
  update public.narmada_x_reviewer_keys set status='RETIRED',retired_at=v_now,retired_by=pg_catalog.btrim(p_rotated_by),
   retirement_reason=pg_catalog.btrim(p_reason) where reviewer_id=p_reviewer_id and key_id=p_old_key_id;
  insert into public.narmada_x_reviewer_key_events(event_id,reviewer_id,key_id,event_type,actor_id,actor_key_id,reason,previous_status,new_status,created_at)
