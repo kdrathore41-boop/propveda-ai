@@ -35,8 +35,10 @@ assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_event_id: 
 assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: 'é'.repeat(251) }), /byte limit/);
 assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: 'e\\u0301' }), /NFC/);
 
-const registration = {\n  p_proof_key_id: base.p_proof_key_id, p_proof_issued_at: base.p_proof_issued_at,\n  p_reviewer_id: 'reviewer-new', p_key_id: 'key-new',
-  p_public_key_pem: '-----BEGIN PUBLIC KEY-----\\nabc\\n-----END PUBLIC KEY-----',
+const registration = {
+  p_proof_key_id: base.p_proof_key_id, p_proof_issued_at: base.p_proof_issued_at,
+  p_reviewer_id: 'reviewer-new', p_key_id: 'key-new',
+  p_public_key_pem: '-----BEGIN PUBLIC KEY-----\nabc\n-----END PUBLIC KEY-----',
   p_can_revoke_keys: true, p_can_register_keys: false,
   p_valid_from: '2026-12-28T00:00:00.000Z', p_valid_until: '2027-12-28T00:00:00.000Z',
   p_registered_by: 'reviewer-admin', p_actor_key_id: 'admin-key',
@@ -48,7 +50,9 @@ assert.notStrictEqual(registered.toString('hex'),
   'registrar capability must be bound into the proof');
 assert.throws(() => buildReviewerRpcProofFrame('register', { ...registration, p_valid_from: '2026-12-28T00:00:00Z' }), /timestamp/);
 
-const rotation = {\n  p_proof_key_id: base.p_proof_key_id, p_proof_issued_at: base.p_proof_issued_at,\n  p_reviewer_id: 'reviewer-a', p_old_key_id: 'old-key', p_new_key_id: 'new-key',
+const rotation = {
+  p_proof_key_id: base.p_proof_key_id, p_proof_issued_at: base.p_proof_issued_at,
+  p_reviewer_id: 'reviewer-a', p_old_key_id: 'old-key', p_new_key_id: 'new-key',
   p_new_public_key_pem: registration.p_public_key_pem, p_can_revoke_keys: false,
   p_valid_from: registration.p_valid_from, p_valid_until: registration.p_valid_until,
   p_rotated_by: 'reviewer-admin', p_actor_key_id: 'admin-key',
