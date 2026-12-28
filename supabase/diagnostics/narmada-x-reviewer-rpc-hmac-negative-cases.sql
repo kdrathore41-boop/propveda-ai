@@ -1,6 +1,6 @@
 -- STAGING-ONLY HMAC negative tests for the reviewer-key revoke RPC.
 -- Run as the Supabase SQL operator on a disposable staging project AFTER migration 006
--- and after exactly one ACTIVE proof key + matching Vault secret have been provisioned.
+-- and after exactly one ACTIVE proof key has been provisioned in the private registry.
 -- All RPC attempts must fail inside exception subtransactions. The outer transaction
 -- is rolled back, including the replay fixture. No reviewer key/event should be changed.
 -- This script reads the active HMAC key from the private registry only to construct test MACs;
