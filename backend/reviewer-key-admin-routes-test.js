@@ -6,6 +6,7 @@ const express = require('express');
 const { createReviewerKeyAdminRouter } = require('./reviewer-key-admin-routes');
 const { buildReviewerKeyRevocationPayload } = require('./reviewer-key-revocation');
 const { buildReviewerKeyRegistrationPayload } = require('./reviewer-key-registration');
+const { buildReviewerKeyRotationPayload } = require('./reviewer-key-rotation');
 
 (async () => {
   const pair = crypto.generateKeyPairSync('ed25519');
@@ -20,6 +21,7 @@ const { buildReviewerKeyRegistrationPayload } = require('./reviewer-key-registra
   const publicKeyPem = pair.publicKey.export({ type: 'spki', format: 'pem' });
   let revokeCalls = 0;
   let registerCalls = 0;
+  let rotateCalls = 0;
   let canRevokeKeys = true;
   let actorStatus = 'ACTIVE';
   const keyStore = {
@@ -28,6 +30,7 @@ const { buildReviewerKeyRegistrationPayload } = require('./reviewer-key-registra
       publicKeyPem, status: actorStatus, enabled: actorStatus === 'ACTIVE', canRevokeKeys, canRegisterKeys: actorStatus === 'ACTIVE', validFrom: new Date(Date.now() - 60000).toISOString(), validUntil: new Date(Date.now() + 86400000).toISOString()
     }],
     registerReviewerKey: async input => { registerCalls++; return { status: 'REGISTERED', event_id: input.eventId, reviewer_id: input.reviewerId, key_id: input.keyId, valid_from: input.validFrom, valid_until: input.validUntil }; },
+    rotateReviewerKey: async input => { rotateCalls++; return { status: 'ROTATED', reviewer_id: input.reviewerId, old_key_id: input.oldKeyId, new_key_id: input.newKeyId, registration_event_id: input.registrationEventId, retirement_event_id: input.retirementEventId }; },
     revokeReviewerKey: async input => {
       revokeCalls++;
       assert.strictEqual(input.actorKeyId, actor.actorKeyId);
@@ -55,6 +58,15 @@ const { buildReviewerKeyRegistrationPayload } = require('./reviewer-key-registra
     const rejectedRegistration = await fetch(base + '/reviewer-keys/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...registrationPayload, keyId: 'tampered-key', signature: registrationSignature }) });
     assert.strictEqual(rejectedRegistration.status, 401);
     assert.strictEqual(registerCalls, 1);
+    const rotationPayload = { actorReviewerId: actor.actorReviewerId, actorKeyId: actor.actorKeyId, reviewerId: actor.actorReviewerId, oldKeyId: actor.actorKeyId, newKeyId: 'security-key-rotated', newPublicKeyPem: crypto.generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }), reason: 'SCHEDULED_ROTATION', validFrom: new Date(Date.now() - 1000).toISOString(), validUntil: new Date(Date.now() + 86400000).toISOString(), canRevokeKeys: false, registrationEventId: '123e4567-e89b-42d3-a456-426614174002', retirementEventId: '123e4567-e89b-42d3-a456-426614174003', issuedAt: new Date().toISOString() };
+    const rotationSignature = crypto.sign(null, Buffer.from(JSON.stringify(buildReviewerKeyRotationPayload(rotationPayload))), pair.privateKey).toString('base64');
+    const rotationResponse = await fetch(base + '/reviewer-keys/rotate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...rotationPayload, signature: rotationSignature }) });
+    assert.strictEqual(rotationResponse.status, 200);
+    assert.strictEqual((await rotationResponse.json()).status, 'ROTATED');
+    assert.strictEqual(rotateCalls, 1);
+    const rejectedRotation = await fetch(base + '/reviewer-keys/rotate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...rotationPayload, newKeyId: 'tampered-key', signature: rotationSignature }) });
+    assert.strictEqual(rejectedRotation.status, 401);
+    assert.strictEqual(rotateCalls, 1);
     const payload = {
       ...actor,
       targetReviewerId: 'target-reviewer',
