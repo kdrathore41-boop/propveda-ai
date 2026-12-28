@@ -20,7 +20,7 @@ class SupabaseReviewerKeyStore {
       headers.Authorization = 'Bearer ' + this.serviceRoleKey;
     }
     const fields = [
-      'reviewer_id', 'key_id', 'public_key_pem', 'status',
+      'reviewer_id', 'key_id', 'public_key_pem', 'can_revoke_keys', 'status',
       'valid_from', 'valid_until', 'revoked_at', 'revoked_by',
       'revocation_reason', 'retired_at', 'retired_by', 'retirement_reason'
     ].join(',');
@@ -40,6 +40,7 @@ class SupabaseReviewerKeyStore {
       reviewerId: row.reviewer_id,
       keyId: row.key_id,
       publicKeyPem: row.public_key_pem,
+      canRevokeKeys: row.can_revoke_keys === true,
       status: row.status,
       enabled: row.status === 'ACTIVE',
       validFrom: row.valid_from,
