@@ -10,7 +10,7 @@ Pull request: #45 (Draft/Open; not merged)
 |---|---|---|
 | Ed25519 reviewer attestation | `backend/review-attestation.js`; signature tests | Implemented; CI-tested |
 | Key status and validity | `backend/production-review-config-guard.js`; durable registry lookup | Implemented; CI-tested |
-| Durable revocation | `backend/supabase-reviewer-key-store.js`; atomic revoke RPC + append-only event | Implemented in code/migrations; live DB not validated |
+| Durable revocation | `backend/supabase-reviewer-key-store.js`; atomic revoke RPC + append-only event; Ed25519 actor must be ACTIVE, enabled, authorized, and currently within its key validity interval | Implemented in code/migrations; latest CI pending; live DB not validated |
 | Signed key registration | `backend/reviewer-key-registration.js`; route and store; explicit capability is included in signed payload | Implemented; CI-tested |
 | Atomic key rotation | `backend/reviewer-key-rotation.js`; SQL transaction creates new key and retires old key; capability inheritance | Implemented; CI-tested |
 | First trust anchor | `202612280004_narmada_x_reviewer_key_bootstrap.sql`; one-time owner-only bootstrap; advisory transaction lock; append-only bootstrap event | Implemented; static test + CI passed (run 439) |
