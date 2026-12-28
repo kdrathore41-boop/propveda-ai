@@ -25,7 +25,7 @@ const { buildReviewerKeyRegistrationPayload } = require('./reviewer-key-registra
   const keyStore = {
     listReviewerKeys: async () => [{
       reviewerId: actor.actorReviewerId, keyId: actor.actorKeyId,
-      publicKeyPem, status: actorStatus, enabled: actorStatus === 'ACTIVE', canRevokeKeys, canRegisterKeys: actorStatus === 'ACTIVE'
+      publicKeyPem, status: actorStatus, enabled: actorStatus === 'ACTIVE', canRevokeKeys, canRegisterKeys: actorStatus === 'ACTIVE', validFrom: new Date(Date.now() - 60000).toISOString(), validUntil: new Date(Date.now() + 86400000).toISOString()
     }],
     registerReviewerKey: async input => { registerCalls++; return { status: 'REGISTERED', event_id: input.eventId, reviewer_id: input.reviewerId, key_id: input.keyId, valid_from: input.validFrom, valid_until: input.validUntil }; },
     revokeReviewerKey: async input => {
