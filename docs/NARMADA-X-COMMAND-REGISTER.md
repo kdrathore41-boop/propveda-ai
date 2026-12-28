@@ -46,3 +46,5 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - No SQL or Supabase project configuration was changed; no merge or deployment occurred.
 
 - CI for the first strict-input implementation exposed one missed legacy `trim().slice()` helper in `revokeReviewerKey()`; registration and rotation already used the shared validator. Commit `fdda442` replaces the remaining revocation cleaner. The regression suite had stopped at this assertion, so later new assertions and verifier tests still require a fresh full run. Do not infer success from the earlier `a1863aef` CI run, which predates this strict-input change.
+
+- The next CI run (`fdda442`; Backend Checks run `52229791457`, ABPAS Diagnostics `52229791479`, Backend Smoke `52229791514`) exposed a test-contract mismatch: strict validator correctly reported `revokedBy must be a non-empty string`, while the existing test expected `/required/`. Commit `768bebf` adjusts the shared validator message to preserve the established required-field error contract; this is wording-only and does not weaken validation. Re-run all workflows on the latest head before accepting the strict-input change.
