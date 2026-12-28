@@ -11,7 +11,7 @@ const runbook = fs.readFileSync(path.join(__dirname, '..', 'docs', 'narmada-x-re
 
 for (const required of [
   'vault.decrypted_secrets', 'extensions.hmac', 'clock_timestamp()',
-  'private.narmada_x_rpc_proof_keys', 'private.narmada_x_rpc_proof_uses',
+  'private.narmada_x_rpc_proof_keys', 'private.narmada_x_rpc_proof_uses','Reviewer RPC proof-use records are append-only',
   'p_proof_key_id', 'p_proof_issued_at', 'p_proof_mac',
   'Reviewer RPC proof is outside allowed time window',
   'Reviewer RPC proof has already been used',
