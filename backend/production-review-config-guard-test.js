@@ -21,6 +21,9 @@ function fixture() {
       reviewerId: 'test-reviewer',
       keyId: 'test-key-1',
       enabled: true,
+      status: 'ACTIVE',
+      validFrom: '2026-01-01T00:00:00.000Z',
+      validUntil: '2027-01-01T00:00:00.000Z',
       publicKeyPem: publicKey.export({ type: 'spki', format: 'pem' })
     }],
     policyVersion: 'test-policy-v1'
@@ -41,6 +44,10 @@ const checks = [
     return validateProductionReviewConfig({ ...valid, reviewers: [{ ...valid.reviewers[0], publicKeyPem: publicKey.export({ type: 'spki', format: 'pem' }) }] }).valid === false;
   })()],
   ['disabled reviewer does not count as active', validateProductionReviewConfig({ ...valid, reviewers: [{ ...valid.reviewers[0], enabled: false }] }).valid === false],
+  ['revoked key requires complete revocation metadata', validateProductionReviewConfig({ ...valid, reviewers: [{ ...valid.reviewers[0], status: 'REVOKED', enabled: false }] }).valid === false],
+  ['revoked key with metadata is retained but not active', validateProductionReviewConfig({ ...valid, reviewers: [{ ...valid.reviewers[0], status: 'REVOKED', enabled: false, revokedAt: '2026-12-27T08:00:00.000Z', revokedBy: 'security-admin-1', revocationReason: 'KEY_COMPROMISE' }] }).valid === false],
+  ['unknown key status fails closed', validateProductionReviewConfig({ ...valid, reviewers: [{ ...valid.reviewers[0], status: 'UNKNOWN' }] }).valid === false],
+  ['invalid key validity interval fails closed', validateProductionReviewConfig({ ...valid, reviewers: [{ ...valid.reviewers[0], validUntil: '2025-01-01T00:00:00.000Z' }] }).valid === false],
   ['duplicate source policies fail closed', validateProductionReviewConfig({ ...valid, trustedSourcePolicies: [...valid.trustedSourcePolicies, valid.trustedSourcePolicies[0]] }).valid === false]
 ];
 
