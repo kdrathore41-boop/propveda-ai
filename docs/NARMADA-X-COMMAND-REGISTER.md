@@ -98,3 +98,12 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - Latest code head `91ada97f1f1350385d20beb97ac81fe08b0f99ab` now has all three CI checks successful: two `backend-checks` and `smoke`.
 - Independent source review also rechecked the Node/SQL proof-frame domain separator, UTF-8 length-prefix encoding, UTC millisecond timestamp representation, operation-specific field order, and three committed parity vectors. These are static/vector checks only; no PostgreSQL execution occurred.
 - No staging database identified or authorized; no migration, secret provisioning, bootstrap, merge, or deployment performed. Live Vault isolation and SQL execution remain open gates.
+
+
+## 2026-12-28 — CR-A51: remove unsafe Supabase Vault dependency from HMAC proof key boundary
+
+- Independent review of current Supabase security guidance found that Vault grants `service_role` SELECT and DELETE on `vault.secrets` and `vault.decrypted_secrets` by default; Supabase states those grants cannot be reliably revoked because the objects are owned/granted by `supabase_admin`. This means storing the HMAC key in Vault would not protect it from a compromised `service_role` credential. Reference: https://supabase.com/kb/troubleshooting/revoking-privileges-on-storage-pg_cron-vault-and-extension-objects-has-no-effect-916576.
+- Reworked the un-applied migration to store the 32-byte lowercase hex HMAC key in `private.narmada_x_rpc_proof_keys.secret_hex`, with a strict 64-hex check; the SECURITY DEFINER lifecycle RPCs read the key only through the private registry. Removed Vault dependency from the verifier.
+- Updated read-only preflight to assert `service_role` cannot read or mutate the private proof-key registry. Updated disposable-staging negative tests to build test MACs from that registry and updated operations runbook; it now explicitly treats SQL provisioning/query history as sensitive.
+- Residual boundary: private registry storage protects against API `service_role` access only if the private-schema/table grants are verified. Database owner/privileged operator compromise remains out of scope; key material is stored as raw hex in the private database table, not Vault-encrypted. This is not live validation.
+- Latest branch head at this register update: pending fresh CI. No staging target authorized; no key provisioned, migration applied, reviewer bootstrap, merge, or deployment performed.
