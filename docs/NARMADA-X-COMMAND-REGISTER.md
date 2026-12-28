@@ -77,6 +77,7 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 
 
 ## 2026-12-28 — CR-A48: retired-key negative test and SQL syntax guard
+- Extended the staging matrix with an unknown proof-key case. It uses a deliberately nonexistent proof-key ID and expects the database verifier to reject the key before MAC comparison; the direct-call test separately covers missing proof fields. CI for the resulting latest code head is queued (three workflows); no live SQL execution has occurred.
 
 - Independent review of the staging HMAC negative-test script found malformed single-dollar PL/pgSQL block delimiters in the newly added retired-key scenario. Corrected all five DO blocks to balanced double-dollar delimiters.
 - The retired-key scenario now exercises a temporarily RETIRED proof-key row inside the disposable staging transaction, expects the database verifier to reject it as inactive, restores the row before final assertions, and relies on the outer ROLLBACK as the final safety net.
