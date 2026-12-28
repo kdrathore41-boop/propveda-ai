@@ -137,3 +137,10 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - Added read-only preflight field `private_helpers_executable_by_reviewer_wrapper_owner`, checking both private helper EXECUTE privileges for each lifecycle wrapper owner; added a static CI guard. Commits: preflight `26078e0af331da95768bbdd9b4672b43880de3c9`, static guard `165ea8ea9d29633ee4caf2a818f97fb4b2aabbc3`.
 - This is improved runtime observability/fail-closed deployment validation, not evidence the target DB passes. No PostgreSQL database was queried. Fresh CI for the latest code head was not yet visible at register update time.
 - PR #55 remains Draft/Open and unmerged. No migration, key provisioning, staging execution, bootstrap, deployment, or ingestion occurred.
+
+
+## 2026-12-28 — CR-A56: CI confirmation for private-helper privilege preflight
+
+- All three CI workflows completed successfully on code head `165ea8ea9d29633ee4caf2a818f97fb4b2aabbc3`: Backend Checks, ABPAS Diagnostics, and Backend Smoke Test. Backend Checks log explicitly reports `Reviewer RPC HMAC migration security invariants: PASS`, `Reviewer RPC PostgreSQL parity vector tests: PASS`, and reviewer key store tests PASS.
+- The subsequent commits `7f59e2b5f3b0a58959e0d74385a5c6764a335ac4` and `bc5695751da5b49f09ccb7df86b3fe4e96941aad` only update Command/Security Registers; no code changed after the tested code head.
+- These are repository/CI static and Node tests. They do not execute PostgreSQL, prove target database owners/grants, or validate staging negative cases. No migration or key provisioning occurred.
