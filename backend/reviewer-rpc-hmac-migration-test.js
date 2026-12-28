@@ -32,7 +32,7 @@ assert(migration.includes('drop function if exists public.revoke_narmada_x_revie
   'legacy unsigned revoke overload must be dropped');
 assert(migration.includes('drop function if exists public.rotate_narmada_x_reviewer_key(text,text,text,text,boolean,timestamptz,timestamptz,text,text,text,uuid,uuid);'),
   'legacy unsigned rotate overload must be dropped');
-assert(!/grant\\s+execute[^;]*bootstrap_narmada_x_first_reviewer/i.test(migration),
+assert(!/grant\s+execute[^;]*bootstrap_narmada_x_first_reviewer/i.test(migration),
   'SQL-operator-only first reviewer bootstrap must not be exposed through the HMAC API migration');
 assert(!/narmada_x_rpc_placeholder|YOUR_SECRET|[0-9a-f]{64}/i.test(migration),
   'migration must not contain placeholders or HMAC secret material');
