@@ -52,6 +52,7 @@ for (const required of [
   'reviewer_wrappers_secure_definer_with_pinned_search_path',
   'wrapper_owner_matches_private_registry_owner',
   'proof_verifier_invoker_with_pinned_search_path',
+  'private_helpers_executable_by_reviewer_wrapper_owner',
   'exactly_one_register_rpc_overload', 'exactly_one_rotate_rpc_overload',
   'exactly_one_revoke_rpc_overload', 'service_role_cannot_bootstrap_first_reviewer',
   'service_role_cannot_directly_mutate_reviewer_keys',
