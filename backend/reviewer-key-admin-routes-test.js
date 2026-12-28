@@ -1,0 +1,78 @@
+'use strict';
+
+const assert = require('assert');
+const crypto = require('crypto');
+const express = require('express');
+const { createReviewerKeyAdminRouter } = require('./reviewer-key-admin-routes');
+const { buildReviewerKeyRevocationPayload } = require('./reviewer-key-revocation');
+
+(async () => {
+  const pair = crypto.generateKeyPairSync('ed25519');
+  const eventId = '123e4567-e89b-42d3-a456-426614174000';
+  const actor = {
+    actorReviewerId: 'security-reviewer-1',
+    actorKeyId: 'security-key-1',
+    reason: 'KEY_COMPROMISE',
+    eventId,
+    issuedAt: new Date().toISOString()
+  };
+  const publicKeyPem = pair.publicKey.export({ type: 'spki', format: 'pem' });
+  let revokeCalls = 0;
+  const keyStore = {
+    listReviewerKeys: async () => [{
+      reviewerId: actor.actorReviewerId, keyId: actor.actorKeyId,
+      publicKeyPem, status: 'ACTIVE', enabled: true, canRevokeKeys: true
+    }],
+    revokeReviewerKey: async input => {
+      revokeCalls++;
+      return {
+        status: 'REVOKED', event_id: input.eventId,
+        reviewer_id: input.reviewerId, key_id: input.keyId,
+        revoked_at: new Date().toISOString()
+      };
+    }
+  };
+  const app = express();
+  app.use(express.json());
+  app.use('/reviewer-keys', createReviewerKeyAdminRouter({ keyStore }));
+  const server = app.listen(0);
+  try {
+    await new Promise(resolve => server.once('listening', resolve));
+    const base = 'http://127.0.0.1:' + server.address().port;
+    const payload = {
+      ...actor,
+      targetReviewerId: 'target-reviewer',
+      targetKeyId: 'target-key'
+    };
+    const sign = value => crypto.sign(
+      null,
+      Buffer.from(JSON.stringify(buildReviewerKeyRevocationPayload(value))),
+      pair.privateKey
+    ).toString('base64');
+    const valid = { ...actor, signature: sign(payload) };
+
+    const denied = await fetch(base + '/reviewer-keys/target-reviewer/target-key/revoke', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(actor)
+    });
+    assert.strictEqual(denied.status, 401);
+    assert.strictEqual(revokeCalls, 0);
+
+    const accepted = await fetch(base + '/reviewer-keys/target-reviewer/target-key/revoke', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(valid)
+    });
+    assert.strictEqual(accepted.status, 200);
+    const result = await accepted.json();
+    assert.strictEqual(result.status, 'REVOKED');
+    assert.strictEqual(result.eventId, eventId);
+    assert.strictEqual(revokeCalls, 1);
+
+    const mismatch = await fetch(base + '/reviewer-keys/target-reviewer/other-key/revoke', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(valid)
+    });
+    assert.strictEqual(mismatch.status, 401);
+    assert.strictEqual(revokeCalls, 1);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+  console.log('Reviewer key admin route tests: PASS');
+})().catch(error => { console.error(error); process.exit(1); });
