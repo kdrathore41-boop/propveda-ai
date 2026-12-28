@@ -75,7 +75,7 @@ app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));
 app.use('/api', createDocumentAnalysisRouter());
 app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter({ eventStore: new SupabaseLeadStore(), onLeadReady: createWhatsAppLeadFromIntake, onOptOut: withdrawWhatsAppConsent }));
 app.use('/api/legal-intelligence', legalIntelligenceRouter);
-app.use('/api/narmada-x/review', createNarmadaXReviewRouter({ appendAudit: audit }));
+app.use('/api/narmada-x/review', createNarmadaXReviewRouter({ appendAudit: (action, entityId, details) => supabaseLeadStore.appendNarmadaAuditEvent(action, entityId, details) }));
 app.use(express.static(FRONTEND));
 
 function read(name) { return JSON.parse(fs.readFileSync(files[name], 'utf8')); }

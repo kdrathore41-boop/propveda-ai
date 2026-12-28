@@ -1,5 +1,7 @@
 'use strict';
 
+const crypto = require('crypto');
+
 class SupabaseLeadStore {
   constructor({ url = process.env.SUPABASE_URL, serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY, fetchImpl = global.fetch } = {}) {
     this.url = String(url || '').replace(/\/+$/, '');
@@ -168,6 +170,27 @@ class SupabaseLeadStore {
     });
     // PostgREST returns only rows actually inserted when duplicates are ignored.
     return Array.isArray(inserted) ? inserted.map(row => row.dedupe_key).filter(Boolean) : [];
+  }
+
+  async appendNarmadaAuditEvent(action, entityId, details = {}) {
+    if (!action || !entityId || !details || typeof details !== 'object' || Array.isArray(details)) {
+      throw new Error('A valid Narmada X audit event is required.');
+    }
+    const event = {
+      event_id: crypto.randomUUID(),
+      action: String(action).slice(0, 120),
+      entity_id: String(entityId).slice(0, 200),
+      details,
+      created_at: new Date().toISOString()
+    };
+    await this.request('narmada_x_audit_events', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify(event)
+    });
+    // A successful PostgREST response confirms the insert. Avoid SELECT privileges
+    // and do not request a representation of the audit row.
+    return { eventId: event.event_id, createdAt: event.created_at };
   }
 
   async importLegacyIfEmpty(leads, visits) {

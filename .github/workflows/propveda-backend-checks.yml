@@ -7,6 +7,8 @@ on:
   pull_request:
     branches:
       - main
+      - feature/narmada-x-backend-integration
+      - feature/narmada-x-durable-audit
     paths:
       - "backend/**"
       - ".github/workflows/propveda-backend-checks.yml"
