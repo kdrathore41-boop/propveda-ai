@@ -1,6 +1,7 @@
 async function executeAuditedSourceOperation({
   audit, operation, entityId, sourceKey, transport, correlationId, execute,
-  isSuccess = value => value?.ok === true
+  isSuccess = value => value?.ok === true,
+  successDetails = () => ({})
 }) {
   if (typeof audit !== 'function' || typeof execute !== 'function') {
     throw new TypeError('audit and execute functions are required');
@@ -26,7 +27,7 @@ async function executeAuditedSourceOperation({
       });
       return { ok: false, result, error: executionError || null, correlationId };
     }
-    audit(operation + '_SUCCEEDED', entityId, { ...details, outcome: 'SUCCEEDED' });
+    audit(operation + '_SUCCEEDED', entityId, { ...details, ...successDetails(result), outcome: 'SUCCEEDED' });
     return { ok: true, result, correlationId };
   })();
 }
