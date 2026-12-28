@@ -45,7 +45,7 @@ select
  (select p.prosecdef is false and coalesce(p.proconfig,'{}'::text[]) @> array['search_path=""']
     and pg_catalog.pg_get_userbyid(p.proowner) not in ('service_role','anon','authenticated')
   from pg_catalog.pg_proc p where p.oid=to_regprocedure('private.narmada_x_verify_rpc_proof(text,text,timestamp with time zone,text,bytea,uuid)')) as proof_verifier_invoker_with_pinned_search_path,
- (select bool_and(has_function_privilege(pg_catalog.pg_get_userbyid(w.proowner), h.helper_oid, 'EXECUTE'))
+ (select count(*)=6 and bool_and(has_function_privilege(pg_catalog.pg_get_userbyid(w.proowner), h.helper_oid, 'EXECUTE'))
   from pg_catalog.pg_proc w cross join lateral (values
     (to_regprocedure('private.narmada_x_build_rpc_proof_frame(text,text,timestamp with time zone,text[])')),
     (to_regprocedure('private.narmada_x_verify_rpc_proof(text,text,timestamp with time zone,text,bytea,uuid)'))
