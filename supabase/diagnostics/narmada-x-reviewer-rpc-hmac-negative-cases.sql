@@ -144,7 +144,7 @@ update private.narmada_x_rpc_proof_keys
 
 -- Unknown key IDs must be rejected before any secret lookup or MAC comparison.
 set local role service_role;
-do $
+do $$
 declare r record; v_message text;
 begin
   select * into r from pg_temp.nx_hmac_negative_fixtures where scenario='unknown_key';
@@ -163,10 +163,10 @@ begin
     raise notice 'PASS: unknown HMAC proof key rejected';
   end;
 end;
-$;
+$$;
 reset role;
 
-do $
+do $$
 declare v_keys bigint; v_events bigint; v_uses bigint; b record;
 begin
   select * into b from pg_temp.nx_hmac_negative_baseline;
