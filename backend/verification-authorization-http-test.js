@@ -14,6 +14,18 @@ function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
+function readStoreSnapshot(dataDir) {
+  return {
+    evidence: readJson(path.join(dataDir, 'evidence.json')),
+    cases: readJson(path.join(dataDir, 'verification_cases.json')),
+    audit: readJson(path.join(dataDir, 'audit.json'))
+  };
+}
+
+function assertStoreUnchanged(dataDir, expected, label) {
+  assert.deepStrictEqual(readStoreSnapshot(dataDir), expected, label + ' must not mutate evidence, verification cases, or audit records.');
+}
+
 async function getFreePort() {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
@@ -138,6 +150,7 @@ async function main() {
     const casePath = '/api/properties/' + propertyId + '/verification-cases';
     const resultBody = { result: 'VERIFIED', actor: 'TEST_ADMIN', notes: 'Admin token is not reviewer attestation.' };
 
+    const beforeUnauthenticatedWrite = readStoreSnapshot(tempData);
     const noAdmin = await request(baseUrl, evidencePath, {
       dimension: 'TITLE',
       observation: 'Unauthenticated write must not reach the route.',
@@ -145,7 +158,9 @@ async function main() {
       status: 'VERIFIED'
     }, false);
     assert.strictEqual(noAdmin.status, 401, 'Unauthenticated API write must be rejected by the API security guard.');
+    assertStoreUnchanged(tempData, beforeUnauthenticatedWrite, 'Unauthenticated evidence write');
 
+    const beforeDirectVerified = readStoreSnapshot(tempData);
     const directVerified = await request(baseUrl, evidencePath, {
       dimension: 'TITLE',
       observation: 'Unattested VERIFIED must not be persisted.',
@@ -154,7 +169,9 @@ async function main() {
     });
     assert.strictEqual(directVerified.status, 403, 'Admin authorization alone must not permit a generic VERIFIED evidence write.');
     assert.strictEqual(directVerified.payload?.code, 'REVIEWER_ATTESTATION_REQUIRED');
+    assertStoreUnchanged(tempData, beforeDirectVerified, 'Direct unattested VERIFIED evidence write');
 
+    const beforeIngestVerified = readStoreSnapshot(tempData);
     const ingestVerified = await request(baseUrl, ingestPath, {
       dimension: 'TITLE',
       observation: 'Unattested VERIFIED ingest must not be persisted.',
@@ -163,6 +180,7 @@ async function main() {
     });
     assert.strictEqual(ingestVerified.status, 403, 'Admin authorization alone must not permit a generic VERIFIED evidence ingest.');
     assert.strictEqual(ingestVerified.payload?.code, 'REVIEWER_ATTESTATION_REQUIRED');
+    assertStoreUnchanged(tempData, beforeIngestVerified, 'Unattested VERIFIED evidence ingest');
 
     const createdCase = await request(baseUrl, casePath, {
       evidenceIds: [evidenceId],
@@ -174,22 +192,13 @@ async function main() {
     const caseId = createdCase.payload?.caseId;
     assert.ok(caseId, 'Verification case response must include a caseId.');
 
-    const beforeRejectedResult = {
-      evidence: readJson(path.join(tempData, 'evidence.json')),
-      cases: readJson(path.join(tempData, 'verification_cases.json')),
-      audit: readJson(path.join(tempData, 'audit.json'))
-    };
+    const beforeRejectedResult = readStoreSnapshot(tempData);
     const caseResultPath = casePath + '/' + encodeURIComponent(caseId) + '/result';
     const verifiedResult = await request(baseUrl, caseResultPath, resultBody);
     assert.strictEqual(verifiedResult.status, 403, 'An admin token must not substitute for cryptographic reviewer attestation.');
     assert.strictEqual(verifiedResult.payload?.code, 'REVIEWER_ATTESTATION_REQUIRED');
 
-    assert.deepStrictEqual(readJson(path.join(tempData, 'evidence.json')), beforeRejectedResult.evidence,
-      'Rejected VERIFIED requests must not mutate evidence.');
-    assert.deepStrictEqual(readJson(path.join(tempData, 'verification_cases.json')), beforeRejectedResult.cases,
-      'Rejected VERIFIED requests must not mutate verification cases.');
-    assert.deepStrictEqual(readJson(path.join(tempData, 'audit.json')), beforeRejectedResult.audit,
-      'Rejected VERIFIED requests must not append audit events.');
+    assertStoreUnchanged(tempData, beforeRejectedResult, 'Rejected verification-case VERIFIED result');
 
     const allowedResults = [
       { result: 'PARTIALLY_VERIFIED', expectedEvidenceStatus: 'PARTIALLY_VERIFIED' },
