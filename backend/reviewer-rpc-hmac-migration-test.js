@@ -102,7 +102,7 @@ assert(registerRotateNegative.includes('register rejects altered signed argument
 assert(registerRotateNegative.includes('rotate rejects altered signed argument'), 'staging SQL must verify rotate argument binding');
 assert(registerRotateNegative.includes('altered register/rotate calls made no persistent reviewer or proof-use writes'), 'register/rotate negative SQL must assert rollback invariants');
 assert(registerRotateNegative.includes('rollback;'), 'register/rotate negative SQL must roll back all test work');
-assert(!/select \\*,\\s*encode\\(extensions\\.hmac\\(proof_frame,decode\\(secret_hex/i.test(registerRotateNegative),
+assert(!registerRotateNegative.includes('select *, encode(extensions.hmac(proof_frame,decode(secret_hex'),
   'temporary service_role fixtures must not expose the HMAC secret');
 
 console.log('Reviewer RPC HMAC migration security invariants: PASS');
