@@ -49,7 +49,7 @@ framed as (
 select scenario, case when scenario='unknown_key' then 'narmada-x-unknown-test-key' else key_id end as key_id,
   issued_at, event_id, call_reason,
   case when scenario='wrong_mac' then repeat('0',64)
-       else encode(extensions.hmac(proof_frame,decode(decrypted_secret,'hex'),'sha256'),'hex')
+       else encode(extensions.hmac(proof_frame,decode(proof_secret,'hex'),'sha256'),'hex')
   end as proof_mac
 from framed;
 
