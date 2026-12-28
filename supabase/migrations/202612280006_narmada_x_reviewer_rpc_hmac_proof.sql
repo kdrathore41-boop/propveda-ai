@@ -276,8 +276,8 @@ grant execute on function public.rotate_narmada_x_reviewer_key(text,text,text,te
   end if;
   v_issued:=pg_catalog.to_char(p_proof_issued_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
   if pg_catalog.octet_length(pg_catalog.convert_to(v_issued,'UTF8'))<>24
-     or pg_catalog.extract(year from p_proof_issued_at at time zone 'UTC')<1
-     or pg_catalog.extract(year from p_proof_issued_at at time zone 'UTC')>9999 then
+     or pg_catalog.date_part('year',p_proof_issued_at at time zone 'UTC')<1
+     or pg_catalog.date_part('year',p_proof_issued_at at time zone 'UTC')>9999 then
     raise exception 'Reviewer RPC proof timestamp is outside canonical ISO-8601 range';
   end if;
   v_frame:=private.narmada_x_encode_rpc_field('NARMADA_X_DATABASE_RPC_PROOF_V1')
