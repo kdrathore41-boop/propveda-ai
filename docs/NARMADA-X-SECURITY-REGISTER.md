@@ -19,17 +19,18 @@ Pull request: #45 (Draft/Open; not merged)
 
 ## Open security risks / gates
 
-1. **High — privileged Supabase service-role compromise.** Registration, rotation, and revocation RPCs are executable by `service_role`. The application verifies Ed25519 envelopes, and SQL rechecks current actor state/capability, but Postgres does not independently verify the Ed25519 envelope. A stolen service-role credential could call the RPC directly and spoof the actor fields. Keep the key server-side only, restrict access to deployment secrets, rotate immediately on suspected exposure, and design a narrower database credential/verified-signature boundary before treating this threat as closed.
+1. **High — privileged Supabase service-role compromise.** Registration, rotation, and revocation RPCs are executable by `service_role`. The application verifies Ed25519 envelopes, and SQL rechecks current actor state/capability, but Postgres does not independently verify the Ed25519 envelope. A stolen `service_role` credential can currently call these RPCs directly with spoofed actor fields. The proposed mitigation is documented in `docs/ADR-NARMADA-X-DATABASE-RPC-PROOF.md`: a server-issued HMAC-SHA-256 proof, checked by a tightly scoped database function against a secret inaccessible to API roles. This is **proposed only**, not implemented or tested; it would protect against service-role credential compromise alone, not application-process/HMAC-secret or database-owner compromise. Keep this risk High and reviewer administration disabled until the separate proof boundary is implemented and independently tested.
 2. **High — bootstrap has not been executed or validated against the actual Supabase schema.** Do not enable reviewer administration until migrations are applied in order and live schema/RPC permissions, constraints, event immutability, and registry reads are verified.
 3. **High — first reviewer identity proof is an organizational out-of-band control.** The owner/operator must verify the reviewer and public-key fingerprint independently before running bootstrap SQL. The SQL bootstrap proves only that a database owner inserted the trust anchor; it does not prove a human identity.
 4. **High — government source authorization and live access remain unverified.** No public API or office access should be assumed. Obtain documented source authority, permitted fields/purpose, credentials/access method, and evidence retention terms before connecting any live source.
 5. **Medium — SQL migrations are not live-tested.** Static checks and application mocks do not prove Supabase Postgres function signatures, role grants, RLS, or transactional rollback.
 6. **Medium — key generation compatibility.** Verify WebCrypto Ed25519 support on the target device/browser and test encrypted backup recovery before relying on the key. Do not send the private key/passphrase to the app or support.
-7. **Medium — independent database signature verification.** Evaluate a dedicated restricted DB role or a cryptographically verified database-side envelope design. Do not claim database-level signature verification today.
+7. **Medium — PostgreSQL HMAC proof feasibility remains unverified.** Before implementation, confirm the target project's `pgcrypto` installation/schema, private-schema Data API exposure, role grants, canonical byte framing, fixed-length constant-time comparison, and HMAC secret rotation. HMAC will be a server attestation after Ed25519 validation, not database-native Ed25519 verification.
 
 ## Required before production enablement
 
 - Review the migration diff and confirm the target Supabase project/schema.
+- Implement and test the database RPC proof boundary in a separate change; keep the existing Ed25519 check mandatory.
 - Apply migrations only with explicit operator authorization, in order, and preserve execution output.
 - Bootstrap exactly one owner-verified Ed25519 public key; verify its fingerprint out-of-band.
 - Verify key registry read, signature verification, unauthorized RPC denial, duplicate-event rollback, append-only trigger, and revoked-key fail-closed behavior in a non-production test first.
