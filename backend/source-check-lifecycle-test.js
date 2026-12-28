@@ -61,8 +61,8 @@ async function main() {
 
   const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
   const getStart = server.indexOf("app.get('/api/properties/:id/source-check/:key'");
-  const getEnd = server.indexOf("\n});", getStart);
-  const getRoute = getStart >= 0 && getEnd >= 0 ? server.slice(getStart, getEnd + 4) : '';
+  const getEnd = server.indexOf("app.post('/api/properties/:id/source-check/:key/ingest'", getStart);
+  const getRoute = getStart >= 0 && getEnd >= 0 ? server.slice(getStart, getEnd) : '';
   assert.ok(getRoute.includes('res.status(405)'), 'GET source-check must be method-rejected');
   assert.ok(!getRoute.includes('runConnector('), 'GET source-check must not execute a connector');
   const headStart = server.indexOf("app.head('/api/properties/:id/source-check/:key'");
@@ -70,6 +70,6 @@ async function main() {
   const headRoute = headStart >= 0 && headEnd >= 0 ? server.slice(headStart, headEnd + 4) : '';
   assert.ok(headRoute.includes('res.status(405)'), 'HEAD source-check must be method-rejected');
   assert.ok(!headRoute.includes('runConnector('), 'HEAD source-check must not execute a connector');
-  console.log('Source-check lifecycle tests: 9/9 PASS');
+  console.log('Source-check lifecycle tests: PASS');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
