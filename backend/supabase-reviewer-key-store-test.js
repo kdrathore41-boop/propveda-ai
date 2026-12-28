@@ -122,6 +122,11 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
   assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_public_key_pem, publicPemWithFinalNewline,
     'the PEM bytes must not be silently trimmed or rewritten');
   await assert.rejects(() => registrationStore.registerReviewerKey({
+    reviewerId: 'reviewer-2', keyId: 'key-2', publicKeyPem: ' ' + publicPemWithFinalNewline,
+    validFrom: '2026-12-28T00:00:00.000Z', validUntil: '2027-12-28T00:00:00.000Z',
+    registeredBy: 'owner-reviewer-001', actorKeyId: 'security-key-001', reason: 'ONBOARDING', eventId
+  }), /leading or extra trailing whitespace/);
+  await assert.rejects(() => registrationStore.registerReviewerKey({
     reviewerId: 'reviewer-2', keyId: 'key-2', publicKeyPem: '-----BEGIN PRIVATE KEY-----BAD',
     validFrom: '2026-12-28T00:00:00.000Z', validUntil: '2027-12-28T00:00:00.000Z',
     registeredBy: 'owner-reviewer-001', actorKeyId: 'security-key-001', reason: 'ONBOARDING', eventId
