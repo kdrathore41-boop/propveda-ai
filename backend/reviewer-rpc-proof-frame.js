@@ -60,7 +60,6 @@ function canonicalField(value, type, maxBytes, field) {
     canonical = value ? 'true' : 'false';
   } else {
     if (typeof value !== 'string' || !value.trim()) throw new Error(field + ' is required');
-    if (value.trim() !== value) throw new Error(field + ' must not contain leading or trailing whitespace');
     canonical = value;
     if (field.endsWith('_pem')) {
       // PEM encoders conventionally append one final LF (or CRLF). Preserve
