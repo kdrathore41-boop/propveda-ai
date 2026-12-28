@@ -30,6 +30,8 @@ select
  not has_schema_privilege('service_role','private','USAGE') as service_role_cannot_use_private_schema,
  not has_function_privilege('service_role','private.narmada_x_verify_rpc_proof(text,text,timestamp with time zone,text,bytea,uuid)','EXECUTE') as service_role_cannot_call_proof_verifier,
  has_function_privilege('service_role','public.revoke_narmada_x_reviewer_key(text,text,text,text,text,uuid,text,timestamp with time zone,text)','EXECUTE') as service_role_can_call_revocation_rpc,
+ has_function_privilege('service_role','public.register_narmada_x_reviewer_key(text,text,text,boolean,boolean,timestamp with time zone,timestamp with time zone,text,text,text,uuid,text,timestamp with time zone,text)','EXECUTE') as service_role_can_call_registration_rpc,
+ has_function_privilege('service_role','public.rotate_narmada_x_reviewer_key(text,text,text,text,boolean,timestamp with time zone,timestamp with time zone,text,text,text,uuid,uuid,text,timestamp with time zone,text)','EXECUTE') as service_role_can_call_rotation_rpc,
  (select count(*)=3 and count(distinct p.proowner)=1
     and bool_and(p.prosecdef)
     and bool_and(coalesce(p.proconfig,'{}'::text[]) @> array['search_path=""'])
