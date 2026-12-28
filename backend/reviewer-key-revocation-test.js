@@ -24,7 +24,8 @@ const request = { ...input, signature };
 const keys = [{
   reviewerId: input.actorReviewerId, keyId: input.actorKeyId,
   publicKeyPem: pair.publicKey.export({ type: 'spki', format: 'pem' }),
-  status: 'ACTIVE', enabled: true, canRevokeKeys: true
+  status: 'ACTIVE', enabled: true, canRevokeKeys: true,
+  validFrom: new Date(now - 60000).toISOString(), validUntil: new Date(now + 60000).toISOString()
 }];
 
 assert.strictEqual(verifyReviewerKeyRevocation(request, keys, now), true);
@@ -34,6 +35,8 @@ assert.strictEqual(verifyReviewerKeyRevocation({ ...request, eventId: 'not-a-uui
 assert.strictEqual(verifyReviewerKeyRevocation({ ...request, issuedAt: new Date(now - 6 * 60 * 1000).toISOString() }, keys, now), false);
 assert.strictEqual(verifyReviewerKeyRevocation(request, [{ ...keys[0], canRevokeKeys: false }], now), false);
 assert.strictEqual(verifyReviewerKeyRevocation(request, [{ ...keys[0], status: 'REVOKED' }], now), false);
+assert.strictEqual(verifyReviewerKeyRevocation(request, [{ ...keys[0], validUntil: new Date(now - 1).toISOString() }], now), false);
+assert.strictEqual(verifyReviewerKeyRevocation(request, [{ ...keys[0], validFrom: new Date(now + 1).toISOString() }], now), false);
 const paddedReason = { ...input, reason: ' ' + input.reason };
 const paddedSignature = crypto.sign(null, Buffer.from(JSON.stringify(buildReviewerKeyRevocationPayload(paddedReason))), pair.privateKey).toString('base64');
 assert.strictEqual(verifyReviewerKeyRevocation({ ...paddedReason, signature: paddedSignature }, keys, now), false);
