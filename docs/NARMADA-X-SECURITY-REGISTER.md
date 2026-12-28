@@ -1,0 +1,38 @@
+# Narmada X Security Register
+
+Last reviewed: 2026-12-28  
+Branch: `feature/village-identity-registry`  
+Pull request: #45 (Draft/Open; not merged)
+
+## Reviewer identity and key lifecycle
+
+| Control | Evidence / implementation | Status |
+|---|---|---|
+| Ed25519 reviewer attestation | `backend/review-attestation.js`; signature tests | Implemented; CI-tested |
+| Key status and validity | `backend/production-review-config-guard.js`; durable registry lookup | Implemented; CI-tested |
+| Durable revocation | `backend/supabase-reviewer-key-store.js`; atomic revoke RPC + append-only event | Implemented in code/migrations; live DB not validated |
+| Signed key registration | `backend/reviewer-key-registration.js`; route and store; explicit capability is included in signed payload | Implemented; CI-tested |
+| Atomic key rotation | `backend/reviewer-key-rotation.js`; SQL transaction creates new key and retires old key; capability inheritance | Implemented; CI-tested |
+| First trust anchor | `202612280004_narmada_x_reviewer_key_bootstrap.sql`; one-time owner-only bootstrap; advisory transaction lock; append-only bootstrap event | Implemented; static test + CI pending/required |
+| Private-key handling | `tools/narmada-x-reviewer-keygen-offline.html`; local WebCrypto; encrypted PKCS#8 backup | Implemented; static safety test |
+| Append-only lifecycle events | DB mutation trigger; unique event UUID; transactional writes | Migration code present; live DB behavior not validated |
+
+## Open security risks / gates
+
+1. **High — privileged Supabase service-role compromise.** Registration, rotation, and revocation RPCs are executable by `service_role`. The application verifies Ed25519 envelopes, and SQL rechecks current actor state/capability, but Postgres does not independently verify the Ed25519 envelope. A stolen service-role credential could call the RPC directly and spoof the actor fields. Keep the key server-side only, restrict access to deployment secrets, rotate immediately on suspected exposure, and design a narrower database credential/verified-signature boundary before treating this threat as closed.
+2. **High — bootstrap has not been executed or validated against the actual Supabase schema.** Do not enable reviewer administration until migrations are applied in order and live schema/RPC permissions, constraints, event immutability, and registry reads are verified.
+3. **High — first reviewer identity proof is an organizational out-of-band control.** The owner/operator must verify the reviewer and public-key fingerprint independently before running bootstrap SQL. The SQL bootstrap proves only that a database owner inserted the trust anchor; it does not prove a human identity.
+4. **High — government source authorization and live access remain unverified.** No public API or office access should be assumed. Obtain documented source authority, permitted fields/purpose, credentials/access method, and evidence retention terms before connecting any live source.
+5. **Medium — SQL migrations are not live-tested.** Static checks and application mocks do not prove Supabase Postgres function signatures, role grants, RLS, or transactional rollback.
+6. **Medium — key generation compatibility.** Verify WebCrypto Ed25519 support on the target device/browser and test encrypted backup recovery before relying on the key. Do not send the private key/passphrase to the app or support.
+7. **Medium — independent database signature verification.** Evaluate a dedicated restricted DB role or a cryptographically verified database-side envelope design. Do not claim database-level signature verification today.
+
+## Required before production enablement
+
+- Review the migration diff and confirm the target Supabase project/schema.
+- Apply migrations only with explicit operator authorization, in order, and preserve execution output.
+- Bootstrap exactly one owner-verified Ed25519 public key; verify its fingerprint out-of-band.
+- Verify key registry read, signature verification, unauthorized RPC denial, duplicate-event rollback, append-only trigger, and revoked-key fail-closed behavior in a non-production test first.
+- Keep service-role credential server-only and review secret access/rotation.
+- Complete source-specific legal/authorization and data-access verification.
+- Record test evidence and rollback/recovery plan. Do not mark controls complete from CI alone.
