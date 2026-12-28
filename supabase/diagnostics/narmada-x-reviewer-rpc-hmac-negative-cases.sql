@@ -33,7 +33,8 @@ scenarios(scenario, issued_at, event_id, signed_reason, call_reason) as (
     ('altered_argument', date_trunc('milliseconds',clock_timestamp()), '123e4567-e89b-42d3-a456-426614174402'::uuid, 'signed original reason', 'tampered reason'),
     ('stale_timestamp', date_trunc('milliseconds',clock_timestamp()-interval '6 minutes'), '123e4567-e89b-42d3-a456-426614174403'::uuid, 'negative test', 'negative test'),
     ('future_timestamp', date_trunc('milliseconds',clock_timestamp()+interval '31 seconds'), '123e4567-e89b-42d3-a456-426614174404'::uuid, 'negative test', 'negative test'),
-    ('replayed_proof_uuid', date_trunc('milliseconds',clock_timestamp()), '123e4567-e89b-42d3-a456-426614174405'::uuid, 'negative test', 'negative test')
+    ('replayed_proof_uuid', date_trunc('milliseconds',clock_timestamp()), '123e4567-e89b-42d3-a456-426614174405'::uuid, 'negative test', 'negative test'),
+    ('retired_key', date_trunc('milliseconds',clock_timestamp()), '123e4567-e89b-42d3-a456-426614174406'::uuid, 'negative test', 'negative test')
 ),
 framed as (
   select s.*, a.key_id,
@@ -71,7 +72,7 @@ set local role service_role;
 do $$
 declare r record; v_message text; v_expected text;
 begin
-  for r in select * from pg_temp.nx_hmac_negative_fixtures order by scenario loop
+  for r in select * from pg_temp.nx_hmac_negative_fixtures where scenario <> 'retired_key' order by scenario loop
     v_expected := case
       when r.scenario in ('wrong_mac','altered_argument') then 'Reviewer RPC proof signature is invalid'
       when r.scenario in ('stale_timestamp','future_timestamp') then 'Reviewer RPC proof is outside allowed time window'
@@ -97,7 +98,49 @@ $$;
 
 reset role;
 
-do $$
+-- Temporarily retire the sole staging proof key inside this outer transaction.
+-- The key is restored before the final assertions; ROLLBACK is the final safety net.
+do $
+declare v_rows integer;
+begin
+  update private.narmada_x_rpc_proof_keys
+     set status='RETIRED', retired_at=clock_timestamp()
+   where key_id=(select key_id from pg_temp.nx_hmac_negative_fixtures where scenario='retired_key')
+     and status='ACTIVE';
+  get diagnostics v_rows = row_count;
+  if v_rows <> 1 then raise exception 'Could not isolate exactly one proof key for retired-key test'; end if;
+end;
+$;
+
+set local role service_role;
+do $
+declare r record; v_message text;
+begin
+  select * into r from pg_temp.nx_hmac_negative_fixtures where scenario='retired_key';
+  begin
+    perform public.revoke_narmada_x_reviewer_key(
+      'nx-hmac-test-target','nx-hmac-test-target-key',
+      'nx-hmac-test-actor','nx-hmac-test-actor-key',
+      r.call_reason,r.event_id,r.key_id,r.issued_at,r.proof_mac
+    );
+    raise exception 'SECURITY FAILURE: retired HMAC proof key was accepted';
+  exception when others then
+    get stacked diagnostics v_message = message_text;
+    if v_message not like '%Reviewer RPC proof key is not active%' then
+      raise exception 'Unexpected retired-key rejection: %', v_message;
+    end if;
+    raise notice 'PASS: retired HMAC proof key rejected';
+  end;
+end;
+$;
+
+reset role;
+update private.narmada_x_rpc_proof_keys
+   set status='ACTIVE', retired_at=null
+ where key_id=(select key_id from pg_temp.nx_hmac_negative_fixtures where scenario='retired_key')
+   and status='RETIRED';
+
+do $
 declare v_keys bigint; v_events bigint; v_uses bigint; b record;
 begin
   select * into b from pg_temp.nx_hmac_negative_baseline;
