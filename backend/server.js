@@ -30,6 +30,8 @@ const { buildProvenance, verifyProvenance } = require('./provenance');
 const { buildVerificationCase, appendEvent, applyResult, applyEvidenceResult, buildWorkspace, STATUSES, RESULTS } = require('./verification-workflow');
 const { SupabaseLeadStore } = require('./supabase-lead-store');
 const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
+const { SupabaseNarmadaAuditStore } = require('./supabase-narmada-audit-store');
+const { createNarmadaXReviewRouter } = require('./narmada-x-review-routes');
 const { createReviewerKeyAdminRouter } = require('./reviewer-key-admin-routes');
 const { createWhatsAppWebhookRouter } = require('./whatsapp-webhook');
 const legalIntelligenceRouter = require('./legal-intelligence-routes');
@@ -77,6 +79,10 @@ app.use('/api', createDocumentAnalysisRouter());
 app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter({ eventStore: new SupabaseLeadStore(), onLeadReady: createWhatsAppLeadFromIntake, onOptOut: withdrawWhatsAppConsent }));
 app.use('/api/legal-intelligence', legalIntelligenceRouter);
 app.use('/api/narmada-x/reviewer-keys', createReviewerKeyAdminRouter({ keyStore: new SupabaseReviewerKeyStore() }));
+app.use('/api/narmada-x/review', createNarmadaXReviewRouter({
+  keyStore: new SupabaseReviewerKeyStore(),
+  appendAudit: (...args) => new SupabaseNarmadaAuditStore().appendNarmadaAuditEvent(...args)
+}));
 app.use(express.static(FRONTEND));
 
 function read(name) { return JSON.parse(fs.readFileSync(files[name], 'utf8')); }

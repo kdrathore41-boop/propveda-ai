@@ -10,6 +10,9 @@ function run(method, path, authorized, query = {}) {
 }
 const cases = [
  ['unauthorized property management detail read blocked',!run('GET','/api/properties/p1/manage',false).nextCalled],
+ ['Narmada X review status read protected',!run('GET','/api/narmada-x/review/status',false).nextCalled],
+ ['Narmada X review resolve write protected',!run('POST','/api/narmada-x/review/village-identity/resolve',false).nextCalled],
+ ['authorized Narmada X review write allowed',run('POST','/api/narmada-x/review/village-identity/resolve',true).nextCalled],
  ['authorized property management detail read allowed',run('GET','/api/properties/p1/manage',true).nextCalled],
  ['public property GET',run('GET','/api/properties',false).nextCalled],
  ['safe public property detail remains readable',run('GET','/api/properties/p1',false).nextCalled],
