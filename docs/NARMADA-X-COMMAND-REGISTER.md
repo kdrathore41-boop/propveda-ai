@@ -242,3 +242,15 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - Migration tree is now ordered 001–006 with exactly one Narmada X audit table migration. PR #48's older overlapping `202612270001_narmada_x_audit_events.sql` was not copied or applied.
 - First CI attempt exposed an obsolete synthetic payload in `supabase-backed-village-identity-test.js`; updated it to the complete LGD field schema. Final CI on `2fa9377` passed Backend Checks (run `52286571683`), Backend Smoke Test (`52286571671`), and ABPAS Diagnostics (`52286571674`).
 - PR #55 remains Draft/Open and unmerged. PR #46, #48 and #52 were not closed. No staging database was accessed; no SQL migration, HMAC secret, reviewer bootstrap, production deployment, or merge was performed. Staging PostgreSQL runtime/negative tests remain the next critical blocker.
+
+
+## 2026-12-28 — Current PR #55 command/status snapshot (authoritative)
+
+- Active integration branch for this workstream: `security/narmada-x-reviewer-rpc-hmac-proof-ci`; PR #55 is Draft/Open, unmerged, based on PR #45 head `414e7a1d5022367d257de100d8bf4452628ba2e9`.
+- Reviewed PR #55 code HEAD: `541a47607b36c3acd7e68268e5832c12ced0d955`.
+- Reconciled into this branch: PR #46 fail-closed LGD identity matching (district, tehsil, village LGD codes and official village name); PR #52 durable reviewer route/key registry/audit integration and migration `202612280005_narmada_x_audit_events.sql); PR #55 database HMAC RPC proof boundary and migration `202612280006_narmada_x_reviewer_rpc_proof.sql`.
+- Migration sequence represented by this branch: `202612280001` through `202612280006`. Do not apply PR #48's duplicate audit migration `202612270001_narmada_x_audit_events.sql` together with migration `005`.
+- CI on reviewed HEAD: Backend Checks, Backend Smoke Test, ABPAS Diagnostics — **3/3 PASS**. CI does not execute the Supabase SQL diagnostics or establish live database behavior.
+- **Remaining finite gate:** disposable staging project identification and explicit authorization; read-only preflight; approved staging migration execution; Node/SQL parity; HMAC positive/negative tests; role/grant isolation; append-only audit and rollback validation. No staging target is currently verified/authorized.
+- No live database operation, HMAC key provisioning, reviewer bootstrap, merge, or deployment was performed in this documentation update.
+- This snapshot supersedes earlier statements in this file that describe HMAC as design-only or list only migrations `001–004`; those entries remain as historical chronology.
