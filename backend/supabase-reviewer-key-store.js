@@ -74,7 +74,7 @@ class SupabaseReviewerKeyStore {
     const body = await response.text();
     if (!response.ok) { const error = new Error('Reviewer key registration failed (' + response.status + '): ' + body.slice(0, 400)); error.status = response.status === 409 || response.status === 23505 ? 409 : response.status; throw error; }
     const result = body ? JSON.parse(body) : null;
-    if (!result || result.status !== 'REGISTERED' || result.event_id !== input.p_event_id) throw new Error('Reviewer key registration was not durably acknowledged.');
+    if (!result || result.status !== 'REGISTERED' || result.event_id !== input.p_event_id || result.can_revoke_keys !== input.p_can_revoke_keys || result.can_register_keys !== input.p_can_register_keys) throw new Error('Reviewer key registration was not durably acknowledged.');
     return result;
   }
   async rotateReviewerKey({ reviewerId, oldKeyId, newKeyId, newPublicKeyPem, canRevokeKeys = false, validFrom, validUntil, rotatedBy, actorKeyId, reason, registrationEventId, retirementEventId } = {}) {
