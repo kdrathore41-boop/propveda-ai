@@ -32,7 +32,7 @@ function verifyReviewerKeyRotation(input = {}, reviewerKeys = [], now = Date.now
     validateCanonicalReviewerText(input.reason, 500, 'reason');
     validateCanonicalReviewerText(input.newPublicKeyPem, 4096, 'newPublicKeyPem', { allowEdgeWhitespace: true });
     if (input.oldKeyId === input.newKeyId || input.newPublicKeyPem.includes('PRIVATE KEY')) return false;
-    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
     if (!uuid.test(input.registrationEventId) || !uuid.test(input.retirementEventId) || input.registrationEventId === input.retirementEventId) return false;
     if (typeof input.canRevokeKeys !== 'boolean') return false;
 
