@@ -9,7 +9,10 @@ function run() {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
   const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' });
   const policyVersion = 'narmada-x-review-v1';
-  const reviewer = { reviewerId: 'owner-reviewer-001', keyId: 'owner-key-001', publicKeyPem, enabled: true };
+  const reviewer = {
+    reviewerId: 'owner-reviewer-001', keyId: 'owner-key-001', publicKeyPem, enabled: true,
+    status: 'ACTIVE', validFrom: '2026-01-01T00:00:00.000Z', validUntil: '2027-01-01T00:00:00.000Z'
+  };
   const evidence = {
     sourceKey: 'MP_LGD_DIRECTORY',
     sourceAuthority: 'Ministry of Panchayati Raj, Government of India',
@@ -50,6 +53,9 @@ function run() {
   pass(verify({ ...attestation, reviewerId: 'unknown-reviewer' }, evidence, mapping) === false, 'unknown reviewer must fail');
   pass(verify({ ...attestation, algorithm: 'RSA' }, evidence, mapping) === false, 'unexpected algorithm must fail');
   pass(createEd25519ReviewAttestationVerifier({ reviewers: [{ ...reviewer, enabled: false }], policyVersion })(attestation, evidence, mapping) === false, 'disabled reviewer key must fail');
+  pass(createEd25519ReviewAttestationVerifier({ reviewers: [{ ...reviewer, status: 'REVOKED', enabled: false, revokedAt: '2026-12-27T08:11:00.000Z', revokedBy: 'owner-reviewer-001', revocationReason: 'KEY_COMPROMISE' }], policyVersion })(attestation, evidence, mapping) === false, 'revoked reviewer key must fail');
+  pass(createEd25519ReviewAttestationVerifier({ reviewers: [{ ...reviewer, validUntil: '2026-12-27T08:00:00.000Z' }], policyVersion })(attestation, evidence, mapping) === false, 'expired reviewer key must fail');
+  pass(createEd25519ReviewAttestationVerifier({ reviewers: [{ ...reviewer, validFrom: '2026-12-27T08:11:00.000Z' }], policyVersion })(attestation, evidence, mapping) === false, 'not-yet-valid reviewer key must fail');
   pass(createEd25519ReviewAttestationVerifier({ reviewers: [reviewer], policyVersion: 'different-policy' })(attestation, evidence, mapping) === false, 'policy version mismatch must fail');
 
   console.log('Ed25519 review attestation tests passed: ' + checks);
