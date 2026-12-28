@@ -50,6 +50,16 @@ const registration = {
   p_reason: 'Initial registration', p_event_id: base.p_event_id
 };
 const registered = buildReviewerRpcProofFrame('register', registration);
+const pemWithFinalLf = { ...registration, p_public_key_pem: registration.p_public_key_pem + '\\n' };
+const pemWithFinalCrlf = { ...registration, p_public_key_pem: registration.p_public_key_pem.replace(/\\n/g, '\\r\\n') + '\\r\\n' };
+assert.doesNotThrow(() => buildReviewerRpcProofFrame('register', pemWithFinalLf),
+  'standard PEM final LF must be preserved and accepted');
+assert.doesNotThrow(() => buildReviewerRpcProofFrame('register', pemWithFinalCrlf),
+  'standard PEM final CRLF must be preserved and accepted');
+assert.notStrictEqual(buildReviewerRpcProofFrame('register', pemWithFinalLf).toString('hex'), registered.toString('hex'),
+  'PEM final newline bytes must be bound into the frame');
+assert.throws(() => buildReviewerRpcProofFrame('register', { ...registration, p_public_key_pem: ' ' + registration.p_public_key_pem }),
+  /leading or extra trailing whitespace/);
 assert.notStrictEqual(registered.toString('hex'),
   buildReviewerRpcProofFrame('register', { ...registration, p_can_register_keys: true }).toString('hex'),
   'registrar capability must be bound into the proof');
