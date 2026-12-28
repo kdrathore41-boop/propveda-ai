@@ -47,6 +47,7 @@ function canonicalField(value, type, maxBytes, field) {
     canonical = value ? 'true' : 'false';
   } else {
     if (typeof value !== 'string' || !value.trim()) throw new Error(field + ' is required');
+    if (value.trim() !== value) throw new Error(field + ' must not contain leading or trailing whitespace');
     canonical = value;
     if (type === 'uuid') {
       if (!UUID_V4.test(value)) throw new Error(field + ' must be a canonical lowercase UUID v4');
