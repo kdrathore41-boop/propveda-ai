@@ -81,10 +81,45 @@ declare
   v_limits integer[]; v_expected_count integer;
 begin
   if p_operation not in ('register','rotate','revoke') or p_proof_key_id is null
-     or p_proof_key_id !~ '^[A-Za-z0-9._-]{1,80}
+     or p_proof_key_id !~ '^[A-Za-z0-9._-]{1,80}$' or p_proof_issued_at is null
+     or not pg_catalog.isfinite(p_proof_issued_at) or p_arguments is null then
+    raise exception 'Invalid reviewer RPC proof frame';
+  end if;
+  if pg_catalog.date_trunc('milliseconds',p_proof_issued_at)<>p_proof_issued_at then
+    raise exception 'Reviewer RPC proof timestamp must have millisecond precision';
+  end if;
+  case p_operation
+    when 'revoke' then v_limits:=array[120,120,120,120,500,36];
+    when 'register' then v_limits:=array[120,120,4096,5,5,24,24,120,120,500,36];
+    when 'rotate' then v_limits:=array[120,120,120,4096,5,24,24,120,120,500,36,36];
+  end case;
+  v_expected_count:=pg_catalog.cardinality(v_limits);
+  if pg_catalog.cardinality(p_arguments)<>v_expected_count then
+    raise exception 'Invalid reviewer RPC proof argument count';
+  end if;
+  v_issued:=pg_catalog.to_char(p_proof_issued_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+  if pg_catalog.octet_length(pg_catalog.convert_to(v_issued,'UTF8'))<>24
+     or pg_catalog.date_part('year',p_proof_issued_at at time zone 'UTC')<1
+     or pg_catalog.date_part('year',p_proof_issued_at at time zone 'UTC')>9999 then
+    raise exception 'Reviewer RPC proof timestamp is outside canonical ISO-8601 range';
+  end if;
+  v_frame:=private.narmada_x_encode_rpc_field('NARMADA_X_DATABASE_RPC_PROOF_V1')
+    || private.narmada_x_encode_rpc_field(p_operation)
+    || private.narmada_x_encode_rpc_field(p_proof_key_id)
+    || private.narmada_x_encode_rpc_field(v_issued);
+  foreach v_value in array p_arguments loop
+    v_index:=v_index+1;
+    v_limit:=v_limits[v_index];
+    if v_value is null then raise exception 'Null field in reviewer RPC proof frame'; end if;
+    if pg_catalog.octet_length(pg_catalog.convert_to(v_value,'UTF8'))>v_limit then
+      raise exception 'Reviewer RPC proof field exceeds its UTF-8 byte limit';
+    end if;
+    v_frame:=v_frame||private.narmada_x_encode_rpc_field(v_value);
+  end loop;
+  return v_frame;
+end;
 $$;
 revoke all on function private.narmada_x_build_rpc_proof_frame(text,text,timestamptz,text[]) from public, anon, authenticated, service_role;
-
 create or replace function private.narmada_x_verify_rpc_proof(
   p_operation text,p_proof_key_id text,p_proof_issued_at timestamptz,
   p_proof_mac text,p_frame bytea,p_proof_event_id uuid
