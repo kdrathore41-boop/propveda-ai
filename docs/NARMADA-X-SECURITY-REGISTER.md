@@ -49,3 +49,11 @@ Pull request: #45 (Draft/Open; not merged)
 - Next evidence gate: CI pass on latest head; explicit identification and authorization of a disposable staging project; read-only preflight; SQL/Node frame parity; staging negative tests; capture outputs and verify no permanent test rows or reviewer-state changes. Production remains out of scope.
 
 - CI follow-up on code head `e3ab96a131cb50971fd0788a4a2903124856b17a`: Backend Checks, ABPAS Diagnostics, and Backend Smoke Test all completed successfully. This validates repository CI/static assertions only. No SQL was executed and all live database/Vault isolation risks remain open.
+
+
+## 2026-12-28 — CR-A48: retired proof-key rejection coverage
+
+- Added a staging-only negative case that temporarily marks the single test HMAC proof key RETIRED, verifies the lifecycle RPC rejects it with the inactive-key error, restores its metadata row, and rolls the entire test transaction back.
+- Independent review found malformed dollar-quote delimiters in the staging diagnostic; these were corrected and a static CI guard now checks balanced PostgreSQL DO blocks and rejects malformed single-dollar delimiters.
+- This is source-level hardening only. No staging database execution, Vault permission evidence, SQL/Node live parity output, or end-to-end HMAC validation has been collected. High risk remains open; do not enable reviewer administration or mark the boundary validated.
+- Latest branch head at this update: c77f29e0110bb64d161de55387962f3c0977f711. No migration, secret provisioning, bootstrap, merge, or deployment occurred.
