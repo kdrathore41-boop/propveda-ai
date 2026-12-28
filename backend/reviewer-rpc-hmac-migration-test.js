@@ -79,7 +79,7 @@ assert(negativeCases.includes("status='ACTIVE', retired_at=null"), 'staging nega
 assert.strictEqual((negativeCases.match(/^do \$\$/gm) || []).length,
   (negativeCases.match(/^\$\$;$/gm) || []).length,
   'staging negative SQL must have balanced PostgreSQL dollar-quoted blocks');
-assert(!/^do \$(?=\\s*$)/m.test(negativeCases) && !/^\$;$/m.test(negativeCases),
+assert(!/^do \$(?=\s*$)/m.test(negativeCases) && !/^\$;$/m.test(negativeCases),
   'staging negative SQL must not contain malformed single-dollar delimiters');
 
 console.log('Reviewer RPC HMAC migration security invariants: PASS');
