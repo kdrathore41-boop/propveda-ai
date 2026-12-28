@@ -1,5 +1,7 @@
 'use strict';
 
+const { validateCanonicalReviewerText } = require('./reviewer-key-text');
+
 const crypto = require('crypto');
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
@@ -25,8 +27,10 @@ function verifyReviewerKeyRegistration(input = {}, reviewerKeys = [], now = Date
   try {
     const required = ['actorReviewerId', 'actorKeyId', 'reviewerId', 'keyId', 'publicKeyPem', 'reason', 'validFrom', 'validUntil', 'eventId', 'issuedAt', 'signature'];
     if (required.some(key => typeof input[key] !== 'string' || !input[key].trim())) return false;
-    if (['actorReviewerId', 'actorKeyId', 'reviewerId', 'keyId'].some(key => input[key].length > 120)) return false;
-    if (input.publicKeyPem.length > 4096 || input.publicKeyPem.includes('PRIVATE KEY') || input.reason.length > 500) return false;
+    for (const key of ['actorReviewerId', 'actorKeyId', 'reviewerId', 'keyId']) validateCanonicalReviewerText(input[key], 120, key);
+    validateCanonicalReviewerText(input.reason, 500, 'reason');
+    validateCanonicalReviewerText(input.publicKeyPem, 4096, 'publicKeyPem', { allowEdgeWhitespace: true });
+    if (input.publicKeyPem.includes('PRIVATE KEY')) return false;
     if (typeof input.canRevokeKeys !== 'boolean' || typeof input.canRegisterKeys !== 'boolean') return false;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.eventId)) return false;
     const issuedAt = Date.parse(input.issuedAt), validFrom = Date.parse(input.validFrom), validUntil = Date.parse(input.validUntil);
