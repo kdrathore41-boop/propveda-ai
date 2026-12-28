@@ -74,3 +74,11 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - Added a transactional staging-only case that temporarily marks the single active test key RETIRED, invokes the revoke RPC as `service_role`, asserts the exact inactive-key rejection, then restores ACTIVE metadata before final state-count checks. The outer transaction still ends in ROLLBACK. Added static CI guards for scenario presence and key restoration.
 - This is a source/test improvement only. It has not been executed against PostgreSQL; no staging target was identified or authorized. No Vault secret, migration, reviewer record, or production state was changed.
 - Re-run PR #55 CI and keep live staging validation as the next gate.
+
+
+## 2026-12-28 — CR-A48: retired-key negative test and SQL syntax guard
+
+- Independent review of the staging HMAC negative-test script found malformed single-dollar PL/pgSQL block delimiters in the newly added retired-key scenario. Corrected all five DO blocks to balanced double-dollar delimiters.
+- The retired-key scenario now exercises a temporarily RETIRED proof-key row inside the disposable staging transaction, expects the database verifier to reject it as inactive, restores the row before final assertions, and relies on the outer ROLLBACK as the final safety net.
+- Added static CI assertions for the retired-key path, restoration, balanced dollar-quoted blocks, and rejection of malformed single-dollar delimiters. Latest branch head: c77f29e0110bb64d161de55387962f3c0977f711. No workflow run was yet visible at register update time.
+- No SQL was executed, no HMAC key or Supabase configuration was changed, and no merge/deployment occurred. Live staging validation and High-risk closure remain blocked on an explicitly identified and authorized disposable staging project.
