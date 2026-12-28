@@ -6,7 +6,7 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
 (async () => {
   const calls = [];
   const eventId = '123e4567-e89b-42d3-a456-426614174000';
-  const publicPemWithFinalNewline = ['-----BEGIN PUBLIC KEY-----', 'ABC', '-----END PUBLIC KEY-----', ''].join('\\n');
+  const publicPemWithFinalNewline = ['-----BEGIN PUBLIC KEY-----', 'ABC', '-----END PUBLIC KEY-----', ''].join('\n');
   const store = new SupabaseReviewerKeyStore({
     url: 'https://example.supabase.co',
     serviceRoleKey: 'server-only-secret',
