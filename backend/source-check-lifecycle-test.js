@@ -13,12 +13,15 @@ async function main() {
     sourceKey: 'MP_BHULEKH',
     transport: 'POST',
     correlationId: 'corr-success',
-    execute: async () => { executed = true; return { ok: true, connector: { status: 'PUBLIC_CITIZEN_ROUTE_AVAILABLE' } }; }
+    execute: async () => { executed = true; return { ok: true, connector: { status: 'PUBLIC_CITIZEN_ROUTE_AVAILABLE' } }; },
+    successDetails: value => ({ executionKind: value.connector.runtimePublicFetch?.ok === true ? 'DATA_RETRIEVED' : 'MANUAL_LOOKUP_ONLY', dataRetrieved: value.connector.runtimePublicFetch?.ok === true })
   });
   assert.strictEqual(success.ok, true);
   assert.strictEqual(executed, true);
   assert.deepStrictEqual(events.map(x => x[0]), ['SOURCE_CHECK_REQUESTED','SOURCE_CHECK_SUCCEEDED']);
   assert.strictEqual(events[0][2].correlationId, 'corr-success');
+  assert.strictEqual(events[1][2].executionKind, 'MANUAL_LOOKUP_ONLY');
+  assert.strictEqual(events[1][2].dataRetrieved, false, 'manual lookup instructions must not be logged as retrieved data');
 
   events.length = 0;
   const failed = await executeAuditedSourceOperation({
