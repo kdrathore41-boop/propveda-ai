@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, feature/village-identity-registry]
+    branches: [main, feature/village-identity-registry, integration/narmada-x-durable-reviewer-runtime]
 
 jobs:
   smoke:
