@@ -48,7 +48,7 @@ const registered = buildReviewerRpcProofFrame('register', registration);
 assert.notStrictEqual(registered.toString('hex'),
   buildReviewerRpcProofFrame('register', { ...registration, p_can_register_keys: true }).toString('hex'),
   'registrar capability must be bound into the proof');
-assert.throws(() => buildReviewerRpcProofFrame('register', { ...registration, p_valid_from: '2026-12-28T00:00:00Z' }), /timestamp/);
+assert.throws(() => buildReviewerRpcProofFrame('register', { ...registration, p_valid_from: '2026-12-28T00:00:00Z' }), /canonical UTC ISO-8601/);
 
 const rotation = {
   p_proof_key_id: base.p_proof_key_id, p_proof_issued_at: base.p_proof_issued_at,
