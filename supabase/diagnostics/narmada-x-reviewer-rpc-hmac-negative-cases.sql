@@ -100,7 +100,7 @@ reset role;
 
 -- Temporarily retire the sole staging proof key inside this outer transaction.
 -- The key is restored before the final assertions; ROLLBACK is the final safety net.
-do $
+do $$
 declare v_rows integer;
 begin
   update private.narmada_x_rpc_proof_keys
@@ -110,10 +110,10 @@ begin
   get diagnostics v_rows = row_count;
   if v_rows <> 1 then raise exception 'Could not isolate exactly one proof key for retired-key test'; end if;
 end;
-$;
+$$;
 
 set local role service_role;
-do $
+do $$
 declare r record; v_message text;
 begin
   select * into r from pg_temp.nx_hmac_negative_fixtures where scenario='retired_key';
@@ -132,7 +132,7 @@ begin
     raise notice 'PASS: retired HMAC proof key rejected';
   end;
 end;
-$;
+$$;
 
 reset role;
 update private.narmada_x_rpc_proof_keys
@@ -140,7 +140,7 @@ update private.narmada_x_rpc_proof_keys
  where key_id=(select key_id from pg_temp.nx_hmac_negative_fixtures where scenario='retired_key')
    and status='RETIRED';
 
-do $
+do $$
 declare v_keys bigint; v_events bigint; v_uses bigint; b record;
 begin
   select * into b from pg_temp.nx_hmac_negative_baseline;
