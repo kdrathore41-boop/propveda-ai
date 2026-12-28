@@ -21,7 +21,7 @@ function createReviewerKeyAdminRouter({ keyStore } = {}) {
       if (!verifyReviewerKeyRegistration(body, keys)) return res.status(401).json({ error: 'A valid, current Ed25519 key-registration authorization is required.' });
       const result = await keyStore.registerReviewerKey({
         reviewerId: body.reviewerId, keyId: body.keyId, publicKeyPem: body.publicKeyPem,
-        canRevokeKeys: body.canRevokeKeys, validFrom: body.validFrom, validUntil: body.validUntil,
+        canRevokeKeys: body.canRevokeKeys, canRegisterKeys: body.canRegisterKeys, validFrom: body.validFrom, validUntil: body.validUntil,
         registeredBy: body.actorReviewerId, actorKeyId: body.actorKeyId, reason: body.reason, eventId: body.eventId
       });
       return res.status(201).json({ status: result.status, eventId: result.event_id, reviewerId: result.reviewer_id, keyId: result.key_id, validFrom: result.valid_from, validUntil: result.valid_until });
