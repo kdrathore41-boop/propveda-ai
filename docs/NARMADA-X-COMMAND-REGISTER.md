@@ -182,3 +182,13 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - First CI run failed because the new static assertion expected the helper operation literal on the same line as the function name; the SQL correctly places it on the next line. Corrected the assertion to check the actual operation/key/timestamp tuple. This was a test assertion false-negative, not an HMAC SQL failure.
 - Corrected code commit `e17fad3204f62ab7f4e25b8c3c8b647de1ccd9bc` passed all three workflows: Backend Checks, ABPAS Diagnostics, Backend Smoke Test. Backend Checks log confirms canonical proof frame tests, PostgreSQL parity vector tests, and HMAC migration security invariants PASS.
 - No SQL was executed against a database. No migration, key provisioning, bootstrap, merge, or deployment.
+
+
+## 2026-12-28 — CR-A62/CR-A63: HMAC staging preflight completeness and runbook audit
+
+- CR-A62: Source review found `private_helpers_executable_by_reviewer_wrapper_owner` used `bool_and` over only existing wrapper/helper pairs. Hardened it to require exactly six rows (3 reviewer lifecycle wrappers × 2 private helpers) as well as every EXECUTE check true. This prevents a missing helper/wrapper pair from being silently omitted from this specific aggregate check.
+- Added a static CI guard requiring the six-row completeness condition.
+- Code commit `792f9c423907d55bef8dda7a4c301d12062572c4` passed all three workflows: Backend Checks, ABPAS Diagnostics, Backend Smoke Test. Backend Checks logs confirm canonical proof frame tests, PostgreSQL parity-vector tests, and HMAC migration security invariants PASS.
+- CR-A63: Corrected HMAC operations runbook provisioning sequence numbering (1–5) and added explicit altered-argument valid-MAC coverage for register, rotate, and revoke.
+- Staging SQL review: register/rotate fixtures grant service_role SELECT only and do not project secret_hex into fixture tables; negative calls run under service_role; invalid MAC cases are expected to fail before actor lookup; proof-use/reviewer/event baselines are asserted; outer transaction ends in ROLLBACK. These are source-level observations, not execution evidence.
+- No staging database was identified or queried. No migration, key provisioning, bootstrap, merge, or deployment.
