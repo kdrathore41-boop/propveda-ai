@@ -80,6 +80,8 @@ for (const scenario of ['wrong_mac', 'altered_argument', 'stale_timestamp', 'fut
 }
 assert(negativeCases.includes('set local role service_role'), 'negative SQL must invoke RPC as service_role');
 assert(negativeCases.includes('rollback;'), 'negative SQL must roll back its replay fixture and all test work');
+assert(negativeCases.includes('decode(proof_secret,\'hex\')') && !negativeCases.includes('decrypted_secret'),
+  'negative SQL must use the declared proof_secret alias when computing test MACs');
 assert(negativeCases.includes('nx_hmac_negative_baseline'), 'negative SQL must assert no reviewer state/event writes');
 assert(negativeCases.includes("status='RETIRED'"), 'staging negative SQL must temporarily exercise retired proof-key rejection');
 assert(negativeCases.includes("'narmada-x-unknown-test-key'"), 'staging negative SQL must exercise unknown proof-key rejection');
