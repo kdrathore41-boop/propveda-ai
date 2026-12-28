@@ -217,3 +217,10 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - Corrected test assertion uses a double-quoted JavaScript literal for the embedded SQL UTF-8 expression. Earlier failed runs are retained as failed intermediate validation, not hidden or described as passes.
 - Corrected source commit: `fd5f78857e408b3541f7b6f6f609e10a32d300e6`. CI on this exact source commit was queued/in progress at register update time; final outcome must be checked before claiming CI success.
 - No live PostgreSQL execution, staging validation, HMAC key provisioning, migration application, reviewer bootstrap, merge, or deployment. High risk remains open/unvalidated.
+
+## 2026-12-28 — CR-A67: CR-A65/66 corrected-source CI confirmation
+
+- After removing the orphaned duplicated helper tail, all three workflows passed on source commit `fd5f78857e408b3541f7b6f6f609e10a32d300e6`: Backend Checks, ABPAS Diagnostics, and Backend Smoke Test. The run logs confirm the complete backend smoke test command succeeded; earlier intermediate failures remain recorded under CR-A66.
+- Final source structure check: exactly one PostgreSQL frame builder, one HMAC verifier, one each of the three lifecycle wrappers, exactly three lifecycle verifier invocations, and eight balanced PL/pgSQL dollar-quoted blocks. The static migration security test passed as part of all three workflows.
+- Subsequent commits only update the Command Register and Security Register; no source code changed after `fd5f788`. PR #55 remains Draft/Open and unmerged. CI is repository-level evidence only; PostgreSQL runtime/parity/staging validation is still outstanding.
+- No staging DB access, secret provisioning, migration application, reviewer bootstrap, merge, or deployment occurred. High risk remains open/unvalidated.
