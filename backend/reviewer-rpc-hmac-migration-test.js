@@ -9,6 +9,7 @@ const preflight = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagno
 const parity = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-rpc-proof-frame-helper-parity.sql'), 'utf8');
 const runbook = fs.readFileSync(path.join(__dirname, '..', 'docs', 'narmada-x-reviewer-rpc-hmac-operations.md'), 'utf8');
 const directCallNegative = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-reviewer-rpc-hmac-direct-call-negative.sql'), 'utf8');
+const negativeCases = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-reviewer-rpc-hmac-negative-cases.sql'), 'utf8');
 
 for (const required of [
   'vault.decrypted_secrets', 'extensions.hmac', 'clock_timestamp()',
@@ -67,5 +68,11 @@ assert.strictEqual((directCallNegative.match(/Invalid reviewer RPC proof frame/g
   'direct service_role negative test must assert proof-frame rejection for all three RPCs');
 assert.strictEqual((directCallNegative.match(/SECURITY FAILURE:/g) || []).length, 3,
   'direct service_role negative test must fail if any RPC accepts missing proof');
+for (const scenario of ['wrong_mac', 'altered_argument', 'stale_timestamp', 'future_timestamp', 'replayed_proof_uuid']) {
+  assert(negativeCases.includes("'" + scenario + "'"), 'staging negative SQL must cover ' + scenario);
+}
+assert(negativeCases.includes('set local role service_role'), 'negative SQL must invoke RPC as service_role');
+assert(negativeCases.includes('rollback;'), 'negative SQL must roll back its replay fixture and all test work');
+assert(negativeCases.includes('nx_hmac_negative_baseline'), 'negative SQL must assert no reviewer state/event writes');
 
 console.log('Reviewer RPC HMAC migration security invariants: PASS');
