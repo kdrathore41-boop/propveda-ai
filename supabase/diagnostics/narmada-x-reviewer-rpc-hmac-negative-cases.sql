@@ -3,8 +3,8 @@
 -- and after exactly one ACTIVE proof key + matching Vault secret have been provisioned.
 -- All RPC attempts must fail inside exception subtransactions. The outer transaction
 -- is rolled back, including the replay fixture. No reviewer key/event should be changed.
--- This script reads the active HMAC secret only to construct test MACs; it never selects
--- or prints the secret. Do not run against production.
+-- This script reads the active HMAC key from the private registry only to construct test MACs;
+-- it never prints the secret. Do not run against production.
 
 begin;
 
