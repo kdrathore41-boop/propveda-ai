@@ -93,7 +93,7 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
   });
   const registration = await registrationStore.registerReviewerKey({
     reviewerId: 'reviewer-2', keyId: 'key-2', publicKeyPem: '-----BEGIN PUBLIC KEY-----\\nABC\\n-----END PUBLIC KEY-----',
-    canRevokeKeys: false, validFrom: '2026-12-28T00:00:00.000Z', validUntil: '2027-12-28T00:00:00.000Z',
+    canRevokeKeys: false, canRegisterKeys: true, validFrom: '2026-12-28T00:00:00.000Z', validUntil: '2027-12-28T00:00:00.000Z',
     registeredBy: 'owner-reviewer-001', actorKeyId: 'security-key-001', reason: 'ONBOARDING', eventId
   });
   assert.strictEqual(registration.status, 'REGISTERED');
@@ -102,6 +102,7 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
   assert.strictEqual(registrationCalls[0].options.headers.Authorization, undefined);
   assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_registered_by, 'owner-reviewer-001');
   assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_can_revoke_keys, false);
+  assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_can_register_keys, true);
   await assert.rejects(() => registrationStore.registerReviewerKey({
     reviewerId: 'reviewer-2', keyId: 'key-2', publicKeyPem: '-----BEGIN PRIVATE KEY-----BAD',
     validFrom: '2026-12-28T00:00:00.000Z', validUntil: '2027-12-28T00:00:00.000Z',
