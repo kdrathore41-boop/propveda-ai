@@ -7,7 +7,7 @@ on:
   pull_request:
     branches:
       - main
-      - feature/evidence-lgd-consistency-guard
+      - feature/village-identity-registry
     paths:
       - "backend/**"
       - ".github/workflows/propveda-backend-checks.yml"
