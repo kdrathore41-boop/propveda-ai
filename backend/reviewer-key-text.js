@@ -5,8 +5,8 @@ function validateCanonicalReviewerText(value, maxBytes, field, { allowPemTrailin
   if (value.includes('\u0000')) throw new Error(field + ' must not contain NUL');
   if (value.normalize('NFC') !== value) throw new Error(field + ' must be NFC-normalized');
   if (allowPemTrailingNewline) {
-    const body = value.endsWith('\\r\\n') ? value.slice(0, -2)
-      : value.endsWith('\\n') ? value.slice(0, -1) : value;
+    const body = value.endsWith('\r\n') ? value.slice(0, -2)
+      : value.endsWith('\n') ? value.slice(0, -1) : value;
     if (value.trimStart() !== value || body.trimEnd() !== body) {
       throw new Error(field + ' must not contain leading or extra trailing whitespace');
     }
