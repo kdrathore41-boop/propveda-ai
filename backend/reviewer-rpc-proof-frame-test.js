@@ -37,6 +37,8 @@ assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: 'e
 assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: 'nul\u0000byte' }), /NUL/);
 assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: String.fromCharCode(0xD800) }), /Unicode scalar/);
 assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: String.fromCharCode(0xDC00) }), /Unicode scalar/);
+assert.doesNotThrow(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: 'valid supplementary character 😀' }),
+  'valid Unicode surrogate pairs must remain supported');
 
 const registration = {
   p_proof_key_id: base.p_proof_key_id, p_proof_issued_at: base.p_proof_issued_at,
