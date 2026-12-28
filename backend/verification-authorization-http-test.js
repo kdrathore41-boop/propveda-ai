@@ -77,7 +77,13 @@ async function main() {
   try {
     fs.cpSync(path.join(repoRoot, 'backend'), tempBackend, {
       recursive: true,
-      filter: source => !source.split(path.sep).includes('node_modules') && !source.split(path.sep).includes('.git')
+      filter: source => {
+        const segments = source.split(path.sep);
+        const basename = path.basename(source);
+        return !segments.includes('node_modules') &&
+          !segments.includes('.git') &&
+          !/^\.env(?:\.|$)/i.test(basename);
+      }
     });
     fs.mkdirSync(tempData, { recursive: true });
     fs.mkdirSync(tempFrontend, { recursive: true });
@@ -110,9 +116,16 @@ async function main() {
 
     const port = await getFreePort();
     const baseUrl = 'http://127.0.0.1:' + port;
-    const childEnv = { ...process.env, PORT: String(port), LEAD_ADMIN_TOKEN: adminToken };
-    delete childEnv.SUPABASE_URL;
-    delete childEnv.SUPABASE_SERVICE_ROLE_KEY;
+    const safeEnv = {};
+    for (const key of ['PATH', 'HOME', 'TMPDIR', 'TEMP', 'TMP', 'CI', 'LANG', 'LC_ALL', 'SYSTEMROOT', 'WINDIR', 'PATHEXT', 'COMSPEC']) {
+      if (process.env[key]) safeEnv[key] = process.env[key];
+    }
+    const childEnv = {
+      ...safeEnv,
+      PORT: String(port),
+      LEAD_ADMIN_TOKEN: adminToken,
+      NODE_ENV: 'test'
+    };
     child = spawn(process.execPath, ['server.js'], {
       cwd: tempBackend,
       env: childEnv,
