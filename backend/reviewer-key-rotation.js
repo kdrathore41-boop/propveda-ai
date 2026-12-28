@@ -47,7 +47,7 @@ function verifyReviewerKeyRotation(input = {}, reviewerKeys = [], now = Date.now
     const oldKey = reviewerKeys.find(item => item && item.reviewerId === input.reviewerId &&
       item.keyId === input.oldKeyId && item.status === 'ACTIVE' && item.enabled === true &&
       Date.parse(item.validFrom) <= now && Date.parse(item.validUntil) >= now);
-    if (!oldKey) return false;
+    if (!oldKey || input.canRevokeKeys !== (oldKey.canRevokeKeys === true)) return false;
     if (reviewerKeys.some(item => item && item.reviewerId === input.reviewerId && item.keyId === input.newKeyId)) return false;
 
     const newKey = crypto.createPublicKey(input.newPublicKeyPem);
