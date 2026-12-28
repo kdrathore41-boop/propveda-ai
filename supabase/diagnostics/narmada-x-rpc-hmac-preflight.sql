@@ -1,5 +1,5 @@
 -- READ-ONLY deployment preflight. Run after migration 202612280006 is applied.
--- Never returns Vault secret contents.
+-- Checks private key-registry isolation; does not read or return key material.
 with auth_config as (
  select u.cfg as setting from pg_catalog.pg_roles r
  left join lateral pg_catalog.unnest(coalesce(
