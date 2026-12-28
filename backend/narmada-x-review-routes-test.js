@@ -80,6 +80,16 @@ async function run() {
     });
     assert.strictEqual(auditEvents.at(-1)[2].reviewer.reviewerId, 'synthetic-reviewer');
 
+    const tamperedEvidence = { ...evidence, sourceReference: 'TAMPERED-REFERENCE' };
+    const tamperedResponse = await fetch(base + '/village-identity/resolve', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ input: { villageName: 'Baitla' }, mappings: [{ ...mapping, evidence: tamperedEvidence }] })
+    });
+    const tampered = await tamperedResponse.json();
+    assert.strictEqual(tampered.status, 'CANDIDATE');
+    assert.strictEqual(tampered.reviewer, null);
+    assert.strictEqual(auditEvents.at(-1)[2].reviewer, null);
+
     keyStatus = 'REVOKED';
     const revokedResponse = await fetch(base + '/village-identity/resolve', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload)
