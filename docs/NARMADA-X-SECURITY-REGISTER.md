@@ -1,8 +1,8 @@
 # Narmada X Security Register
 
 Last reviewed: 2026-12-28  
-Branch: `feature/village-identity-registry`  
-Pull request: #45 (Draft/Open; not merged)
+Current review branch: `security/narmada-x-reviewer-rpc-hmac-proof-ci`  
+Current pull request: #55 (Draft/Open; not merged; documentation HEAD `b402a55c0462a55ceb3ebe27e0958c4930be9ef2`; underlying code HEAD `541a47607b36c3acd7e68268e5832c12ced0d955`)
 
 ## Reviewer identity and key lifecycle
 
@@ -210,7 +210,7 @@ Pull request: #45 (Draft/Open; not merged)
 
 ## 2026-12-28 — Current authoritative status (PR #55, supersedes earlier design-only entries)
 
-- **Current review branch:** `security/narmada-x-reviewer-rpc-hmac-proof-ci`; PR #55 is Draft/Open and unmerged. Reviewed code HEAD: `541a47607b36c3acd7e68268e5832c12ced0d955`; base PR #45 head: `414e7a1d5022367d257de100d8bf4452628ba2e9`.
+- **Current review branch:** `security/narmada-x-reviewer-rpc-hmac-proof-ci`; PR #55 is Draft/Open and unmerged. Documentation HEAD: `b402a55c0462a55ceb3ebe27e0958c4930be9ef2`; underlying code HEAD: `541a47607b36c3acd7e68268e5832c12ced0d955`; base PR #45 head: `414e7a1d5022367d257de100d8bf4452628ba2e9`.
 - **HMAC RPC proof boundary: IMPLEMENTED IN THIS BRANCH; NOT LIVE-VALIDATED.** Migration `202612280006_narmada_x_reviewer_rpc_proof.sql` adds database-side HMAC proof verification for reviewer register/rotate/revoke RPCs, including key-state/time-window checks and transactional replay protection. The Node application signs the exact RPC proof frame using server-only configuration and fails closed when configuration is missing or invalid.
 - **Ed25519 remains mandatory** for reviewer identity/authorization in the application. HMAC is an additional server-to-database control; it is not database-native Ed25519 verification and does not protect against compromise of the application runtime, HMAC secret, database owner, or privileged operators.
 - **CI evidence:** Backend Checks, Backend Smoke Test, and ABPAS Diagnostics passed (3/3) on the reviewed branch HEAD. This is repository CI/static/application test evidence only.
