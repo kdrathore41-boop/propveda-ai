@@ -1,0 +1,45 @@
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '202612280006_narmada_x_reviewer_rpc_hmac_proof.sql'), 'utf8');
+const preflight = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-rpc-hmac-preflight.sql'), 'utf8');
+const parity = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-rpc-proof-frame-helper-parity.sql'), 'utf8');
+const runbook = fs.readFileSync(path.join(__dirname, '..', 'docs', 'narmada-x-reviewer-rpc-hmac-operations.md'), 'utf8');
+
+for (const required of [
+  'vault.decrypted_secrets', 'extensions.hmac', 'clock_timestamp()',
+  'private.narmada_x_rpc_proof_keys', 'private.narmada_x_rpc_proof_uses',
+  'p_proof_key_id', 'p_proof_issued_at', 'p_proof_mac',
+  'Reviewer RPC proof is outside allowed time window',
+  'Reviewer RPC proof has already been used',
+  'for v_i in 0..31 loop', 'security definer', "set search_path=''",
+  'revoke all on schema private from public, anon, authenticated, service_role',
+  'grant execute on function public.register_narmada_x_reviewer_key',
+  'grant execute on function public.rotate_narmada_x_reviewer_key',
+  'grant execute on function public.revoke_narmada_x_reviewer_key',
+  'coalesce(p_can_register_keys,false)', 'pg_catalog.strpos'
+]) assert(migration.toLowerCase().includes(required.toLowerCase()), 'migration missing security invariant: ' + required);
+
+assert.strictEqual((migration.match(/perform private\.narmada_x_verify_rpc_proof\(/g) || []).length, 3,
+  'all three SECURITY DEFINER RPCs must invoke the database-side proof verifier');
+assert(!/narmada_x_rpc_placeholder|YOUR_SECRET|[0-9a-f]{64}/i.test(migration),
+  'migration must not contain placeholders or HMAC secret material');
+assert(!/grant\s+execute[^;]*private\.narmada_x_verify_rpc_proof/i.test(migration),
+  'private proof verifier must not be granted to API roles');
+assert(preflight.includes('postgrest_schema_config_detected'));
+assert(preflight.includes('vault_not_exposed_to_postgrest'));
+assert(preflight.includes('private_not_exposed_to_postgrest'));
+assert(preflight.includes('service_role_cannot_call_proof_verifier'));
+assert(!/decrypted_secret\s*,|select\s+\*\s+from\s+vault\.decrypted_secrets/i.test(preflight),
+  'preflight must not display Vault secret contents');
+
+assert(parity.includes('private.narmada_x_build_rpc_proof_frame'));
+assert.strictEqual((parity.match(/'hmac-key-v1'/g) || []).length, 3, 'SQL helper parity must cover all operations');
+assert(runbook.includes('NARMADA_X_RPC_HMAC_KEYS_JSON'));
+assert(runbook.includes('Rotation'));
+assert(runbook.includes('Do not apply the migration'));
+
+console.log('Reviewer RPC HMAC migration security invariants: PASS');
