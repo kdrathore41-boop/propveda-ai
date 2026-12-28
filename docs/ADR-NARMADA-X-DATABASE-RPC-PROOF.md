@@ -23,20 +23,34 @@ Evaluate a second, server-issued HMAC-SHA-256 proof as a narrow defense against 
 
 This is an additional service-to-database authorization boundary, **not** proof that PostgreSQL verified the reviewer's Ed25519 signature. It protects against a leaked `service_role` credential only while the separate HMAC secret and application process remain uncompromised.
 
+## Supabase-specific findings (2026-12-28)
+
+- Supabase documents that `service_role` has `BYPASSRLS`; table grants still apply before RLS. Therefore RLS alone cannot protect the proof secret, but withholding table/schema privileges can.
+- Supabase documents that `service_role` may have `SELECT` and `DELETE` privileges on `vault.secrets` and `vault.decrypted_secrets`, depending on Vault version/project grants. **Do not store this HMAC secret in Vault** for this threat model.
+- Supabase documents that the `extensions` schema is not exposed through the Data API by default, but `service_role` may have schema usage. Extension function accessibility must be checked separately; do not treat a non-exposed schema as an authorization boundary.
+- A private schema is not exposed by default and has no `PUBLIC` usage grant by default, but inspect actual schema/table/function grants on the target project. `service_role` must have no `USAGE` on the private schema, no `SELECT` on the secret table, and no `EXECUTE` on any helper that returns the secret or computes arbitrary caller-selected MACs.
+
+## Canonical proof format proposal
+
+Avoid relying on Node `JSON.stringify` versus PostgreSQL `jsonb::text` parity: their textual encodings are not guaranteed identical. Define a versioned binary frame instead. For each field in a fixed, documented order, encode a non-null UTF-8 value as a 4-byte unsigned big-endian byte length followed by its bytes; reject null, overlong values, invalid UTF-8, and values outside the operation schema. Prefix the frame with a fixed domain separator and operation/version identifier. Node and SQL must independently construct identical frames from the actual arguments. For timestamps, require UTC ISO-8601 with exactly millisecond precision, reject non-canonical input at the API boundary, and normalize/check the database timestamp at millisecond precision before framing. Compare exactly 32-byte HMAC-SHA-256 outputs using a constant-time comparison implementation whose PostgreSQL behavior is verified, not assumed.
+
+The HMAC key should be a separately provisioned high-entropy secret stored in a private table/schema that the RPC's trusted owner can read but `service_role` cannot. The API holds a separate copy in a server-only environment variable. Do not use Supabase Vault unless a target-project privilege audit proves `service_role` cannot read or delete the relevant Vault secret; current documented defaults make Vault unsuitable as the default choice.
+
 ## Mandatory pre-implementation checks
 
 - Verify the target Supabase project's PostgreSQL version, `pgcrypto` installation/schema, and exact callable signature for `extensions.hmac`.
 - Verify that the private schema is not exposed through the Data API and that `service_role`, `anon`, and `authenticated` cannot read the HMAC key table or call helper functions.
 - Confirm the migration owner and `SECURITY DEFINER` search path; schema-qualify every object.
 - Specify one canonical field framing algorithm and test byte-for-byte parity between Node and PostgreSQL, including Unicode, empty strings, delimiters, booleans, timestamps, and null rejection.
-- Verify fixed-length constant-time MAC comparison, HMAC key rotation, replay behavior, transaction rollback, and failure behavior when the key is unavailable.
+- Verify fixed-length constant-time MAC comparison, Node/SQL binary-frame parity, HMAC key rotation, replay behavior, transaction rollback, and failure behavior when the key is unavailable.
+- Audit actual grants: `service_role` must not read/delete the private HMAC key row, execute any MAC-generation oracle, or access the private schema. Confirm the `SECURITY DEFINER` RPC owner can read the secret while its search path is pinned and all objects are schema-qualified.
 - Keep the original Ed25519 verification mandatory in the API; never let a valid HMAC become a substitute for reviewer authorization.
 
 ## Threat boundaries and residual risks
 
 | Threat | Expected result |
 |---|---|
-| Stolen `service_role` credential only | Cannot forge a valid HMAC proof; direct register/rotate/revoke RPC calls fail. |
+| Stolen `service_role` credential only | Cannot forge a valid HMAC proof or read the private key; direct register/rotate/revoke RPC calls fail, provided actual schema/table/function grants match the reviewed design. |
 | Invalid or revoked reviewer envelope | API rejects before HMAC generation. |
 | Replay of a previously valid proof | Short database time window plus unique event IDs and transactional writes reject it. |
 | Application process or HMAC secret compromise | Not prevented; revoke/rotate both credentials and review the full audit trail. |
