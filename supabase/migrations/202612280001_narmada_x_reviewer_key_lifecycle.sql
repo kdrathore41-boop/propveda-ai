@@ -12,12 +12,20 @@ create table if not exists public.narmada_x_reviewer_keys (
   revoked_at timestamptz,
   revoked_by text,
   revocation_reason text,
+  retired_at timestamptz,
+  retired_by text,
+  retirement_reason text,
   primary key (reviewer_id, key_id),
   check (valid_from < valid_until),
   check (
-    (status = 'ACTIVE' and revoked_at is null and revoked_by is null and revocation_reason is null)
+    (status = 'ACTIVE' and revoked_at is null and revoked_by is null and revocation_reason is null
+      and retired_at is null and retired_by is null and retirement_reason is null)
     or
-    (status <> 'ACTIVE' and revoked_at is not null and revoked_by is not null and revocation_reason is not null)
+    (status = 'REVOKED' and revoked_at is not null and revoked_by is not null and revocation_reason is not null
+      and retired_at is null and retired_by is null and retirement_reason is null)
+    or
+    (status = 'RETIRED' and retired_at is not null and retired_by is not null and retirement_reason is not null
+      and revoked_at is null and revoked_by is null and revocation_reason is null)
   )
 );
 
