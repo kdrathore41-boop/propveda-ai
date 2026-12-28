@@ -76,5 +76,10 @@ assert(negativeCases.includes('rollback;'), 'negative SQL must roll back its rep
 assert(negativeCases.includes('nx_hmac_negative_baseline'), 'negative SQL must assert no reviewer state/event writes');
 assert(negativeCases.includes("status='RETIRED'"), 'staging negative SQL must temporarily exercise retired proof-key rejection');
 assert(negativeCases.includes("status='ACTIVE', retired_at=null"), 'staging negative SQL must restore the key before final assertions');
+assert.strictEqual((negativeCases.match(/^do \\$\\$/gm) || []).length,
+  (negativeCases.match(/^\\$\\$;$/gm) || []).length,
+  'staging negative SQL must have balanced PostgreSQL dollar-quoted blocks');
+assert(!/^do \\$(?=\\s*$)/m.test(negativeCases) && !/^\\$;$/m.test(negativeCases),
+  'staging negative SQL must not contain malformed single-dollar delimiters');
 
 console.log('Reviewer RPC HMAC migration security invariants: PASS');
