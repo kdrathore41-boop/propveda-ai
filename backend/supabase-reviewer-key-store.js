@@ -22,6 +22,9 @@ class SupabaseReviewerKeyStore {
         !/^[A-Za-z0-9._-]{1,80}$/.test(String(this.activeProofKeyId || ''))) {
       throw new Error('Reviewer RPC proof signing is not configured.');
     }
+    if (!Object.prototype.hasOwnProperty.call(keys, this.activeProofKeyId)) {
+      throw new Error('Active reviewer RPC proof key is unavailable.');
+    }
     const secretHex = keys[this.activeProofKeyId];
     if (typeof secretHex !== 'string' || !/^[0-9a-f]{64}$/.test(secretHex)) {
       throw new Error('Active reviewer RPC proof key is unavailable.');
