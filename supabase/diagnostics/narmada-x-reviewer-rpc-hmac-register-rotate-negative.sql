@@ -47,7 +47,9 @@ with k as (
     ) as proof_frame
   from k cross join args a
 )
-select *, encode(extensions.hmac(proof_frame,decode(secret_hex,'hex'),'sha256'),'hex') as proof_mac
+select proof_key_id,reviewer_id,key_id,public_key_pem,can_revoke,can_register,valid_from,valid_until,
+  actor_id,actor_key_id,signed_reason,event_id,issued_at,
+  encode(extensions.hmac(proof_frame,decode(secret_hex,'hex'),'sha256'),'hex') as proof_mac
 from framed;
 
 create temporary table nx_rotate_hmac_fixture on commit drop as
@@ -80,7 +82,9 @@ with k as (
     ) as proof_frame
   from k cross join args a
 )
-select *, encode(extensions.hmac(proof_frame,decode(secret_hex,'hex'),'sha256'),'hex') as proof_mac
+select proof_key_id,reviewer_id,old_key_id,new_key_id,public_key_pem,can_revoke,valid_from,valid_until,
+  actor_id,actor_key_id,signed_reason,registration_event_id,retirement_event_id,issued_at,
+  encode(extensions.hmac(proof_frame,decode(secret_hex,'hex'),'sha256'),'hex') as proof_mac
 from framed;
 
 create temporary table nx_lifecycle_hmac_baseline on commit drop as
