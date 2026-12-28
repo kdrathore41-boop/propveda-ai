@@ -58,3 +58,10 @@ Pull request: #45 (Draft/Open; not merged)
 - Independent review found malformed dollar-quote delimiters in the staging diagnostic; these were corrected and a static CI guard now checks balanced PostgreSQL DO blocks and rejects malformed single-dollar delimiters.
 - This is source-level hardening only. No staging database execution, Vault permission evidence, SQL/Node live parity output, or end-to-end HMAC validation has been collected. High risk remains open; do not enable reviewer administration or mark the boundary validated.
 - Latest branch head at this update: c77f29e0110bb64d161de55387962f3c0977f711. No migration, secret provisioning, bootstrap, merge, or deployment occurred.
+
+
+## 2026-12-28 — CR-A49: active HMAC key lookup and unknown-key test correction
+- Defense-in-depth: Node now requires the configured active proof-key ID to be an own property of the parsed key map before reading its secret. A regression test rejects inherited names such as `toString`; this is hardening, not evidence of a previously demonstrated bypass.
+- Corrected a test coverage defect: the staging SQL had generated an `unknown_key` fixture but did not invoke the lifecycle RPC with it. Added an explicit `service_role` call and assertion that the unknown key is rejected as inactive; the static CI test now guards for both invocation and expected rejection.
+- CI passed on earlier code head `8182f6b2284fa5a4edab6196edd9ff22c8b945b2` (two backend checks and smoke). The CR-A49 code changes have a newer head and require fresh CI; do not infer their pass status from the earlier run.
+- No live SQL execution, staging preflight, Vault isolation verification, or Node/SQL runtime parity evidence exists. High risk remains open. No secrets, migration, reviewer registry state, merge, or deployment were touched.
