@@ -29,6 +29,7 @@ assert(!/narmada_x_rpc_placeholder|YOUR_SECRET|[0-9a-f]{64}/i.test(migration),
   'migration must not contain placeholders or HMAC secret material');
 assert(!/grant\s+execute[^;]*private\.narmada_x_verify_rpc_proof/i.test(migration),
   'private proof verifier must not be granted to API roles');
+assert(preflight.includes('postgrest_schema_config_detected'));
 assert(preflight.includes('vault_not_exposed_to_postgrest'));
 assert(preflight.includes('private_not_exposed_to_postgrest'));
 assert(preflight.includes('service_role_cannot_call_proof_verifier'));
