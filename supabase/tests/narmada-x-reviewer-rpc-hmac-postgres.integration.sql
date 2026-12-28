@@ -34,7 +34,9 @@ create temporary table nx_hmac_positive_fixtures (
   issued_at timestamptz not null,
   event_id uuid not null,
   second_event_id uuid,
-  proof_mac text not null
+  proof_mac text not null,
+  valid_from timestamptz,
+  valid_until timestamptz
 ) on commit drop;
 
 -- Valid registration proof, including every argument in the canonical frame.
@@ -59,7 +61,7 @@ with args as (
 )
 insert into nx_hmac_positive_fixtures
 select 'register',key_id,issued_at,event_id,null,
-  encode(extensions.hmac(frame,decode(secret_hex,'hex'),'sha256'),'hex') from framed;
+  encode(extensions.hmac(frame,decode(secret_hex,'hex'),'sha256'),'hex'),valid_from,valid_until from framed;
 
 -- Valid rotation proof. The new key must inherit the old key's exact capabilities.
 with args as (
@@ -85,7 +87,7 @@ with args as (
 )
 insert into nx_hmac_positive_fixtures
 select 'rotate',key_id,issued_at,registration_event_id,retirement_event_id,
-  encode(extensions.hmac(frame,decode(secret_hex,'hex'),'sha256'),'hex') from framed;
+  encode(extensions.hmac(frame,decode(secret_hex,'hex'),'sha256'),'hex'),valid_from,valid_until from framed;
 
 -- Valid revocation proof.
 with args as (
@@ -102,7 +104,7 @@ with args as (
 )
 insert into nx_hmac_positive_fixtures
 select 'revoke',key_id,issued_at,event_id,null,
-  encode(extensions.hmac(frame,decode(secret_hex,'hex'),'sha256'),'hex') from framed;
+  encode(extensions.hmac(frame,decode(secret_hex,'hex'),'sha256'),'hex'),null,null from framed;
 
 grant select on nx_hmac_positive_fixtures to service_role;
 set local role service_role;
@@ -114,8 +116,7 @@ begin
   v_result:=public.register_narmada_x_reviewer_key(
     'nx-hmac-positive-register','nx-hmac-positive-register-key',
     '-----BEGIN PUBLIC KEY-----' || E'\n' || 'ZmFrZQ==' || E'\n' || '-----END PUBLIC KEY-----',
-    false,false, date_trunc('milliseconds',clock_timestamp()-interval '1 minute'),
-    date_trunc('milliseconds',clock_timestamp()+interval '1 day'),
+    false,false,r.valid_from,r.valid_until,
     'nx-hmac-test-actor','nx-hmac-test-actor-key','positive register test',r.event_id,
     r.proof_key_id,r.issued_at,r.proof_mac);
   if v_result->>'status'<>'REGISTERED' then raise exception 'Valid HMAC registration did not succeed: %',v_result; end if;
@@ -125,8 +126,7 @@ begin
   v_result:=public.rotate_narmada_x_reviewer_key(
     'nx-hmac-positive-rotate','nx-hmac-positive-old','nx-hmac-positive-new',
     '-----BEGIN PUBLIC KEY-----' || E'\n' || 'ZmFrZQ==' || E'\n' || '-----END PUBLIC KEY-----',
-    false,date_trunc('milliseconds',clock_timestamp()-interval '1 minute'),
-    date_trunc('milliseconds',clock_timestamp()+interval '1 day'),
+    false,r.valid_from,r.valid_until,
     'nx-hmac-test-actor','nx-hmac-test-actor-key','positive rotate test',
     r.event_id,r.second_event_id,r.proof_key_id,r.issued_at,r.proof_mac);
   if v_result->>'status'<>'ROTATED' then raise exception 'Valid HMAC rotation did not succeed: %',v_result; end if;
