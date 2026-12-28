@@ -85,7 +85,7 @@ const required=[
 ['LGD lookup remains manual and non-automated',read('source-connectors.js').includes('apiFetch:false,apiKeyRequired:false')&&read('source-connectors.js').includes('PUBLIC_MANUAL_LOOKUP_AVAILABLE')],
 ['connector runtime readiness',read('source-connectors.js').includes('runtimePublicFetch')&&read('source-connectors.js').includes('RUNTIME_PUBLIC_FETCH_READY')],
 ['ABPAS runtime fetch',read('source-connectors.js').includes('fetchAbpasLayoutRuntime')&&read('source-connectors.js').includes('PUBLIC_HTML_RUNTIME_FETCH')],
-['runtime ingest endpoint',server.includes('/source-check/:key/ingest')&&server.includes('SOURCE_EVIDENCE_INGEST_REQUESTED')&&server.includes('SOURCE_EVIDENCE_INGEST_SUCCEEDED')&&server.includes('SOURCE_EVIDENCE_INGEST_FAILED')]
+['runtime ingest endpoint',server.includes('/source-check/:key/ingest')&&server.includes("operation:'SOURCE_EVIDENCE_INGEST'")&&read('source-check-lifecycle.js').includes("operation + '_REQUESTED'")&&read('source-check-lifecycle.js').includes("operation + '_SUCCEEDED'")&&read('source-check-lifecycle.js').includes("operation + '_FAILED'")]
 
 ,['public buyer intake endpoint',server.includes("app.post('/api/public/buyer-leads'")]
 ,['buyer lead validation and consent',server.includes("b.consent!==true")&&server.includes("Please enter a valid 10-digit Indian mobile number")]
