@@ -88,7 +88,7 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
     url: 'https://example.supabase.co', serviceRoleKey: 'sb_secret_registration',
     fetchImpl: async (url, options) => {
       registrationCalls.push({ url, options });
-      return { ok: true, status: 200, text: async () => JSON.stringify({ status: 'REGISTERED', event_id: eventId, reviewer_id: 'reviewer-2', key_id: 'key-2' }) };
+      return { ok: true, status: 200, text: async () => JSON.stringify({ status: 'REGISTERED', event_id: eventId, reviewer_id: 'reviewer-2', key_id: 'key-2', can_revoke_keys: false, can_register_keys: true }) };
     }
   });
   const registration = await registrationStore.registerReviewerKey({
