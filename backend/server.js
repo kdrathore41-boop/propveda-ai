@@ -11,6 +11,7 @@ const DATA = path.join(ROOT, 'data');
 const FRONTEND = path.join(ROOT, 'frontend');
 const { listSources, getSource, health: sourceHealth, readiness: sourceReadiness } = require('./source-registry');
 const { connectorStatus, connectorReadiness, runConnector } = require('./source-connectors');
+const { executeAuditedSourceOperation } = require('./source-check-lifecycle');
 const { fetchAbpasPublicDiagnostic } = require('./abpas-public-diagnostic');
 const { fetchAbpasArcgisDataAudit } = require('./abpas-arcgis-data-audit');
 const { searchAbpasArcgisProperties } = require('./abpas-property-search');
@@ -459,38 +460,72 @@ app.get('/api/connectors', (req,res) => res.json({ generatedAt:new Date().toISOS
 app.post('/api/properties/:id/source-check/:key', async (req,res) => {
   const property=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);
   if(!property) return res.status(404).json({error:'Property not found'});
-  const result=await runConnector(req.params.key, property);
-  if(!result.ok) return res.status(404).json(result);
-  audit('SOURCE_CHECK_REQUESTED', property.id, { sourceKey:result.source.key, status:result.connector.status });
-  res.json({ generatedAt:new Date().toISOString(), ...result, principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE' });
+  const sourceKey=String(req.params.key||'').toUpperCase();
+  const correlationId=id('source_check');
+  try {
+    const operation=await executeAuditedSourceOperation({
+      audit, operation:'SOURCE_CHECK', entityId:property.id, sourceKey,
+      transport:'POST', correlationId, execute:()=>runConnector(sourceKey,property)
+    });
+    if(!operation.ok) return res.status(502).json({
+      error:'Source check failed; no verified evidence was issued.',
+      correlationId, result:operation.result||null
+    });
+    res.json({generatedAt:new Date().toISOString(),...operation.result,correlationId,principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE'});
+  } catch(error) {
+    res.status(503).json({error:'Source check could not complete with a durable audit trail.',correlationId});
+  }
 });
 
-// Normalizes external/manual source observations into the existing Evidence Graph schema.
-app.get('/api/properties/:id/source-check/:key', async (req,res) => {const property=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);if(!property)return res.status(404).json({error:'Property not found'});const result=await runConnector(req.params.key,property);if(!result.ok)return res.status(404).json(result);audit('SOURCE_CHECK_REQUESTED',property.id,{sourceKey:result.source.key,status:result.connector.status,transport:'GET'});res.json({generatedAt:new Date().toISOString(),...result,principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE'});});
+// Source retrieval is an operation, not a read. GET and HEAD must never trigger external requests.
+app.head('/api/properties/:id/source-check/:key', (req,res) => {
+  res.setHeader('Allow','POST');
+  res.status(405).end();
+});
+app.get('/api/properties/:id/source-check/:key', (req,res) => {
+  res.setHeader('Allow','POST');
+  res.status(405).json({error:'Use the authenticated POST method to request a source check.'});
+});
 
 app.post('/api/properties/:id/source-check/:key/ingest', async (req,res) => {
   const property=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id);
   if(!property) return res.status(404).json({error:'Property not found'});
   const key=String(req.params.key||'').toUpperCase();
-  const result=await runConnector(key,property);
-  if(!result.ok) return res.status(404).json(result);
-  if(key!=='MP_ABPAS' || !result.connector.runtimePublicFetch?.ok) {
-    return res.status(400).json({error:'Runtime evidence ingest is currently enabled for MP_ABPAS public layout fetch only',result});
+  const correlationId=id('source_ingest');
+  try {
+    const operation=await executeAuditedSourceOperation({
+      audit, operation:'SOURCE_EVIDENCE_INGEST', entityId:property.id,
+      sourceKey:key, transport:'POST', correlationId,
+      execute:async()=>{
+        const result=await runConnector(key,property);
+        if(!result.ok) return {ok:false,statusCode:502,payload:result};
+        if(key!=='MP_ABPAS' || !result.connector.runtimePublicFetch?.ok) {
+          return {ok:false,statusCode:400,payload:{error:'Runtime evidence ingest is currently enabled for MP_ABPAS public layout fetch only',result}};
+        }
+        const runtime=result.connector.runtimePublicFetch;
+        const rows=read('evidence');
+        const added=[];
+        for(const record of (runtime.records||[])){
+          const reference=String(runtime.url||'')+'#'+String(record.sNo||record.layoutName||'');
+          const observation='Published ABPAS layout record: ULB='+String(record.ulb||'')+', Zone='+String(record.zone||'')+', Ward='+String(record.ward||'')+', Colony='+String(record.colonyName||'')+', Layout='+String(record.layoutName||'');
+          const exists=rows.some(x=>x.propertyId===property.id && x.sourceKey===key && x.reference===reference);
+          if(exists) continue;
+          const row={id:id('ev'),propertyId:property.id,dimension:'PLANNING',observation,source:result.source.name,sourceKey:key,reference,observedAt:runtime.observedAt,status:'NOT_CHECKED',confidence:'MEDIUM',verificationMethod:'PUBLIC_HTML_RUNTIME_FETCH',rawEvidenceRef:JSON.stringify(record),notes:'Official public ABPAS layout search observation. Must be reconciled to the exact property/layout before legal or title conclusions.',createdAt:new Date().toISOString()};
+          rows.push(row); added.push(row);
+        }
+        write('evidence',rows);
+        return {ok:true,statusCode:201,payload:{generatedAt:new Date().toISOString(),sourceKey:key,propertyId:property.id,added:added.length,matched:runtime.matched,totalPublishedRows:runtime.totalPublishedRows,evidence:added,principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE'}};
+      },
+      isSuccess:value=>value?.ok===true
+    });
+    if(!operation.ok) {
+      const failure=operation.result||{};
+      return res.status(failure.statusCode||502).json({...failure.payload,correlationId});
+    }
+    res.status(201).json({...operation.result.payload,correlationId});
+  } catch(error) {
+    res.status(503).json({error:'Evidence ingestion could not complete with a durable audit trail. Review stored evidence before retrying.',correlationId});
   }
-  const runtime=result.connector.runtimePublicFetch;
-  const rows=read('evidence');
-  const added=[];
-  for(const record of (runtime.records||[])){
-    const reference=String(runtime.url||'')+'#'+String(record.sNo||record.layoutName||'');
-    const observation='Published ABPAS layout record: ULB='+String(record.ulb||'')+', Zone='+String(record.zone||'')+', Ward='+String(record.ward||'')+', Colony='+String(record.colonyName||'')+', Layout='+String(record.layoutName||'');
-    const exists=rows.some(x=>x.propertyId===property.id && x.sourceKey===key && x.reference===reference);
-    if(exists) continue;
-    const row={id:id('ev'),propertyId:property.id,dimension:'PLANNING',observation,source:result.source.name,sourceKey:key,reference,observedAt:runtime.observedAt,status:'NOT_CHECKED',confidence:'MEDIUM',verificationMethod:'PUBLIC_HTML_RUNTIME_FETCH',rawEvidenceRef:JSON.stringify(record),notes:'Official public ABPAS layout search observation. Must be reconciled to the exact property/layout before legal or title conclusions.',createdAt:new Date().toISOString()};
-    rows.push(row); added.push(row);
-  }
-  write('evidence',rows);
-  audit('SOURCE_EVIDENCE_INGESTED',property.id,{sourceKey:key,transport:'PUBLIC_HTML_RUNTIME_FETCH',added:added.length,matched:runtime.matched,totalPublishedRows:runtime.totalPublishedRows});
-  res.status(201).json({generatedAt:new Date().toISOString(),sourceKey:key,propertyId:property.id,added:added.length,matched:runtime.matched,totalPublishedRows:runtime.totalPublishedRows,evidence:added,principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE'});
 });
 
 app.post('/api/properties/:id/evidence/ingest', (req,res) => {
