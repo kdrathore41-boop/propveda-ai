@@ -36,6 +36,7 @@ create table if not exists public.narmada_x_reviewer_key_events (
   key_id text not null,
   event_type text not null check (event_type in ('KEY_REVOKED')),
   actor_id text not null,
+  actor_key_id text not null,
   reason text not null,
   previous_status text not null,
   new_status text not null,
@@ -65,28 +66,43 @@ create trigger narmada_x_reviewer_key_events_no_mutation
 before update or delete on public.narmada_x_reviewer_key_events
 for each row execute function public.prevent_narmada_x_reviewer_key_event_mutation();
 
+drop function if exists public.revoke_narmada_x_reviewer_key(text, text, text, text, uuid);
+
 create or replace function public.revoke_narmada_x_reviewer_key(
   p_reviewer_id text,
   p_key_id text,
   p_revoked_by text,
+  p_actor_key_id text,
   p_reason text,
   p_event_id uuid
 )
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_key public.narmada_x_reviewer_keys%rowtype;
+  v_actor public.narmada_x_reviewer_keys%rowtype;
   v_now timestamptz := now();
 begin
   if p_reviewer_id is null or length(trim(p_reviewer_id)) = 0
      or p_key_id is null or length(trim(p_key_id)) = 0
      or p_revoked_by is null or length(trim(p_revoked_by)) = 0
+     or p_actor_key_id is null or length(trim(p_actor_key_id)) = 0
      or p_reason is null or length(trim(p_reason)) = 0
      or length(p_reason) > 500 or p_event_id is null then
     raise exception 'Invalid reviewer key revocation request';
+  end if;
+
+  select * into v_actor
+  from public.narmada_x_reviewer_keys
+  where reviewer_id = p_revoked_by and key_id = p_actor_key_id
+  for share;
+
+  if not found or v_actor.status <> 'ACTIVE' or v_actor.can_revoke_keys is not true
+     or v_now < v_actor.valid_from or v_now > v_actor.valid_until then
+    raise exception 'Revocation actor is not currently authorized';
   end if;
 
   select * into v_key
@@ -103,11 +119,11 @@ begin
   where reviewer_id = p_reviewer_id and key_id = p_key_id;
 
   insert into public.narmada_x_reviewer_key_events (
-    event_id, reviewer_id, key_id, event_type, actor_id, reason,
+    event_id, reviewer_id, key_id, event_type, actor_id, actor_key_id, reason,
     previous_status, new_status, created_at
   ) values (
     p_event_id, p_reviewer_id, p_key_id, 'KEY_REVOKED', trim(p_revoked_by),
-    trim(p_reason), 'ACTIVE', 'REVOKED', v_now
+    trim(p_actor_key_id), trim(p_reason), 'ACTIVE', 'REVOKED', v_now
   );
 
   return jsonb_build_object(
@@ -118,5 +134,5 @@ begin
 end;
 $$;
 
-revoke all on function public.revoke_narmada_x_reviewer_key(text, text, text, text, uuid) from public, anon, authenticated;
-grant execute on function public.revoke_narmada_x_reviewer_key(text, text, text, text, uuid) to service_role;
+revoke all on function public.revoke_narmada_x_reviewer_key(text, text, text, text, text, uuid) from public, anon, authenticated;
+grant execute on function public.revoke_narmada_x_reviewer_key(text, text, text, text, text, uuid) to service_role;
