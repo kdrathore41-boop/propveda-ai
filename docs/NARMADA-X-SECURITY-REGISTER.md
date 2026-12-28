@@ -25,7 +25,7 @@ Pull request: #45 (Draft/Open; not merged)
 4. **High — government source authorization and live access remain unverified.** No public API or office access should be assumed. Obtain documented source authority, permitted fields/purpose, credentials/access method, and evidence retention terms before connecting any live source.
 5. **Medium — SQL migrations are not live-tested.** Static checks and application mocks do not prove Supabase Postgres function signatures, role grants, RLS, or transactional rollback.
 6. **Medium — key generation compatibility.** Verify WebCrypto Ed25519 support on the target device/browser and test encrypted backup recovery before relying on the key. Do not send the private key/passphrase to the app or support.
-7. **Medium — PostgreSQL HMAC proof feasibility remains unverified.** Before implementation, confirm the target project's `pgcrypto` installation/schema, private-schema Data API exposure, role grants, canonical byte framing, fixed-length constant-time comparison, and HMAC secret rotation. HMAC will be a server attestation after Ed25519 validation, not database-native Ed25519 verification.
+7. **Medium — PostgreSQL HMAC proof feasibility remains unverified.** Supabase documents that `service_role` may have Vault secret read/delete grants, so Vault is not the default safe location for this HMAC key. Use a separately provisioned private-schema secret store only after checking actual schema/table/function grants. Confirm `pgcrypto` schema/function access, binary-frame parity, fixed-length constant-time comparison, key rotation, and replay handling. HMAC will be a server attestation after Ed25519 validation, not database-native Ed25519 verification.
 
 ## Required before production enablement
 
