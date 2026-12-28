@@ -11,9 +11,10 @@ The first Ed25519 reviewer key is a trust anchor. It is deliberately **not** cre
    - `202612280002_narmada_x_reviewer_key_registration.sql`
    - `202612280003_narmada_x_reviewer_key_rotation.sql`
    - `202612280004_narmada_x_reviewer_key_bootstrap.sql`
-2. Generate an Ed25519 keypair on the reviewer's own trusted device.
-3. Keep the private key under the reviewer's exclusive control. Never paste, upload, email, or store it in GitHub, Render, Supabase, chat, or the application.
-4. Record the public key ID and reviewer ID in the organization's controlled security register.
+2. Download `tools/narmada-x-reviewer-keygen-offline.html` from the repository and open the saved file locally in a modern browser. It has no network requests and uses WebCrypto to generate an Ed25519 keypair.
+3. Choose a strong passphrase. Save the encrypted private-key backup and passphrase separately. The tool displays only the public key; verify the HTML source before use and close the page after backing up.
+4. Keep the private key under the reviewer's exclusive control. Never paste, upload, email, or store it in GitHub, Render, Supabase, chat, or the application.
+5. Record the public key ID and reviewer ID in the organization's controlled security register.
 
 ## One-time SQL operator action
 
