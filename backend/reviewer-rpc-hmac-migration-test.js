@@ -12,6 +12,7 @@ const directCallNegative = fs.readFileSync(path.join(__dirname, '..', 'supabase'
 const negativeCases = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-reviewer-rpc-hmac-negative-cases.sql'), 'utf8');
 
 for (const required of [
+  'extensions.hmac', 'clock_timestamp()',
   'private.narmada_x_rpc_proof_keys', 'private.narmada_x_rpc_proof_uses','Reviewer RPC proof-use records are append-only',
   'p_proof_key_id', 'p_proof_issued_at', 'p_proof_mac',
   'Reviewer RPC proof is outside allowed time window',
@@ -44,44 +45,17 @@ assert(!/narmada_x_rpc_placeholder|YOUR_SECRET|[0-9a-f]{64}/i.test(migration),
 assert(!/grant\s+execute[^;]*private\.narmada_x_verify_rpc_proof/i.test(migration),
   'private proof verifier must not be granted to API roles');
 for (const required of [
+  'postgrest_schema_config_detected', 'vault_not_exposed_to_postgrest',
   'private_not_exposed_to_postgrest', 'service_role_cannot_call_proof_verifier',
+  'service_role_cannot_read_proof_key_registry',
+  'service_role_cannot_mutate_proof_key_registry',
   'exactly_one_register_rpc_overload', 'exactly_one_rotate_rpc_overload',
   'exactly_one_revoke_rpc_overload', 'service_role_cannot_bootstrap_first_reviewer',
   'service_role_cannot_directly_mutate_reviewer_keys',
   'service_role_cannot_directly_mutate_reviewer_events'
 ]) assert(preflight.includes(required), 'preflight missing Vault/API security check: ' + required);
 assert(!/vault\\./i.test(preflight), 'preflight must not assume Vault can protect secrets from service_role');
-assert(migration.includes("secret_hex text not null check (secret_hex ~ '^[0-9a-f]{64}
-
-assert(parity.includes('private.narmada_x_build_rpc_proof_frame'));
-assert.strictEqual((parity.match(/'hmac-key-v1'/g) || []).length, 3, 'SQL helper parity must cover all operations');
-assert(runbook.includes('NARMADA_X_RPC_HMAC_KEYS_JSON'));
-assert(runbook.includes('Rotation'));
-assert(runbook.includes('Do not apply the migration'));
-assert(directCallNegative.includes('set local role service_role'));
-assert.strictEqual((directCallNegative.match(/Invalid reviewer RPC proof frame/g) || []).length, 3,
-  'direct service_role negative test must assert proof-frame rejection for all three RPCs');
-assert.strictEqual((directCallNegative.match(/SECURITY FAILURE:/g) || []).length, 3,
-  'direct service_role negative test must fail if any RPC accepts missing proof');
-for (const scenario of ['wrong_mac', 'altered_argument', 'stale_timestamp', 'future_timestamp', 'replayed_proof_uuid', 'retired_key', 'unknown_key']) {
-  assert(negativeCases.includes("'" + scenario + "'"), 'staging negative SQL must cover ' + scenario);
-}
-assert(negativeCases.includes('set local role service_role'), 'negative SQL must invoke RPC as service_role');
-assert(negativeCases.includes('rollback;'), 'negative SQL must roll back its replay fixture and all test work');
-assert(negativeCases.includes('nx_hmac_negative_baseline'), 'negative SQL must assert no reviewer state/event writes');
-assert(negativeCases.includes("status='RETIRED'"), 'staging negative SQL must temporarily exercise retired proof-key rejection');
-assert(negativeCases.includes("'narmada-x-unknown-test-key'"), 'staging negative SQL must exercise unknown proof-key rejection');
-assert(negativeCases.includes('SECURITY FAILURE: unknown HMAC proof key was accepted'), 'staging negative SQL must actually invoke the unknown-key RPC case');
-assert(negativeCases.includes('PASS: unknown HMAC proof key rejected'), 'staging negative SQL must assert the expected unknown-key rejection');
-assert(negativeCases.includes("status='ACTIVE', retired_at=null"), 'staging negative SQL must restore the key before final assertions');
-assert.strictEqual((negativeCases.match(/^do \$\$/gm) || []).length,
-  (negativeCases.match(/^\$\$;$/gm) || []).length,
-  'staging negative SQL must have balanced PostgreSQL dollar-quoted blocks');
-assert(!/^do \$(?=\s*$)/m.test(negativeCases) && !/^\$;$/m.test(negativeCases),
-  'staging negative SQL must not contain malformed single-dollar delimiters');
-
-console.log('Reviewer RPC HMAC migration security invariants: PASS');
-)"),
+assert(migration.includes("secret_hex text not null check (secret_hex ~ '^[0-9a-f]{64}$')"),
   'proof-key registry must validate and store a 32-byte lowercase hex key');
 assert(!/vault\\.decrypted_secrets|vault_secret_name/i.test(migration),
   'HMAC verifier must not rely on Vault because service_role can read Vault secrets');
