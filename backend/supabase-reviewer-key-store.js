@@ -103,7 +103,7 @@ class SupabaseReviewerKeyStore {
   }
   async revokeReviewerKey({ reviewerId, keyId, revokedBy, actorKeyId, reason, eventId = crypto.randomUUID() } = {}) {
     if (!this.configured) throw new Error('Reviewer key storage is not configured.');
-    const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+    const clean = (value, max, field) => validateCanonicalReviewerText(value, max, field);
     const input = {
       p_reviewer_id: clean(reviewerId, 120, 'reviewerId'),
       p_key_id: clean(keyId, 120, 'keyId'),
