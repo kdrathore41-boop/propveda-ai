@@ -22,9 +22,8 @@ $$;
 
 create temporary table nx_hmac_negative_fixtures on commit drop as
 with active_key as (
-  select k.key_id, d.decrypted_secret
+  select k.key_id, k.secret_hex as proof_secret
   from private.narmada_x_rpc_proof_keys k
-  join vault.decrypted_secrets d on d.name=k.vault_secret_name
   where k.status='ACTIVE' and k.valid_from<=clock_timestamp() and k.valid_until>=clock_timestamp()
 ),
 scenarios(scenario, issued_at, event_id, signed_reason, call_reason) as (
@@ -44,7 +43,7 @@ framed as (
       array['nx-hmac-test-target','nx-hmac-test-target-key','nx-hmac-test-actor',
             'nx-hmac-test-actor-key',s.signed_reason,s.event_id::text]
     ) as proof_frame,
-    a.decrypted_secret
+    a.proof_secret
   from scenarios s cross join active_key a
 )
 select scenario, case when scenario='unknown_key' then 'narmada-x-unknown-test-key' else key_id end as key_id,
