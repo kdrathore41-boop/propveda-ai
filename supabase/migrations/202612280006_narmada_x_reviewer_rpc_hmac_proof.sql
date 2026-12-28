@@ -63,7 +63,7 @@ as $$
 begin
   -- Match the Node proof-frame builder: reject non-NFC text rather than
   -- allowing visually identical Unicode strings to produce distinct frames.
-  if pg_catalog.normalize(p_value, NFC) <> p_value then
+  if pg_catalog.normalize(p_value) <> p_value then
     raise exception 'Reviewer RPC proof fields must be NFC-normalized';
   end if;
   return pg_catalog.int4send(pg_catalog.octet_length(pg_catalog.convert_to(p_value,'UTF8')))
