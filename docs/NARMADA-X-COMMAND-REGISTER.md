@@ -66,3 +66,11 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - No Supabase connection or staging target was identified/authorized, so no SQL was executed. No migration applied, HMAC key provisioned, bootstrap performed, merge, or deployment occurred. Next: confirm CI passes; identify and explicitly scope a disposable staging project; run read-only preflight and parity diagnostics, then the negative cases. Never run this script on production.
 
 - Follow-up CI verification: latest head `e3ab96a131cb50971fd0788a4a2903124856b17a` completed all three workflows successfully (Backend Checks, ABPAS Diagnostics, Backend Smoke Test). This confirms static/application CI only; it does not execute PostgreSQL diagnostics or prove live Vault grants, HMAC verification, or rollback behavior.
+
+
+## 2026-12-28 — CR-A48: retired HMAC proof-key negative case
+
+- Independent review of PR #55 found that the staging harness covered wrong MAC, altered arguments, stale/future timestamps, replay, and direct no-proof calls, but omitted a retired proof-key case despite the runbook requirement.
+- Added a transactional staging-only case that temporarily marks the single active test key RETIRED, invokes the revoke RPC as `service_role`, asserts the exact inactive-key rejection, then restores ACTIVE metadata before final state-count checks. The outer transaction still ends in ROLLBACK. Added static CI guards for scenario presence and key restoration.
+- This is a source/test improvement only. It has not been executed against PostgreSQL; no staging target was identified or authorized. No Vault secret, migration, reviewer record, or production state was changed.
+- Re-run PR #55 CI and keep live staging validation as the next gate.
