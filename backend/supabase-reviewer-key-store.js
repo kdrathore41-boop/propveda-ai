@@ -20,7 +20,7 @@ class SupabaseReviewerKeyStore {
       headers.Authorization = 'Bearer ' + this.serviceRoleKey;
     }
     const fields = [
-      'reviewer_id', 'key_id', 'public_key_pem', 'can_revoke_keys', 'status',
+      'reviewer_id', 'key_id', 'public_key_pem', 'can_revoke_keys', 'can_register_keys', 'status',
       'valid_from', 'valid_until', 'revoked_at', 'revoked_by',
       'revocation_reason', 'retired_at', 'retired_by', 'retirement_reason'
     ].join(',');
@@ -41,6 +41,7 @@ class SupabaseReviewerKeyStore {
       keyId: row.key_id,
       publicKeyPem: row.public_key_pem,
       canRevokeKeys: row.can_revoke_keys === true,
+      canRegisterKeys: row.can_register_keys === true,
       status: row.status,
       enabled: row.status === 'ACTIVE',
       validFrom: row.valid_from,
@@ -54,6 +55,28 @@ class SupabaseReviewerKeyStore {
     }));
   }
 
+  async registerReviewerKey({ reviewerId, keyId, publicKeyPem, canRevokeKeys = false, validFrom, validUntil, registeredBy, actorKeyId, reason, eventId } = {}) {
+    if (!this.configured) throw new Error('Reviewer key storage is not configured.');
+    const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+    const input = {
+      p_reviewer_id: clean(reviewerId, 120), p_key_id: clean(keyId, 120),
+      p_public_key_pem: clean(publicKeyPem, 4096), p_can_revoke_keys: canRevokeKeys === true,
+      p_valid_from: validFrom, p_valid_until: validUntil,
+      p_registered_by: clean(registeredBy, 120), p_actor_key_id: clean(actorKeyId, 120),
+      p_reason: clean(reason, 500), p_event_id: eventId
+    };
+    if (!input.p_reviewer_id || !input.p_key_id || !input.p_public_key_pem || !input.p_valid_from || !input.p_valid_until || !input.p_registered_by || !input.p_actor_key_id || !input.p_reason) throw new Error('Reviewer, public key, validity, registering actor, and reason are required.');
+    if (input.p_public_key_pem.includes('PRIVATE KEY') || !input.p_public_key_pem.startsWith('-----BEGIN PUBLIC KEY-----')) throw new Error('Only a PEM-encoded public key may be registered.');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.p_event_id || '')) throw new Error('A valid UUID event ID is required.');
+    const headers = { apikey: this.serviceRoleKey, 'Content-Type': 'application/json' };
+    if (!this.serviceRoleKey.startsWith('sb_secret_')) headers.Authorization = 'Bearer ' + this.serviceRoleKey;
+    const response = await this.fetchImpl(this.url + '/rest/v1/rpc/register_narmada_x_reviewer_key', { method: 'POST', headers, body: JSON.stringify(input) });
+    const body = await response.text();
+    if (!response.ok) { const error = new Error('Reviewer key registration failed (' + response.status + '): ' + body.slice(0, 400)); error.status = response.status === 409 || response.status === 23505 ? 409 : response.status; throw error; }
+    const result = body ? JSON.parse(body) : null;
+    if (!result || result.status !== 'REGISTERED' || result.event_id !== input.p_event_id) throw new Error('Reviewer key registration was not durably acknowledged.');
+    return result;
+  }
   async revokeReviewerKey({ reviewerId, keyId, revokedBy, actorKeyId, reason, eventId = crypto.randomUUID() } = {}) {
     if (!this.configured) throw new Error('Reviewer key storage is not configured.');
     const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
