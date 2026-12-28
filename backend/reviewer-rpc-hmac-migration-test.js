@@ -48,7 +48,11 @@ for (const required of [
   'private_not_exposed_to_postgrest', 'service_role_cannot_call_proof_verifier',
   'service_role_cannot_read_decrypted_vault_secrets',
   'service_role_cannot_read_vault_secret_metadata',
-  'service_role_cannot_delete_vault_secrets'
+  'service_role_cannot_delete_vault_secrets',
+  'exactly_one_register_rpc_overload', 'exactly_one_rotate_rpc_overload',
+  'exactly_one_revoke_rpc_overload', 'service_role_cannot_bootstrap_first_reviewer',
+  'service_role_cannot_directly_mutate_reviewer_keys',
+  'service_role_cannot_directly_mutate_reviewer_events'
 ]) assert(preflight.includes(required), 'preflight missing Vault/API security check: ' + required);
 assert(!/decrypted_secret\s*,|select\s+\*\s+from\s+vault\.decrypted_secrets/i.test(preflight),
   'preflight must not display Vault secret contents');
