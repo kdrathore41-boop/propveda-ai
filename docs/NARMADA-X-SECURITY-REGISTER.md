@@ -158,3 +158,10 @@ Pull request: #45 (Draft/Open; not merged)
 - CR-A63: Audited the staging negative SQL source. The register/rotate test fixtures expose only proof MAC and arguments to service_role, not the HMAC secret; calls are executed under service_role; tampered reason must be rejected at MAC verification; final assertions compare reviewer keys/events/proof-use counts before explicit rollback. The revoke negative matrix uses one intentional replay fixture and expects exactly baseline+1 before outer rollback.
 - Operations runbook numbering corrected and register/rotate altered-argument test requirement made explicit.
 - Evidence remains limited to repository source and CI. PostgreSQL staging diagnostics remain unexecuted; target owners/grants, SQL/Node live parity, negative-case runtime behavior, and rollback behavior are unverified. No secret provisioned, no migration, no reviewer bootstrap, no merge/deploy.
+
+
+## 2026-12-28 — CR-A64: SQL proof-frame Unicode canonicalization
+
+- Gap: Node proof-frame builder enforces NFC; SQL frame encoder did not. SQL encoder now rejects non-NFC values before UTF-8 length-prefix encoding, preserving canonicalization parity for all framed fields.
+- A first CI attempt correctly failed on a malformed function dollar-quote delimiter introduced during editing; delimiter corrected. Final code commit `1348a6a6067d1eb31e52d00acff5d643a72ce7f8` passed all three workflows. Backend Checks log explicitly confirms canonical frame tests, SQL parity-vector fixtures, and HMAC migration security invariants PASS.
+- CI/static checks do not execute PostgreSQL PL/pgSQL. Live PostgreSQL version/function availability, decomposed-Unicode rejection, SQL/Node parity, and negative diagnostics remain unverified until authorized staging validation. No DB state change, secret provisioning, migration, bootstrap, merge, or deployment.
