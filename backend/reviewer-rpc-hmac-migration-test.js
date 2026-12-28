@@ -23,7 +23,7 @@ for (const required of [
   'grant execute on function public.register_narmada_x_reviewer_key',
   'grant execute on function public.rotate_narmada_x_reviewer_key',
   'grant execute on function public.revoke_narmada_x_reviewer_key',
-  'coalesce(p_can_register_keys,false)', 'pg_catalog.strpos'
+  'coalesce(p_can_register_keys,false)', 'pg_catalog.strpos', 'pg_catalog.normalize(p_value, NFC)', 'must be NFC-normalized'
 ]) assert(migration.toLowerCase().includes(required.toLowerCase()), 'migration missing security invariant: ' + required);
 
 assert.strictEqual((migration.match(/perform private\.narmada_x_verify_rpc_proof\(/g) || []).length, 3,
