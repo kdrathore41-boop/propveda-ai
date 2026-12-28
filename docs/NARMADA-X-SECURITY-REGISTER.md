@@ -136,3 +136,10 @@ Pull request: #45 (Draft/Open; not merged)
 - Added no-write assertions for reviewer keys, lifecycle events, and proof-use ledger. Test fixtures do not select or expose the private HMAC secret to service_role; outer transaction rolls back.
 - CI passed all three workflows on SQL diagnostic commit 9593f83a4b7d61e84896147fcd745fc3baf318f4 and secret-exposure correction 7d10f4b1ccaceedbeddac7e9a29af5ab2294a205. Static guard commit 3e02033e7bc5166720c86740d0899f5186995a33 and its correction 5e48a9992e8c320ac03163c86286666809dd7304 require final CI confirmation.
 - The SQL remains unexecuted. No staging database identified/authorized, no migration applied, no HMAC key provisioned, no bootstrap, merge, or deployment. High risk remains open/unvalidated.
+
+
+## 2026-12-28 — CR-A60: corrected static guard and CI evidence
+
+- The initial static-guard revision failed because its regex was over-escaped. It was corrected to a literal unsafe-projection check. This is a test-harness correction; it does not indicate an HMAC implementation failure.
+- Backend Checks, Backend Smoke Test, and ABPAS Diagnostics all passed on code commit `5e48a9992e8c320ac03163c86286666809dd7304`. Backend Checks log explicitly reports `Reviewer RPC HMAC migration security invariants: PASS`, Node proof-frame tests, PostgreSQL parity-vector fixture tests, and reviewer-key store tests PASS.
+- Register-only commits followed; source code remained unchanged after the tested code commit. This is CI/static evidence only. SQL/Node parity and all staging negative tests remain unexecuted against PostgreSQL. High risk remains open/unvalidated; no migration, key, bootstrap, merge, or deployment.
