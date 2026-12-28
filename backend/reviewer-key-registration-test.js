@@ -31,6 +31,7 @@ const input = {
   validFrom: iso(now - 1000),
   validUntil: iso(now + 86400000),
   canRevokeKeys: false,
+  canRegisterKeys: true,
   reason: 'APPROVED_REVIEWER_ONBOARDING',
   eventId: '123e4567-e89b-42d3-a456-426614174000',
   issuedAt: iso(now)
@@ -47,6 +48,7 @@ assert.strictEqual(verifyReviewerKeyRegistration(signed, [{ ...actor, canRegiste
 assert.strictEqual(verifyReviewerKeyRegistration(signed, [{ ...actor, canRegisterKeys: false }], now), false);
 assert.strictEqual(verifyReviewerKeyRegistration(signed, [{ ...actor, status: 'REVOKED', enabled: false }], now), false);
 assert.strictEqual(verifyReviewerKeyRegistration({ ...signed, keyId: 'tampered' }, [actor], now), false);
+assert.strictEqual(verifyReviewerKeyRegistration({ ...signed, canRegisterKeys: false }, [actor], now), false);
 const staleInput = { ...input, issuedAt: iso(now - 10 * 60 * 1000) };
 assert.strictEqual(verifyReviewerKeyRegistration({ ...staleInput, signature: sign(staleInput) }, [actor], now), false);
 assert.strictEqual(verifyReviewerKeyRegistration({ ...signed, publicKeyPem: 'not-a-key' }, [actor], now), false);
