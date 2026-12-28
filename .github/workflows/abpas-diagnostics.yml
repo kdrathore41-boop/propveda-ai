@@ -7,7 +7,7 @@ on:
   pull_request:
     branches:
       - main
-      - feature/narmada-x-durable-audit
+      - feature/narmada-x-backend-integration
     paths:
       - "backend/**"
       - ".github/workflows/abpas-diagnostics.yml"

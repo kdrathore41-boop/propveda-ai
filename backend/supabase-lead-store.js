@@ -183,14 +183,13 @@ class SupabaseLeadStore {
       details,
       created_at: new Date().toISOString()
     };
-    const inserted = await this.request('narmada_x_audit_events', {
+    await this.request('narmada_x_audit_events', {
       method: 'POST',
-      headers: { Prefer: 'return=representation' },
+      headers: { Prefer: 'return=minimal' },
       body: JSON.stringify(event)
     });
-    if (!Array.isArray(inserted) || inserted.length !== 1 || inserted[0].event_id !== event.event_id) {
-      throw new Error('Narmada X audit event was not durably acknowledged.');
-    }
+    // A successful PostgREST response confirms the insert. Avoid SELECT privileges
+    // and do not request a representation of the audit row.
     return { eventId: event.event_id, createdAt: event.created_at };
   }
 

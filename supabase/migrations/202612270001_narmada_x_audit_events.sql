@@ -11,7 +11,7 @@ create table if not exists public.narmada_x_audit_events (
 alter table public.narmada_x_audit_events enable row level security;
 
 revoke all on table public.narmada_x_audit_events from anon, authenticated;
-grant insert, select on table public.narmada_x_audit_events to service_role;
+grant insert on table public.narmada_x_audit_events to service_role;
 
 create or replace function public.prevent_narmada_x_audit_mutation()
 returns trigger
