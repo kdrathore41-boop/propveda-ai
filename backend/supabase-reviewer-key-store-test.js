@@ -34,6 +34,34 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
     p_revoked_by: 'owner-reviewer-001', p_reason: 'KEY_COMPROMISE', p_event_id: eventId
   });
 
+  const readCalls = [];
+  const registry = new SupabaseReviewerKeyStore({
+    url: 'https://example.supabase.co', serviceRoleKey: 'sb_secret_test',
+    fetchImpl: async (url, options) => {
+      readCalls.push({ url, options });
+      return {
+        ok: true, status: 200,
+        text: async () => JSON.stringify([{
+          reviewer_id: 'reviewer-1', key_id: 'key-1',
+          public_key_pem: 'PUBLIC KEY', status: 'REVOKED',
+          valid_from: '2026-01-01T00:00:00.000Z',
+          valid_until: '2027-01-01T00:00:00.000Z',
+          revoked_at: '2026-12-28T08:00:00.000Z',
+          revoked_by: 'owner-reviewer-001',
+          revocation_reason: 'KEY_COMPROMISE',
+          retired_at: null, retired_by: null, retirement_reason: null
+        }])
+      };
+    }
+  });
+  const keys = await registry.listReviewerKeys();
+  assert.strictEqual(readCalls.length, 1);
+  assert.strictEqual(readCalls[0].options.headers.apikey, 'sb_secret_test');
+  assert.strictEqual(readCalls[0].options.headers.Authorization, undefined);
+  assert.strictEqual(keys[0].status, 'REVOKED');
+  assert.strictEqual(keys[0].enabled, false);
+  assert.strictEqual(keys[0].revokedBy, 'owner-reviewer-001');
+
   const failure = new SupabaseReviewerKeyStore({
     url: 'https://example.supabase.co', serviceRoleKey: 'server-only-secret',
     fetchImpl: async () => ({ ok: false, status: 409, text: async () => 'key is not active' })
