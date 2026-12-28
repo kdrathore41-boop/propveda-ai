@@ -6,6 +6,8 @@ const path = require('path');
 
 const migration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '202612280006_narmada_x_reviewer_rpc_hmac_proof.sql'), 'utf8');
 const preflight = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-rpc-hmac-preflight.sql'), 'utf8');
+const parity = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-rpc-proof-frame-helper-parity.sql'), 'utf8');
+const runbook = fs.readFileSync(path.join(__dirname, '..', 'docs', 'narmada-x-reviewer-rpc-hmac-operations.md'), 'utf8');
 
 for (const required of [
   'vault.decrypted_secrets', 'extensions.hmac', 'clock_timestamp()',
@@ -32,5 +34,11 @@ assert(preflight.includes('private_not_exposed_to_postgrest'));
 assert(preflight.includes('service_role_cannot_call_proof_verifier'));
 assert(!/decrypted_secret\s*,|select\s+\*\s+from\s+vault\.decrypted_secrets/i.test(preflight),
   'preflight must not display Vault secret contents');
+
+assert(parity.includes('private.narmada_x_build_rpc_proof_frame'));
+assert.strictEqual((parity.match(/'hmac-key-v1'/g) || []).length, 3, 'SQL helper parity must cover all operations');
+assert(runbook.includes('NARMADA_X_RPC_HMAC_KEYS_JSON'));
+assert(runbook.includes('Rotation'));
+assert(runbook.includes('Do not apply the migration'));
 
 console.log('Reviewer RPC HMAC migration security invariants: PASS');
