@@ -26,6 +26,11 @@ for (const required of [
 
 assert.strictEqual((migration.match(/perform private\.narmada_x_verify_rpc_proof\(/g) || []).length, 3,
   'all three SECURITY DEFINER RPCs must invoke the database-side proof verifier');
+assert(!/^as \$/m.test(migration) && !/^\$;$/m.test(migration),
+  'migration must not contain malformed single-dollar PL/pgSQL delimiters');
+assert.strictEqual((migration.match(/^as \$\$/gm) || []).length,
+  (migration.match(/^\$\$;$/gm) || []).length,
+  'all PL/pgSQL dollar-quoted function bodies must have balanced delimiters');
 assert(migration.includes('drop function if exists public.register_narmada_x_reviewer_key(text,text,text,boolean,boolean,timestamptz,timestamptz,text,text,text,uuid);'),
   'legacy 11-argument registration overload must be dropped to prevent unsigned service_role bypass');
 assert(migration.includes('drop function if exists public.revoke_narmada_x_reviewer_key(text,text,text,text,text,uuid);'),
