@@ -50,8 +50,8 @@ const registration = {
   p_reason: 'Initial registration', p_event_id: base.p_event_id
 };
 const registered = buildReviewerRpcProofFrame('register', registration);
-const pemWithFinalLf = { ...registration, p_public_key_pem: registration.p_public_key_pem + '\\n' };
-const pemWithFinalCrlf = { ...registration, p_public_key_pem: registration.p_public_key_pem.replace(/\\n/g, '\\r\\n') + '\\r\\n' };
+const pemWithFinalLf = { ...registration, p_public_key_pem: registration.p_public_key_pem + '\n' };
+const pemWithFinalCrlf = { ...registration, p_public_key_pem: registration.p_public_key_pem.replace(/\n/g, '\r\n') + '\r\n' };
 assert.doesNotThrow(() => buildReviewerRpcProofFrame('register', pemWithFinalLf),
   'standard PEM final LF must be preserved and accepted');
 assert.doesNotThrow(() => buildReviewerRpcProofFrame('register', pemWithFinalCrlf),
