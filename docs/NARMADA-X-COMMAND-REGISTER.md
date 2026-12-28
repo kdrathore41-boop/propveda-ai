@@ -129,3 +129,11 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - Added a static CI assertion that requires the declared alias and rejects the stale identifier in commit `b3911b9fa1a09b2bbf02d44e11fa09cd1ca6bfdf`.
 - On code commit `8787cfb326511dd23e6819ddcb8a8a068943ef06`, Backend Checks and Backend Smoke Test passed; ABPAS Diagnostics was still running at the last poll. No workflow run was yet visible for the subsequent static-guard commit `b3911b9fa1a09b2bbf02d44e11fa09cd1ca6bfdf`.
 - PR #55 description corrected to document private-table key storage rather than the removed Vault design. PR remains Draft/Open. No staging SQL, migration, secret provisioning, merge, or deployment occurred.
+
+
+## 2026-12-28 — CR-A55: verify SECURITY DEFINER owners can execute private proof helpers
+
+- Independent source review found a target-database preflight gap: checking wrapper ownership against private registry table ownership did not explicitly prove the wrapper's effective owner can EXECUTE the private frame-builder and HMAC-verifier functions after API-role EXECUTE is revoked.
+- Added read-only preflight field `private_helpers_executable_by_reviewer_wrapper_owner`, checking both private helper EXECUTE privileges for each lifecycle wrapper owner; added a static CI guard. Commits: preflight `26078e0af331da95768bbdd9b4672b43880de3c9`, static guard `165ea8ea9d29633ee4caf2a818f97fb4b2aabbc3`.
+- This is improved runtime observability/fail-closed deployment validation, not evidence the target DB passes. No PostgreSQL database was queried. Fresh CI for the latest code head was not yet visible at register update time.
+- PR #55 remains Draft/Open and unmerged. No migration, key provisioning, staging execution, bootstrap, deployment, or ingestion occurred.
