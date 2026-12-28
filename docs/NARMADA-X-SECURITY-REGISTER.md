@@ -165,3 +165,12 @@ Pull request: #45 (Draft/Open; not merged)
 - Gap: Node proof-frame builder enforces NFC; SQL frame encoder did not. SQL encoder now rejects non-NFC values before UTF-8 length-prefix encoding, preserving canonicalization parity for all framed fields.
 - A first CI attempt correctly failed on a malformed function dollar-quote delimiter introduced during editing; delimiter corrected. Final code commit `1348a6a6067d1eb31e52d00acff5d643a72ce7f8` passed all three workflows. Backend Checks log explicitly confirms canonical frame tests, SQL parity-vector fixtures, and HMAC migration security invariants PASS.
 - CI/static checks do not execute PostgreSQL PL/pgSQL. Live PostgreSQL version/function availability, decomposed-Unicode rejection, SQL/Node parity, and negative diagnostics remain unverified until authorized staging validation. No DB state change, secret provisioning, migration, bootstrap, merge, or deployment.
+
+
+## 2026-12-28 — CR-A65: PostgreSQL proof-frame UTF-8 bounds and timestamp canonicalization
+
+- Source audit found PostgreSQL's canonical frame helper did not independently enforce Node's per-field UTF-8 byte limits or exact operation-specific argument counts. Added per-operation byte-limit arrays for register/rotate/revoke, cardinality checks, and UTF-8 octet-length enforcement before framing.
+- SQL now rejects non-finite proof timestamps, sub-millisecond precision, and timestamps outside the four-digit ISO year range; registration/rotation validity timestamps must also be finite and millisecond-precise. The canonical UTC proof timestamp is required to encode to exactly 24 UTF-8 bytes.
+- Added static migration regression assertions for all three operation schemas, byte bounds, argument counts, and timestamp checks. Source-level change only; PostgreSQL has not executed this migration or proved live Node/SQL parity.
+- Latest source/test commits: migration `5ef453f19b07b99460923bbd1f490305f03e5984`; static test `cf74ac8fc02380efa8bdfd8b82defba7df2f8cf3`. Fresh CI has not yet been observed for these commits.
+- No staging project identified/authorized, no database preflight or SQL diagnostic execution, no HMAC secret provisioning, migration application, reviewer bootstrap, merge, or deployment. High risk remains open/unvalidated.
