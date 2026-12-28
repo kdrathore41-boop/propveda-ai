@@ -107,3 +107,10 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - Updated read-only preflight to assert `service_role` cannot read or mutate the private proof-key registry. Updated disposable-staging negative tests to build test MACs from that registry and updated operations runbook; it now explicitly treats SQL provisioning/query history as sensitive.
 - Residual boundary: private registry storage protects against API `service_role` access only if the private-schema/table grants are verified. Database owner/privileged operator compromise remains out of scope; key material is stored as raw hex in the private database table, not Vault-encrypted. This is not live validation.
 - Latest branch head at this register update: pending fresh CI. No staging target authorized; no key provisioned, migration applied, reviewer bootstrap, merge, or deployment performed.
+
+
+## 2026-12-28 — CR-A52: CI confirmation and HMAC runbook consistency
+
+- Latest PR #55 head before this register entry had all three CI checks completed successfully: two `backend-checks` and one `smoke`. The subsequent runbook-only edit clarifies the single key-provisioning step and changes rotation order to insert the new registry key before switching server instances, retaining the old key through rollout/rollback. CI must be checked again for the final docs head.
+- Independent source review confirmed the HMAC verifier is SECURITY INVOKER, called from SECURITY DEFINER reviewer lifecycle RPCs with pinned empty search paths; private helper EXECUTE is revoked from API roles; proof-use ledger blocks UPDATE/DELETE and uses a unique event UUID for replay prevention; the private key registry denies `service_role` table access in migration grants and preflight checks.
+- No live PostgreSQL execution, privilege proof, SQL/Node parity run, staging negative tests, key provisioning, migration, bootstrap, merge, or deployment. PR #55 remains draft and High risk remains open.
