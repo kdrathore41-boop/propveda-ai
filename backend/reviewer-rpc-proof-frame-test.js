@@ -34,6 +34,9 @@ assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: nu
 assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_event_id: base.p_event_id.toUpperCase() }), /UUID/);
 assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: 'é'.repeat(251) }), /byte limit/);
 assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: 'é' }), /NFC/);
+assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: 'nul\\u0000byte' }), /NUL/);
+assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: String.fromCharCode(0xD800) }), /Unicode scalar/);
+assert.throws(() => buildReviewerRpcProofFrame('revoke', { ...base, p_reason: String.fromCharCode(0xDC00) }), /Unicode scalar/);
 
 const registration = {
   p_proof_key_id: base.p_proof_key_id, p_proof_issued_at: base.p_proof_issued_at,
