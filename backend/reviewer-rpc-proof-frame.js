@@ -32,6 +32,19 @@ const SCHEMAS = Object.freeze({
 
 function encodeLengthPrefixed(value, maxBytes, field) {
   if (typeof value !== 'string' || value.length === 0) throw new Error(field + ' must be a non-empty string');
+  // PostgreSQL text cannot contain NUL and UTF-8 cannot encode unpaired UTF-16 surrogates.
+  // Reject rather than letting Buffer.from silently replace malformed code units.
+  for (let i = 0; i < value.length; i += 1) {
+    const unit = value.charCodeAt(i);
+    if (unit === 0) throw new Error(field + ' must not contain NUL');
+    if (unit >= 0xD800 && unit <= 0xDBFF) {
+      const next = value.charCodeAt(i + 1);
+      if (!(next >= 0xDC00 && next <= 0xDFFF)) throw new Error(field + ' must contain valid Unicode scalar values');
+      i += 1;
+    } else if (unit >= 0xDC00 && unit <= 0xDFFF) {
+      throw new Error(field + ' must contain valid Unicode scalar values');
+    }
+  }
   if (value.normalize('NFC') !== value) throw new Error(field + ' must be NFC-normalized');
   const bytes = Buffer.from(value, 'utf8');
   if (bytes.length > maxBytes) throw new Error(field + ' exceeds its UTF-8 byte limit');
