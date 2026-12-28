@@ -24,12 +24,14 @@ function run() {
     reviewerId: 'synthetic-reviewer',
     keyId: 'synthetic-key-1',
     publicKeyPem,
-    enabled: true,
-    status: 'ACTIVE',
-    validFrom: '2026-01-01T00:00:00.000Z',
-    validUntil: '2027-01-01T00:00:00.000Z'
+    enabled: true
   };
-  const recordPayload = { villageCode: 'TEST-V', officialName: 'Synthetic Village' };
+  const recordPayload = {
+    districtLgdCode: 'TEST-D',
+    tehsilLgdCode: 'TEST-T',
+    villageLgdCode: 'TEST-V',
+    officialName: 'Synthetic Village'
+  };
   const evidence = {
     sourceKey: source.key,
     sourceAuthority: source.authority,
