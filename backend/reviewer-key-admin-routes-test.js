@@ -19,10 +19,11 @@ const { buildReviewerKeyRevocationPayload } = require('./reviewer-key-revocation
   const publicKeyPem = pair.publicKey.export({ type: 'spki', format: 'pem' });
   let revokeCalls = 0;
   let canRevokeKeys = true;
+  let actorStatus = 'ACTIVE';
   const keyStore = {
     listReviewerKeys: async () => [{
       reviewerId: actor.actorReviewerId, keyId: actor.actorKeyId,
-      publicKeyPem, status: 'ACTIVE', enabled: true, canRevokeKeys
+      publicKeyPem, status: actorStatus, enabled: actorStatus === 'ACTIVE', canRevokeKeys
     }],
     revokeReviewerKey: async input => {
       revokeCalls++;
@@ -76,6 +77,13 @@ const { buildReviewerKeyRevocationPayload } = require('./reviewer-key-revocation
     assert.strictEqual(unauthorizedActor.status, 401);
     assert.strictEqual(revokeCalls, 1);
     canRevokeKeys = true;
+    actorStatus = 'REVOKED';
+    const revokedActor = await fetch(base + '/reviewer-keys/target-reviewer/target-key/revoke', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(valid)
+    });
+    assert.strictEqual(revokedActor.status, 401);
+    assert.strictEqual(revokeCalls, 1);
+    actorStatus = 'ACTIVE';
 
     const stalePayload = {
       ...payload,
