@@ -58,11 +58,18 @@ before update or delete on private.narmada_x_rpc_proof_uses
 for each row execute function private.narmada_x_prevent_rpc_proof_use_mutation();
 
 create or replace function private.narmada_x_encode_rpc_field(p_value text)
-returns bytea language sql immutable strict set search_path=''
-as $$
-  select pg_catalog.int4send(pg_catalog.octet_length(pg_catalog.convert_to(p_value,'UTF8')))
+returns bytea language plpgsql immutable strict set search_path=''
+as $
+begin
+  -- Match the Node proof-frame builder: reject non-NFC text rather than
+  -- allowing visually identical Unicode strings to produce distinct frames.
+  if pg_catalog.normalize(p_value, NFC) <> p_value then
+    raise exception 'Reviewer RPC proof fields must be NFC-normalized';
+  end if;
+  return pg_catalog.int4send(pg_catalog.octet_length(pg_catalog.convert_to(p_value,'UTF8')))
          || pg_catalog.convert_to(p_value,'UTF8');
-$$;
+end;
+$;
 revoke all on function private.narmada_x_encode_rpc_field(text) from public, anon, authenticated, service_role;
 
 create or replace function private.narmada_x_build_rpc_proof_frame(
