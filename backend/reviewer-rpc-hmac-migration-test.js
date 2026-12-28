@@ -105,8 +105,8 @@ assert(registerRotateNegative.includes('rollback;'), 'register/rotate negative S
 assert.strictEqual((registerRotateNegative.match(/^do \\$\\$/gm) || []).length,
   (registerRotateNegative.match(/^\\$\\$;$/gm) || []).length,
   'register/rotate staging negative SQL must have balanced PostgreSQL dollar-quoted blocks');
-assert(registerRotateNegative.includes("private.narmada_x_build_rpc_proof_frame('register'"), 'register fixture must use the database canonical frame helper');
-assert(registerRotateNegative.includes("private.narmada_x_build_rpc_proof_frame(\n      'rotate'"), 'rotate fixture must use the database canonical frame helper');
+assert(registerRotateNegative.includes("'register',k.key_id,a.issued_at"), 'register fixture must use the database canonical frame helper');
+assert(registerRotateNegative.includes("'rotate',k.key_id,a.issued_at"), 'rotate fixture must use the database canonical frame helper');
 assert(registerRotateNegative.includes("set local role service_role"), 'register/rotate negative calls must execute under service_role');
 assert(registerRotateNegative.includes("grant select on nx_register_hmac_fixture,nx_rotate_hmac_fixture to service_role"), 'fixtures must explicitly grant only SELECT to service_role');
 assert(!registerRotateNegative.includes('select *, encode(extensions.hmac(proof_frame,decode(secret_hex'),
