@@ -144,3 +144,11 @@ PR #45: Draft/Open, base `main`; no merge or deployment.
 - All three CI workflows completed successfully on code head `165ea8ea9d29633ee4caf2a818f97fb4b2aabbc3`: Backend Checks, ABPAS Diagnostics, and Backend Smoke Test. Backend Checks log explicitly reports `Reviewer RPC HMAC migration security invariants: PASS`, `Reviewer RPC PostgreSQL parity vector tests: PASS`, and reviewer key store tests PASS.
 - The subsequent commits `7f59e2b5f3b0a58959e0d74385a5c6764a335ac4` and `bc5695751da5b49f09ccb7df86b3fe4e96941aad` only update Command/Security Registers; no code changed after the tested code head.
 - These are repository/CI static and Node tests. They do not execute PostgreSQL, prove target database owners/grants, or validate staging negative cases. No migration or key provisioning occurred.
+
+
+## 2026-12-28 — CR-A57: preflight checks service_role EXECUTE on all lifecycle RPCs
+
+- Independent review found the read-only HMAC preflight asserted that service_role can EXECUTE the revoke RPC but did not explicitly assert the same expected permission for register and rotate. Added `service_role_can_call_registration_rpc` and `service_role_can_call_rotation_rpc` alongside the existing revocation check; all three are now required by the static migration test.
+- Preflight change commit: `f8e6f3f8e2c35716520446293f4fb812449ec211`; static guard commit: `eabda22dca5d0ad27f95895ca6ce19b9c032e550`.
+- CI runs were visible for preflight commit `f8e6f3f...` and still in progress at last poll; no run was yet visible for the later static-guard commit. Do not claim the latest head passed CI until checked.
+- Source/preflight coverage only. No database queried, migration applied, HMAC key provisioned, reviewer bootstrap, merge, or deployment.
