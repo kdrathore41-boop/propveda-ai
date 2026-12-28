@@ -1,5 +1,7 @@
 'use strict';
 
+const { validateCanonicalReviewerText } = require('./reviewer-key-text');
+
 const crypto = require('crypto');
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
@@ -26,8 +28,10 @@ function verifyReviewerKeyRotation(input = {}, reviewerKeys = [], now = Date.now
   try {
     const required = ['actorReviewerId', 'actorKeyId', 'reviewerId', 'oldKeyId', 'newKeyId', 'newPublicKeyPem', 'reason', 'validFrom', 'validUntil', 'registrationEventId', 'retirementEventId', 'issuedAt', 'signature'];
     if (required.some(key => typeof input[key] !== 'string' || !input[key].trim())) return false;
-    if (['actorReviewerId', 'actorKeyId', 'reviewerId', 'oldKeyId', 'newKeyId'].some(key => input[key].length > 120)) return false;
-    if (input.oldKeyId === input.newKeyId || input.reason.length > 500 || input.newPublicKeyPem.length > 4096 || input.newPublicKeyPem.includes('PRIVATE KEY')) return false;
+    for (const key of ['actorReviewerId', 'actorKeyId', 'reviewerId', 'oldKeyId', 'newKeyId']) validateCanonicalReviewerText(input[key], 120, key);
+    validateCanonicalReviewerText(input.reason, 500, 'reason');
+    validateCanonicalReviewerText(input.newPublicKeyPem, 4096, 'newPublicKeyPem', { allowEdgeWhitespace: true });
+    if (input.oldKeyId === input.newKeyId || input.newPublicKeyPem.includes('PRIVATE KEY')) return false;
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!uuid.test(input.registrationEventId) || !uuid.test(input.retirementEventId) || input.registrationEventId === input.retirementEventId) return false;
     if (typeof input.canRevokeKeys !== 'boolean') return false;
