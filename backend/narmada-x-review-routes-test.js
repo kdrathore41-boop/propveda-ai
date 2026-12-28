@@ -106,6 +106,7 @@ async function run() {
     assert.strictEqual((await auditFailure.json()).status, 'NOT_ISSUED');
   });
 
+  failAudit = false;
   const invalidConfig = createNarmadaXReviewRouter({
     env: { NARMADA_X_REVIEW_POLICY_VERSION: policyVersion },
     keyStore,
