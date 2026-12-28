@@ -25,7 +25,7 @@ function verifyReviewerKeyRevocation(input = {}, reviewerKeys = [], now = Date.n
     if (required.some(key => typeof input[key] !== 'string' || !input[key].trim())) return false;
     for (const key of ['actorReviewerId', 'actorKeyId', 'targetReviewerId', 'targetKeyId']) validateCanonicalReviewerText(input[key], 120, key);
     validateCanonicalReviewerText(input.reason, 500, 'reason');
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.eventId)) return false;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(input.eventId)) return false;
 
     const issuedAt = Date.parse(input.issuedAt);
     if (!Number.isFinite(issuedAt) || new Date(issuedAt).toISOString() !== input.issuedAt ||
