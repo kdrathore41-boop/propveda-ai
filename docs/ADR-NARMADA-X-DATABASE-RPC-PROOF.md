@@ -70,3 +70,8 @@ The encoder rejects missing values, NUL, malformed Unicode scalar sequences, non
 ## Rollout constraints
 
 Do not apply a migration, provision the HMAC secret, enable reviewer administration, bootstrap a reviewer, merge, or deploy as part of this design record. Implementation must be a separately reviewed change with unit, static SQL, and non-production live database tests. Keep the existing high-severity risk open until those tests and the target-project permission review pass.
+
+
+## Read-only PostgreSQL frame vectors
+
+`supabase/diagnostics/narmada-x-rpc-proof-frame-vectors.sql` contains fixed revoke/register/rotate fixtures and computes each frame with `octet_length(value)`, a four-byte big-endian length prefix, and `convert_to(value, 'UTF8')`. It returns the SQL-produced hex and a `matches` flag against independent expected vectors. The query is a read-only CTE: it creates no objects, reads no secrets, and invokes no reviewer RPC. `backend/reviewer-rpc-proof-frame-sql-test.js` verifies the Node encoder against those vectors and statically guards the SQL's read-only shape. CI validates the Node tests and SQL source only; the query still must be run by an authorized operator against the target Supabase project to establish actual PostgreSQL parity.
