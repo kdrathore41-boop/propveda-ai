@@ -87,3 +87,9 @@ Pull request: #45 (Draft/Open; not merged)
 - CI on commit `617564d431b3a2727c7afa22fdfa1e5369f74d1c` completed successfully: both `backend-checks` jobs and `smoke` succeeded. A subsequent runbook-only edit corrected duplicate provisioning instructions and made rotation safer (new key registry row first; then switch application key; retire old key only after overlap). Re-check CI at the final head.
 - Source review: reviewer RPC wrappers are SECURITY DEFINER with empty search paths; internal proof verifier is SECURITY INVOKER and invoked within the definer context; private helper execution is revoked from API roles; proof-use replay ledger has a unique event UUID and UPDATE/DELETE prevention trigger; migration revokes API-role access to the private key registry.
 - Evidence is source review only. PostgreSQL runtime behavior, function ownership, effective grants, SQL/Node parity, and negative-case rollback remain unvalidated. Keep High risk open. No key provisioned, migration applied, bootstrap, merge, or deployment.
+
+
+## 2026-12-28 — CR-A53: verify SECURITY DEFINER owner and invocation context
+
+- Added preflight assertions for all three public reviewer lifecycle RPCs: SECURITY DEFINER, empty pinned search_path, single shared owner, and owner equality with the private HMAC key and replay registries. Added a check that the proof verifier is SECURITY INVOKER with pinned empty search_path and a non-API owner. CI static guards require these checks to remain present.
+- These are target-database runtime assertions, not evidence that they have passed. PostgreSQL execution, actual effective owner/grants, SQL/Node parity, and negative rollback tests remain pending. High risk remains open; no key provisioning, migration application, bootstrap, merge, or deployment.
