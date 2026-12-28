@@ -66,8 +66,8 @@ function canonicalField(value, type, maxBytes, field) {
       // PEM encoders conventionally append one final LF (or CRLF). Preserve
       // those exact bytes while still rejecting leading whitespace and extra
       // trailing whitespace that would make signed intent ambiguous.
-      const pemBody = canonical.endsWith('\\r\\n') ? canonical.slice(0, -2)
-        : canonical.endsWith('\\n') ? canonical.slice(0, -1) : canonical;
+      const pemBody = canonical.endsWith('\r\n') ? canonical.slice(0, -2)
+        : canonical.endsWith('\n') ? canonical.slice(0, -1) : canonical;
       if (canonical.trimStart() !== canonical || pemBody.trimEnd() !== pemBody) {
         throw new Error(field + ' must not contain leading or extra trailing whitespace');
       }
