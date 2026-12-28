@@ -68,7 +68,7 @@ class SupabaseReviewerKeyStore {
     };
     if (!input.p_reviewer_id || !input.p_key_id || !input.p_public_key_pem || !input.p_valid_from || !input.p_valid_until || !input.p_registered_by || !input.p_actor_key_id || !input.p_reason) throw new Error('Reviewer, public key, validity, registering actor, and reason are required.');
     if (input.p_public_key_pem.includes('PRIVATE KEY') || !input.p_public_key_pem.startsWith('-----BEGIN PUBLIC KEY-----')) throw new Error('Only a PEM-encoded public key may be registered.');
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.p_event_id || '')) throw new Error('A valid UUID event ID is required.');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(input.p_event_id || '')) throw new Error('A valid UUID event ID is required.');
     const headers = { apikey: this.serviceRoleKey, 'Content-Type': 'application/json' };
     if (!this.serviceRoleKey.startsWith('sb_secret_')) headers.Authorization = 'Bearer ' + this.serviceRoleKey;
     const response = await this.fetchImpl(this.url + '/rest/v1/rpc/register_narmada_x_reviewer_key', { method: 'POST', headers, body: JSON.stringify(input) });
@@ -90,7 +90,7 @@ class SupabaseReviewerKeyStore {
     };
     if (!input.p_reviewer_id || !input.p_old_key_id || !input.p_new_key_id || input.p_old_key_id === input.p_new_key_id || !input.p_new_public_key_pem || !input.p_valid_from || !input.p_valid_until || !input.p_rotated_by || !input.p_actor_key_id || !input.p_reason) throw new Error('Reviewer, old/new keys, validity, actor, and reason are required.');
     if (input.p_new_public_key_pem.includes('PRIVATE KEY') || !input.p_new_public_key_pem.startsWith('-----BEGIN PUBLIC KEY-----')) throw new Error('Only a PEM-encoded public key may be rotated in.');
-    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
     if (!uuid.test(input.p_registration_event_id || '') || !uuid.test(input.p_retirement_event_id || '') || input.p_registration_event_id === input.p_retirement_event_id) throw new Error('Two distinct valid UUID event IDs are required.');
     const headers = { apikey: this.serviceRoleKey, 'Content-Type': 'application/json' };
     if (!this.serviceRoleKey.startsWith('sb_secret_')) headers.Authorization = 'Bearer ' + this.serviceRoleKey;
@@ -115,7 +115,7 @@ class SupabaseReviewerKeyStore {
     if (!input.p_reviewer_id || !input.p_key_id || !input.p_revoked_by || !input.p_actor_key_id || !input.p_reason) {
       throw new Error('Reviewer, key, revoking actor, and reason are required.');
     }
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.p_event_id)) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(input.p_event_id)) {
       throw new Error('A valid UUID event ID is required.');
     }
 
