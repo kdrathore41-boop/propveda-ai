@@ -186,5 +186,15 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
     reviewerId: 'reviewer-1', keyId: 'key-1', revokedBy: 'admin', actorKeyId: 'admin-key', reason: 'test', eventId
   }), /proof key is unavailable/);
 
+  const inheritedProofKeyStore = new SupabaseReviewerKeyStore({
+    url: 'https://example.supabase.co', serviceRoleKey: 'server-only-secret',
+    proofKeysJson: '{}', activeProofKeyId: 'toString',
+    fetchImpl: async () => { throw new Error('RPC must not be called for inherited HMAC key properties'); }
+  });
+  await assert.rejects(() => inheritedProofKeyStore.revokeReviewerKey({
+    reviewerId: 'reviewer-1', keyId: 'key-1', revokedBy: 'admin',
+    actorKeyId: 'admin-key', reason: 'test', eventId
+  }), /proof key is unavailable/);
+
   console.log('Supabase reviewer key store tests: PASS');
 })().catch(error => { console.error(error); process.exit(1); });
