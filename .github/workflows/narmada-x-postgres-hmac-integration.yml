@@ -41,13 +41,13 @@ jobs:
       - name: Create isolated Supabase-compatible API roles
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
-          do $
+          do $roles$
           begin
             if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
             if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
             if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
           end
-          $;
+          $roles$;
           SQL
       - name: Apply reviewer lifecycle migrations to disposable database only
         run: |
@@ -66,15 +66,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-reviewer-rpc-hmac-postgres.integration.sql
       - name: Run SQL and Node proof-frame parity query
         run: |
-          psql -At -v ON_ERROR_STOP=1 -f supabase/diagnostics/narmada-x-rpc-proof-frame-helper-parity.sql | tee /tmp/frame-parity.log
-          test "$(grep -c '^t
-      - name: Reject direct unsigned service-role RPC calls
-        run: psql -v ON_ERROR_STOP=1 -f supabase/diagnostics/narmada-x-reviewer-rpc-hmac-direct-call-negative.sql
-      - name: Reject altered register and rotate arguments without writes
-        run: psql -v ON_ERROR_STOP=1 -f supabase/diagnostics/narmada-x-reviewer-rpc-hmac-register-rotate-negative.sql
-      - name: Reject invalid, stale, future, replayed, retired and unknown proofs
-        run: psql -v ON_ERROR_STOP=1 -f supabase/diagnostics/narmada-x-reviewer-rpc-hmac-negative-cases.sql
- /tmp/frame-parity.log)" -eq 3
+          psql -At -F '|' -v ON_ERROR_STOP=1 -f supabase/diagnostics/narmada-x-rpc-proof-frame-helper-parity.sql | tee /tmp/frame-parity.log
+          test "$(awk -F'|' '$4 == "t" { n++ } END { print n+0 }' /tmp/frame-parity.log)" -eq 3
       - name: Reject direct unsigned service-role RPC calls
         run: psql -v ON_ERROR_STOP=1 -f supabase/diagnostics/narmada-x-reviewer-rpc-hmac-direct-call-negative.sql
       - name: Reject altered register and rotate arguments without writes
