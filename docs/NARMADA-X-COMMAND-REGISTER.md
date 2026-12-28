@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-28  
 Active integration branch: `security/narmada-x-reviewer-rpc-hmac-proof-ci`  
-PR #55: Draft/Open, unmerged; documentation HEAD `b402a55c0462a55ceb3ebe27e0958c4930be9ef2`; underlying code HEAD `541a47607b36c3acd7e68268e5832c12ced0d955`; no deployment.
+PR #55: Draft/Open, unmerged; underlying code HEAD `541a47607b36c3acd7e68268e5832c12ced0d955`; no deployment.
 
 ## Completed in this workstream
 
