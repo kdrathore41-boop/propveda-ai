@@ -29,7 +29,7 @@ function verifyReviewerKeyRegistration(input = {}, reviewerKeys = [], now = Date
     if (required.some(key => typeof input[key] !== 'string' || !input[key].trim())) return false;
     for (const key of ['actorReviewerId', 'actorKeyId', 'reviewerId', 'keyId']) validateCanonicalReviewerText(input[key], 120, key);
     validateCanonicalReviewerText(input.reason, 500, 'reason');
-    validateCanonicalReviewerText(input.publicKeyPem, 4096, 'publicKeyPem', { allowEdgeWhitespace: true });
+    validateCanonicalReviewerText(input.publicKeyPem, 4096, 'publicKeyPem', { allowPemTrailingNewline: true });
     if (input.publicKeyPem.includes('PRIVATE KEY')) return false;
     if (typeof input.canRevokeKeys !== 'boolean' || typeof input.canRegisterKeys !== 'boolean') return false;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(input.eventId)) return false;
