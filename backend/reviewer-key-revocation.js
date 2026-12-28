@@ -1,5 +1,7 @@
 'use strict';
 
+const { validateCanonicalReviewerText } = require('./reviewer-key-text');
+
 const crypto = require('crypto');
 
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
@@ -21,9 +23,8 @@ function verifyReviewerKeyRevocation(input = {}, reviewerKeys = [], now = Date.n
   try {
     const required = ['actorReviewerId', 'actorKeyId', 'targetReviewerId', 'targetKeyId', 'reason', 'eventId', 'issuedAt', 'signature'];
     if (required.some(key => typeof input[key] !== 'string' || !input[key].trim())) return false;
-    if (input.reason.length > 500 || input.actorReviewerId.length > 120 ||
-        input.actorKeyId.length > 120 || input.targetReviewerId.length > 120 ||
-        input.targetKeyId.length > 120) return false;
+    for (const key of ['actorReviewerId', 'actorKeyId', 'targetReviewerId', 'targetKeyId']) validateCanonicalReviewerText(input[key], 120, key);
+    validateCanonicalReviewerText(input.reason, 500, 'reason');
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.eventId)) return false;
 
     const issuedAt = Date.parse(input.issuedAt);
