@@ -161,6 +161,9 @@ $$;
 revoke all on function public.revoke_narmada_x_reviewer_key(text,text,text,text,text,uuid,text,timestamptz,text) from public,anon,authenticated;
 grant execute on function public.revoke_narmada_x_reviewer_key(text,text,text,text,text,uuid,text,timestamptz,text) to service_role;
 
+-- Remove both historical registration overloads, including the 11-argument
+-- capability-delegation RPC introduced by migration 004. Leaving it callable
+-- would permit service_role registration without the database HMAC proof.
 drop function if exists public.register_narmada_x_reviewer_key(text,text,text,boolean,timestamptz,timestamptz,text,text,text,uuid);
 drop function if exists public.register_narmada_x_reviewer_key(text,text,text,boolean,boolean,timestamptz,timestamptz,text,text,text,uuid);
 create or replace function public.register_narmada_x_reviewer_key(
