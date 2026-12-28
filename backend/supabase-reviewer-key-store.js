@@ -13,6 +13,46 @@ class SupabaseReviewerKeyStore {
     return Boolean(this.url && this.serviceRoleKey && typeof this.fetchImpl === 'function');
   }
 
+  async listReviewerKeys() {
+    if (!this.configured) throw new Error('Reviewer key storage is not configured.');
+    const headers = { apikey: this.serviceRoleKey };
+    if (!this.serviceRoleKey.startsWith('sb_secret_')) {
+      headers.Authorization = 'Bearer ' + this.serviceRoleKey;
+    }
+    const fields = [
+      'reviewer_id', 'key_id', 'public_key_pem', 'status',
+      'valid_from', 'valid_until', 'revoked_at', 'revoked_by',
+      'revocation_reason', 'retired_at', 'retired_by', 'retirement_reason'
+    ].join(',');
+    const response = await this.fetchImpl(
+      this.url + '/rest/v1/narmada_x_reviewer_keys?select=' + fields + '&order=reviewer_id.asc,key_id.asc',
+      { method: 'GET', headers }
+    );
+    const body = await response.text();
+    if (!response.ok) {
+      const error = new Error('Reviewer key lookup failed (' + response.status + '): ' + body.slice(0, 400));
+      error.status = response.status;
+      throw error;
+    }
+    const rows = body ? JSON.parse(body) : [];
+    if (!Array.isArray(rows)) throw new Error('Reviewer key lookup returned an invalid response.');
+    return rows.map(row => ({
+      reviewerId: row.reviewer_id,
+      keyId: row.key_id,
+      publicKeyPem: row.public_key_pem,
+      status: row.status,
+      enabled: row.status === 'ACTIVE',
+      validFrom: row.valid_from,
+      validUntil: row.valid_until,
+      revokedAt: row.revoked_at,
+      revokedBy: row.revoked_by,
+      revocationReason: row.revocation_reason,
+      retiredAt: row.retired_at,
+      retiredBy: row.retired_by,
+      retirementReason: row.retirement_reason
+    }));
+  }
+
   async revokeReviewerKey({ reviewerId, keyId, revokedBy, reason, eventId = crypto.randomUUID() } = {}) {
     if (!this.configured) throw new Error('Reviewer key storage is not configured.');
     const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
