@@ -52,6 +52,8 @@ assert.strictEqual(verifyReviewerKeyRegistration({ ...signed, canRegisterKeys: f
 const staleInput = { ...input, issuedAt: iso(now - 10 * 60 * 1000) };
 assert.strictEqual(verifyReviewerKeyRegistration({ ...staleInput, signature: sign(staleInput) }, [actor], now), false);
 assert.strictEqual(verifyReviewerKeyRegistration({ ...signed, publicKeyPem: 'not-a-key' }, [actor], now), false);
+const paddedPem = { ...input, publicKeyPem: ' ' + input.publicKeyPem };
+assert.strictEqual(verifyReviewerKeyRegistration({ ...paddedPem, signature: sign(paddedPem) }, [actor], now), false);
 const privatePair = crypto.generateKeyPairSync('ed25519');
 const privatePem = privatePair.privateKey.export({ type: 'pkcs8', format: 'pem' });
 assert.strictEqual(verifyReviewerKeyRegistration({ ...signed, publicKeyPem: privatePem }, [actor], now), false);
