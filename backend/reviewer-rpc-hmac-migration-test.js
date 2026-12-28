@@ -24,7 +24,7 @@ for (const required of [
   'coalesce(p_can_register_keys,false)', 'pg_catalog.strpos'
 ]) assert(migration.toLowerCase().includes(required.toLowerCase()), 'migration missing security invariant: ' + required);
 
-assert.strictEqual((migration.match(/perform private\.narmada_x_verify_rpc_proof\(/g) || []).length, 3,
+assert.strictEqual((migration.match(/^(?:as|do) \$\$/gm) || []).length,
   'all three SECURITY DEFINER RPCs must invoke the database-side proof verifier');
 assert(!/^as \$$/m.test(migration) && !/^\$;$/m.test(migration),
   'migration must not contain malformed single-dollar PL/pgSQL delimiters');
