@@ -30,6 +30,7 @@ function createReviewerKeyAdminRouter({ keyStore } = {}) {
         reviewerId,
         keyId,
         revokedBy: body.actorReviewerId,
+        actorKeyId: body.actorKeyId,
         reason: body.reason,
         eventId: body.eventId
       });
