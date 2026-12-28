@@ -66,7 +66,7 @@ function canonicalField(value, type, maxBytes, field) {
       if (!UUID_V4.test(value)) throw new Error(field + ' must be a canonical lowercase UUID v4');
     } else if (type === 'timestamp') {
       const date = new Date(value);
-      if (!TIMESTAMP.test(value) || !Number.isFinite(date.getTime()) || date.toISOString() !== value) {
+      if (!TIMESTAMP.test(value) || value.slice(0, 4) === '0000' || !Number.isFinite(date.getTime()) || date.toISOString() !== value) {
         throw new Error(field + ' must be canonical UTC ISO-8601 with millisecond precision');
       }
     }
