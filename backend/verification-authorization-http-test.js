@@ -198,7 +198,7 @@ async function main() {
         item.result + ' must persist as the verification case result.');
     }
 
-    console.log('CB-01 HTTP regression tests: 10/10 PASS');
+    console.log('CB-01 HTTP regression scenarios: 5/5 PASS');
   } finally {
     if (child && child.exitCode === null) {
       child.kill('SIGTERM');
