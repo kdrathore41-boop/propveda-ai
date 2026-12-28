@@ -93,8 +93,38 @@ function validateProductionReviewConfig({
     if (reviewerKeys.has(identity)) errors.push('DUPLICATE_REVIEWER_KEY:' + identity);
     reviewerKeys.add(identity);
 
-    if (reviewer.enabled !== true) continue;
-    activeReviewers++;
+    const validIso = value => typeof value === 'string' &&
+      Number.isFinite(Date.parse(value)) && new Date(Date.parse(value)).toISOString() === value;
+    if (!['ACTIVE', 'REVOKED', 'RETIRED'].includes(reviewer.status)) {
+      errors.push('REVIEWER_KEY_STATUS_INVALID:' + identity);
+      continue;
+    }
+    if (!validIso(reviewer.validFrom) || !validIso(reviewer.validUntil) ||
+        Date.parse(reviewer.validFrom) >= Date.parse(reviewer.validUntil)) {
+      errors.push('REVIEWER_KEY_VALIDITY_WINDOW_INVALID:' + identity);
+      continue;
+    }
+    if (reviewer.status === 'ACTIVE') {
+      if (reviewer.enabled !== true || reviewer.revokedAt || reviewer.revokedBy || reviewer.revocationReason) {
+        errors.push('ACTIVE_REVIEWER_KEY_STATE_INVALID:' + identity);
+        continue;
+      }
+      activeReviewers++;
+    } else if (reviewer.enabled === true) {
+      errors.push('INACTIVE_REVIEWER_KEY_MUST_BE_DISABLED:' + identity);
+      continue;
+    } else if (reviewer.status === 'REVOKED') {
+      if (!validIso(reviewer.revokedAt) || !String(reviewer.revokedBy || '').trim() ||
+          !String(reviewer.revocationReason || '').trim() ||
+          Date.parse(reviewer.revokedAt) < Date.parse(reviewer.validFrom)) {
+        errors.push('REVIEWER_KEY_REVOCATION_METADATA_REQUIRED:' + identity);
+        continue;
+      }
+    } else if (!validIso(reviewer.retiredAt) || !String(reviewer.retiredBy || '').trim() ||
+        !String(reviewer.retirementReason || '').trim()) {
+      errors.push('REVIEWER_KEY_RETIREMENT_METADATA_REQUIRED:' + identity);
+      continue;
+    }
 
     if (typeof reviewer.publicKeyPem !== 'string' ||
         !reviewer.publicKeyPem.includes('-----BEGIN PUBLIC KEY-----') ||
