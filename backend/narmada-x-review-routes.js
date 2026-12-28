@@ -76,7 +76,16 @@ function createNarmadaXReviewRouter({ env = process.env, appendAudit } = {}) {
         districtLgdCode: mapping?.districtLgdCode || null,
         tehsilLgdCode: mapping?.tehsilLgdCode || null,
         villageLgdCode: mapping?.villageLgdCode || null,
-        policyVersion: configured.configured ? configured.validation.policyVersion : null
+        policyVersion: configured.configured ? configured.validation.policyVersion : null,
+        reviewer: result.status === 'VERIFIED' && result.mapping?.evidence?.reviewAttestation
+          ? {
+              reviewerId: String(result.mapping.evidence.reviewAttestation.reviewerId).slice(0, 120),
+              keyId: String(result.mapping.evidence.reviewAttestation.keyId).slice(0, 120),
+              algorithm: 'Ed25519',
+              reviewedAt: result.mapping.evidence.reviewAttestation.reviewedAt,
+              evidenceFingerprint: result.mapping.evidence.recordFingerprint || null
+            }
+          : null
       });
     } catch (_) {
       return res.status(503).json({

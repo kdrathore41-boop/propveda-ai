@@ -42,6 +42,7 @@ async function run() {
     assert.strictEqual(result.status, 'CANDIDATE');
     assert.strictEqual(result.mapping, null);
     assert.strictEqual(auditEvents.length, 1);
+    assert.strictEqual(auditEvents[0][2].reviewer, null);
   });
 
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
@@ -113,6 +114,15 @@ async function run() {
     assert.strictEqual(response.status, 200);
     assert.strictEqual(result.status, 'VERIFIED');
     assert.deepStrictEqual(result.mapping, mapping);
+    const verifiedAudit = auditEvents[auditEvents.length - 1];
+    assert.strictEqual(verifiedAudit[0], 'NARMADA_X_VILLAGE_IDENTITY_RESOLUTION');
+    assert.deepStrictEqual(verifiedAudit[2].reviewer, {
+      reviewerId: 'synthetic-reviewer',
+      keyId: 'synthetic-key-1',
+      algorithm: 'Ed25519',
+      reviewedAt: attestation.reviewedAt,
+      evidenceFingerprint: evidence.recordFingerprint
+    });
 
     const tamperedEvidence = { ...evidence, sourceReference: 'TAMPERED' };
     const tamperedResponse = await fetch(base + '/village-identity/resolve', {
@@ -123,6 +133,10 @@ async function run() {
     const tampered = await tamperedResponse.json();
     assert.strictEqual(tampered.status, 'CANDIDATE');
     assert.strictEqual(tampered.mapping, null);
+    const tamperedAudit = auditEvents[auditEvents.length - 1];
+    assert.strictEqual(tamperedAudit[0], 'NARMADA_X_VILLAGE_IDENTITY_RESOLUTION');
+    assert.strictEqual(tamperedAudit[2].status, 'CANDIDATE');
+    assert.strictEqual(tamperedAudit[2].reviewer, null);
   });
 
   const noAudit = createNarmadaXReviewRouter({ env });
