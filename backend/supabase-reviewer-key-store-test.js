@@ -108,5 +108,19 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
     registeredBy: 'owner-reviewer-001', actorKeyId: 'security-key-001', reason: 'ONBOARDING', eventId
   }), /Only a PEM-encoded public key/);
 
+  const rotationCalls = [];
+  const rotationStore = new SupabaseReviewerKeyStore({
+    url: 'https://example.supabase.co', serviceRoleKey: 'sb_secret_rotation',
+    fetchImpl: async (url, options) => { rotationCalls.push({ url, options }); return { ok: true, status: 200, text: async () => JSON.stringify({ status: 'ROTATED', registration_event_id: '123e4567-e89b-42d3-a456-426614174001', retirement_event_id: '123e4567-e89b-42d3-a456-426614174002' }) }; }
+  });
+  const rotation = await rotationStore.rotateReviewerKey({ reviewerId: 'reviewer-2', oldKeyId: 'old-key', newKeyId: 'new-key', newPublicKeyPem: '-----BEGIN PUBLIC KEY-----\\nABC\\n-----END PUBLIC KEY-----', validFrom: '2026-12-28T00:00:00.000Z', validUntil: '2027-12-28T00:00:00.000Z', rotatedBy: 'registrar', actorKeyId: 'registrar-key', reason: 'SCHEDULED_ROTATION', registrationEventId: '123e4567-e89b-42d3-a456-426614174001', retirementEventId: '123e4567-e89b-42d3-a456-426614174002' });
+  assert.strictEqual(rotation.status, 'ROTATED');
+  assert.strictEqual(rotationCalls.length, 1);
+  assert(rotationCalls[0].url.endsWith('/rest/v1/rpc/rotate_narmada_x_reviewer_key'));
+  const rotationBody = JSON.parse(rotationCalls[0].options.body);
+  assert.strictEqual(rotationBody.p_old_key_id, 'old-key');
+  assert.strictEqual(rotationBody.p_new_key_id, 'new-key');
+  assert.notStrictEqual(rotationBody.p_registration_event_id, rotationBody.p_retirement_event_id);
+
   console.log('Supabase reviewer key store tests: PASS');
 })().catch(error => { console.error(error); process.exit(1); });
