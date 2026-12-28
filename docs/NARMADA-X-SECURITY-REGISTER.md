@@ -143,3 +143,10 @@ Pull request: #45 (Draft/Open; not merged)
 - The initial static-guard revision failed because its regex was over-escaped. It was corrected to a literal unsafe-projection check. This is a test-harness correction; it does not indicate an HMAC implementation failure.
 - Backend Checks, Backend Smoke Test, and ABPAS Diagnostics all passed on code commit `5e48a9992e8c320ac03163c86286666809dd7304`. Backend Checks log explicitly reports `Reviewer RPC HMAC migration security invariants: PASS`, Node proof-frame tests, PostgreSQL parity-vector fixture tests, and reviewer-key store tests PASS.
 - Register-only commits followed; source code remained unchanged after the tested code commit. This is CI/static evidence only. SQL/Node parity and all staging negative tests remain unexecuted against PostgreSQL. High risk remains open/unvalidated; no migration, key, bootstrap, merge, or deployment.
+
+
+## 2026-12-28 — CR-A61: register/rotate test harness guard CI
+
+- Added static guards for SQL canonical-frame helper usage, service_role execution, fixture SELECT grants, and balanced dollar-quoted blocks. An initial guard assertion was too strict about line formatting and caused CI failure; it was corrected to match the actual SQL source structure.
+- All three CI workflows passed on corrected code commit `e17fad3204f62ab7f4e25b8c3c8b647de1ccd9bc`. Backend Checks logs confirm canonical proof-frame tests, PostgreSQL parity-vector fixtures, and HMAC migration security invariants PASS.
+- These are repository tests only. Register/rotate SQL negative diagnostics remain unexecuted on staging PostgreSQL. No database state was changed; no secret provisioned, no bootstrap, merge, or deployment. High-risk live validation remains open.
