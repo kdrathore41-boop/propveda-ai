@@ -58,12 +58,12 @@ jobs:
           set -euo pipefail
           createdb narmada_x_missing_owner_ci
           PGDATABASE=narmada_x_missing_owner_ci psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612280005_narmada_x_audit_events.sql
-          if PGDATABASE=narmada_x_missing_owner_ci psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612290007_narmada_x_audit_events_hardening.sql; then
+          if PGDATABASE=narmada_x_missing_owner_ci psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612290007_narmada_x_audit_events_hardening.sql >/tmp/nx-missing-owner.log 2>&1; then
             echo "Expected migration 007 to fail when nx_audit_owner is missing"
             exit 1
-          else
-            echo "PASS: migration 007 fails closed when nx_audit_owner is missing"
           fi
+          grep -F "Required role nx_audit_owner is missing" /tmp/nx-missing-owner.log
+          echo "PASS: migration 007 fails closed when nx_audit_owner is missing"
           dropdb narmada_x_missing_owner_ci
 
       - name: Verify audit hardening migration rejects an unsafe owner role
@@ -72,15 +72,15 @@ jobs:
           createuser --login --no-superuser --no-createdb --no-createrole --no-replication --no-bypassrls --no-inherit nx_audit_owner
           createdb narmada_x_unsafe_owner_ci
           PGDATABASE=narmada_x_unsafe_owner_ci psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612280005_narmada_x_audit_events.sql
-          if PGDATABASE=narmada_x_unsafe_owner_ci psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612290007_narmada_x_audit_events_hardening.sql; then
+          if PGDATABASE=narmada_x_unsafe_owner_ci psql -v ON_ERROR_STOP=1 -f supabase/migrations/202612290007_narmada_x_audit_events_hardening.sql >/tmp/nx-unsafe-owner.log 2>&1; then
             echo "Expected migration 007 to reject a LOGIN-capable owner"
             exit 1
-          else
-            echo "PASS: migration 007 rejects an unsafe LOGIN-capable owner"
           fi
+          grep -F "nx_audit_owner must be NOLOGIN" /tmp/nx-unsafe-owner.log
+          echo "PASS: migration 007 rejects an unsafe LOGIN-capable owner"
           dropdb narmada_x_unsafe_owner_ci
-          alteruser nx_audit_owner --no-login --no-inherit --no-createdb --no-createrole --no-replication --no-bypassrls
-          createuser --no-login --no-superuser --no-createdb --no-createrole --no-replication --no-bypassrls --no-inherit nx_audit_mutation_test
+          psql -v ON_ERROR_STOP=1 -c "ALTER ROLE nx_audit_owner NOLOGIN NOINHERIT NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+          createuser --no-login --no-superuser --no-createdb --no-createrole --no-replication --bypassrls --no-inherit nx_audit_mutation_test
 
       - name: Apply migrations 001 through 007 to disposable database only
         run: |
