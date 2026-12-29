@@ -231,7 +231,7 @@ begin
   end if;
   raise notice 'PASS: propagated event-trigger failure aborts DDL and leaves no table';
 end;
-$;
+$$;
 
 -- Isolate the next failure case from the injected-failure trigger above.
 -- Its GUC is transaction-local, so disable it before the independent NULL-lookup test.
