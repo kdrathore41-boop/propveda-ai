@@ -31,7 +31,7 @@ const input = {
   validFrom: iso(now - 1000),
   validUntil: iso(now + 86400000),
   canRevokeKeys: false,
-  canRegisterKeys: true,
+  canRegisterKeys: false,
   reason: 'APPROVED_REVIEWER_ONBOARDING',
   eventId: '123e4567-e89b-42d3-a456-426614174000',
   issuedAt: iso(now)
@@ -44,6 +44,12 @@ const sign = value => crypto.sign(
 const signed = { ...input, signature: sign(input) };
 
 assert.strictEqual(verifyReviewerKeyRegistration(signed, [actor], now), true);
+const revokeGrant = { ...input, canRevokeKeys: true };
+assert.strictEqual(verifyReviewerKeyRegistration({ ...revokeGrant, signature: sign(revokeGrant) }, [actor], now), false);
+const revokeCapableActor = { ...actor, canRevokeKeys: true };
+assert.strictEqual(verifyReviewerKeyRegistration({ ...revokeGrant, signature: sign(revokeGrant) }, [revokeCapableActor], now), true);
+const registrarGrant = { ...input, canRegisterKeys: true };
+assert.strictEqual(verifyReviewerKeyRegistration({ ...registrarGrant, signature: sign(registrarGrant) }, [{ ...actor, canRevokeKeys: true }], now), false);
 assert.strictEqual(verifyReviewerKeyRegistration(signed, [{ ...actor, canRegisterKeys: false }], now), false);
 assert.strictEqual(verifyReviewerKeyRegistration(signed, [{ ...actor, canRegisterKeys: false }], now), false);
 assert.strictEqual(verifyReviewerKeyRegistration(signed, [{ ...actor, status: 'REVOKED', enabled: false }], now), false);
