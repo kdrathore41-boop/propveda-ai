@@ -53,21 +53,6 @@ jobs:
           end
           $roles$;
           SQL
-      - name: Apply reviewer lifecycle migrations to disposable database only
-        run: |
-          set -euo pipefail
-          for migration in \
-            supabase/migrations/202612280001_narmada_x_reviewer_key_lifecycle.sql \
-            supabase/migrations/202612280002_narmada_x_reviewer_key_registration.sql \
-            supabase/migrations/202612280003_narmada_x_reviewer_key_rotation.sql \
-            supabase/migrations/202612280004_narmada_x_reviewer_key_bootstrap.sql \
-            supabase/migrations/202612280005_narmada_x_audit_events.sql \
-            supabase/migrations/202612280006_narmada_x_reviewer_rpc_hmac_proof.sql \
-            supabase/migrations/202612290007_narmada_x_audit_events_hardening.sql
-          do
-            echo "Applying disposable CI migration: $migration"
-            psql -v ON_ERROR_STOP=1 -f "$migration"
-          done
       - name: Verify audit hardening migration fails closed without a dedicated owner
         run: |
           set -euo pipefail
@@ -95,6 +80,21 @@ jobs:
           dropdb narmada_x_unsafe_owner_ci
           psql -v ON_ERROR_STOP=1 -c "ALTER ROLE nx_audit_owner NOLOGIN NOINHERIT NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
           createuser --no-login --no-superuser --no-createdb --no-createrole --no-replication --bypassrls --no-inherit nx_audit_mutation_test
+      - name: Apply reviewer lifecycle migrations to disposable database only
+        run: |
+          set -euo pipefail
+          for migration in \
+            supabase/migrations/202612280001_narmada_x_reviewer_key_lifecycle.sql \
+            supabase/migrations/202612280002_narmada_x_reviewer_key_registration.sql \
+            supabase/migrations/202612280003_narmada_x_reviewer_key_rotation.sql \
+            supabase/migrations/202612280004_narmada_x_reviewer_key_bootstrap.sql \
+            supabase/migrations/202612280005_narmada_x_audit_events.sql \
+            supabase/migrations/202612280006_narmada_x_reviewer_rpc_hmac_proof.sql \
+            supabase/migrations/202612290007_narmada_x_audit_events_hardening.sql
+          do
+            echo "Applying disposable CI migration: $migration"
+            psql -v ON_ERROR_STOP=1 -f "$migration"
+          done
       - name: Verify audit owner, insert-only API boundary, and RLS
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-audit-events.integration.sql
       - name: Verify audit validation and append-only failure paths
