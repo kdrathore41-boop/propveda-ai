@@ -143,7 +143,7 @@ begin
   begin
     perform public.register_narmada_x_reviewer_key(
       'nx-owner-negative-register','nx-owner-negative-register-key',
-      E'-----BEGIN PUBLIC KEY-----\\nZmFrZQ==\\n-----END PUBLIC KEY-----',
+      E'-----BEGIN PUBLIC KEY-----\nZmFrZQ==\n-----END PUBLIC KEY-----',
       false,false,v_valid_from,v_valid_until,
       'nx-hmac-test-actor','nx-hmac-test-actor-key','owner security test',
       '123e4567-e89b-42d3-a456-426614174511',
@@ -160,7 +160,7 @@ begin
   begin
     perform public.rotate_narmada_x_reviewer_key(
       'nx-hmac-test-target','nx-hmac-test-target-key','nx-owner-negative-rotate-key',
-      E'-----BEGIN PUBLIC KEY-----\\nZmFrZQ==\\n-----END PUBLIC KEY-----',
+      E'-----BEGIN PUBLIC KEY-----\nZmFrZQ==\n-----END PUBLIC KEY-----',
       false,v_valid_from,v_valid_until,
       'nx-hmac-test-actor','nx-hmac-test-actor-key','owner security test',
       '123e4567-e89b-42d3-a456-426614174512',
