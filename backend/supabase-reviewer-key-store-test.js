@@ -118,12 +118,12 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
     url: 'https://example.supabase.co', ...proofConfig, serviceRoleKey: 'sb_secret_registration',
     fetchImpl: async (url, options) => {
       registrationCalls.push({ url, options });
-      return { ok: true, status: 200, text: async () => JSON.stringify({ status: 'REGISTERED', event_id: eventId, reviewer_id: 'reviewer-2', key_id: 'key-2', can_revoke_keys: false, can_register_keys: true }) };
+      return { ok: true, status: 200, text: async () => JSON.stringify({ status: 'REGISTERED', event_id: eventId, reviewer_id: 'reviewer-2', key_id: 'key-2', can_revoke_keys: false, can_register_keys: false }) };
     }
   });
   const registration = await registrationStore.registerReviewerKey({
     reviewerId: 'reviewer-2', keyId: 'key-2', publicKeyPem: publicPemWithFinalNewline,
-    canRevokeKeys: false, canRegisterKeys: true, validFrom: '2026-12-28T00:00:00.000Z', validUntil: '2027-12-28T00:00:00.000Z',
+    canRevokeKeys: false, canRegisterKeys: false, validFrom: '2026-12-28T00:00:00.000Z', validUntil: '2027-12-28T00:00:00.000Z',
     registeredBy: 'owner-reviewer-001', actorKeyId: 'security-key-001', reason: 'ONBOARDING', eventId
   });
   assert.strictEqual(registration.status, 'REGISTERED');
@@ -132,12 +132,18 @@ const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
   assert.strictEqual(registrationCalls[0].options.headers.Authorization, undefined);
   assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_registered_by, 'owner-reviewer-001');
   assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_can_revoke_keys, false);
-  assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_can_register_keys, true);
+  assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_can_register_keys, false);
   const registrationBody = JSON.parse(registrationCalls[0].options.body);
   assert.strictEqual(registrationBody.p_proof_key_id, 'hmac-key-v1');
   assert.strictEqual(registrationBody.p_proof_mac,
     crypto.createHmac('sha256', Buffer.from(proofSecret, 'hex'))
       .update(buildReviewerRpcProofFrame('register', registrationBody)).digest('hex'));
+  await assert.rejects(() => registrationStore.registerReviewerKey({
+    reviewerId: 'reviewer-3', keyId: 'key-3', publicKeyPem: publicPemWithFinalNewline,
+    canRevokeKeys: false, canRegisterKeys: true, validFrom: '2026-12-28T00:00:00.000Z', validUntil: '2027-12-28T00:00:00.000Z',
+    registeredBy: 'owner-reviewer-001', actorKeyId: 'security-key-001', reason: 'ONBOARDING', eventId: '123e4567-e89b-42d3-a456-426614174006'
+  }), /only be granted by the database operator/);
+  assert.strictEqual(registrationCalls.length, 1, 'owner-only registrar grants must not reach PostgREST');
   assert.strictEqual(JSON.parse(registrationCalls[0].options.body).p_public_key_pem, publicPemWithFinalNewline,
     'the PEM bytes must not be silently trimmed or rewritten');
   await assert.rejects(() => registrationStore.registerReviewerKey({
