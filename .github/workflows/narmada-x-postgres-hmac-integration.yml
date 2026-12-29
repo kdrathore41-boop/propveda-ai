@@ -74,3 +74,5 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/diagnostics/narmada-x-reviewer-rpc-hmac-register-rotate-negative.sql
       - name: Reject invalid, stale, future, replayed, retired and unknown proofs
         run: psql -v ON_ERROR_STOP=1 -f supabase/diagnostics/narmada-x-reviewer-rpc-hmac-negative-cases.sql
+      - name: Verify non-superuser definer ownership and private proof boundaries
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-reviewer-rpc-hmac-owner-security.integration.sql
