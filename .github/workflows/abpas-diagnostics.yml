@@ -4,10 +4,13 @@ on:
   push:
     branches:
       - fix/abpas-empty-fetch-diagnostics
+      - integration/narmada-x-owner-only-plus-audit
   pull_request:
     branches:
       - main
       - feature/village-identity-registry
+      - security/narmada-x-reviewer-rpc-hmac-proof-ci
+      - test/narmada-x-postgres-hmac-integration
     paths:
       - "backend/**"
       - ".github/workflows/abpas-diagnostics.yml"

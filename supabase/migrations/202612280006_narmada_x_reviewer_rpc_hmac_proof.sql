@@ -226,6 +226,14 @@ begin
  select * into v_actor from public.narmada_x_reviewer_keys where reviewer_id=p_registered_by and key_id=p_actor_key_id for share;
  if not found or v_actor.status<>'ACTIVE' or v_actor.can_register_keys is not true or v_now<v_actor.valid_from or v_now>v_actor.valid_until
  then raise exception 'Registration actor is not currently authorized'; end if;
+ -- A registrar may delegate revocation only if they already hold that capability.
+ if coalesce(p_can_revoke_keys,false) and v_actor.can_revoke_keys is not true then
+  raise exception 'Registration actor cannot delegate revocation capability';
+ end if;
+ -- Registrar capability is reserved for the database operator, never the reviewer API.
+ if coalesce(p_can_register_keys,false) then
+  raise exception 'Registrar capability can only be granted by the database operator';
+ end if;
  insert into public.narmada_x_reviewer_keys(reviewer_id,key_id,public_key_pem,can_revoke_keys,can_register_keys,status,valid_from,valid_until,created_at)
  values(pg_catalog.btrim(p_reviewer_id),pg_catalog.btrim(p_key_id),p_public_key_pem,coalesce(p_can_revoke_keys,false),
   coalesce(p_can_register_keys,false),'ACTIVE',p_valid_from,p_valid_until,v_now);
@@ -299,3 +307,59 @@ end;
 $$;
 revoke all on function public.rotate_narmada_x_reviewer_key(text,text,text,text,boolean,timestamptz,timestamptz,text,text,text,uuid,uuid,text,timestamptz,text) from public,anon,authenticated;
 grant execute on function public.rotate_narmada_x_reviewer_key(text,text,text,text,boolean,timestamptz,timestamptz,text,text,text,uuid,uuid,text,timestamptz,text) to service_role;
+
+
+-- Extend the immutable reviewer lifecycle event vocabulary for operator-only
+-- capability changes. Ordinary service_role registration cannot use this path.
+alter table public.narmada_x_reviewer_key_events
+  drop constraint if exists narmada_x_reviewer_key_events_event_type_check;
+alter table public.narmada_x_reviewer_key_events
+  add constraint narmada_x_reviewer_key_events_event_type_check
+  check (event_type in ('KEY_REVOKED','KEY_REGISTERED','KEY_RETIRED','KEY_BOOTSTRAPPED','KEY_CAPABILITIES_CHANGED'));
+
+-- Owner-only elevation/demotion. SECURITY INVOKER is intentional: only the
+-- postgres SQL operator role receives EXECUTE; PostgREST/service_role cannot call it.
+create or replace function public.operator_set_narmada_x_reviewer_capabilities(
+ p_reviewer_id text,p_key_id text,p_can_revoke_keys boolean,p_can_register_keys boolean,
+ p_reason text,p_event_id uuid
+) returns jsonb language plpgsql security invoker set search_path=''
+as $$
+declare v_key public.narmada_x_reviewer_keys%rowtype; v_now timestamptz:=pg_catalog.clock_timestamp();
+begin
+ if current_user <> 'postgres' then
+  raise exception 'Reviewer capability changes require the database operator';
+ end if;
+ if p_reviewer_id is null or pg_catalog.length(pg_catalog.btrim(p_reviewer_id))=0
+    or pg_catalog.length(p_reviewer_id)>120 or p_key_id is null
+    or pg_catalog.length(pg_catalog.btrim(p_key_id))=0 or pg_catalog.length(p_key_id)>120
+    or p_can_revoke_keys is null or p_can_register_keys is null
+    or p_reason is null or pg_catalog.length(pg_catalog.btrim(p_reason))=0
+    or pg_catalog.length(p_reason)>300 or p_event_id is null
+    or p_event_id::text !~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+ then raise exception 'Invalid reviewer capability change request'; end if;
+ select * into v_key from public.narmada_x_reviewer_keys
+  where reviewer_id=p_reviewer_id and key_id=p_key_id for update;
+ if not found or v_key.status<>'ACTIVE' or v_now<v_key.valid_from or v_now>v_key.valid_until
+ then raise exception 'Target reviewer key is not currently active'; end if;
+ if v_key.can_revoke_keys is not distinct from p_can_revoke_keys
+    and v_key.can_register_keys is not distinct from p_can_register_keys
+ then raise exception 'Reviewer capabilities are unchanged'; end if;
+ update public.narmada_x_reviewer_keys
+  set can_revoke_keys=p_can_revoke_keys,can_register_keys=p_can_register_keys
+  where reviewer_id=p_reviewer_id and key_id=p_key_id;
+ insert into public.narmada_x_reviewer_key_events(
+  event_id,reviewer_id,key_id,event_type,actor_id,actor_key_id,reason,previous_status,new_status,created_at
+ ) values (
+  p_event_id,p_reviewer_id,p_key_id,'KEY_CAPABILITIES_CHANGED','DATABASE_OPERATOR','POSTGRES_SQL_EDITOR',
+  pg_catalog.format('operator=%s; can_revoke_keys:%s->%s; can_register_keys:%s->%s; reason=%s',
+   current_user,v_key.can_revoke_keys,p_can_revoke_keys,v_key.can_register_keys,p_can_register_keys,pg_catalog.btrim(p_reason)),
+  'ACTIVE','ACTIVE',v_now
+ );
+ return pg_catalog.jsonb_build_object('status','UPDATED','reviewer_id',p_reviewer_id,'key_id',p_key_id,
+  'can_revoke_keys',p_can_revoke_keys,'can_register_keys',p_can_register_keys,'event_id',p_event_id);
+end;
+$$;
+revoke all on function public.operator_set_narmada_x_reviewer_capabilities(text,text,boolean,boolean,text,uuid)
+ from public,anon,authenticated,service_role;
+grant execute on function public.operator_set_narmada_x_reviewer_capabilities(text,text,boolean,boolean,text,uuid)
+ to postgres;
