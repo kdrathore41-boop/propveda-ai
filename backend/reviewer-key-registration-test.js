@@ -54,7 +54,7 @@ assert.strictEqual(verifyReviewerKeyRegistration(signed, [{ ...actor, canRegiste
 assert.strictEqual(verifyReviewerKeyRegistration(signed, [{ ...actor, canRegisterKeys: false }], now), false);
 assert.strictEqual(verifyReviewerKeyRegistration(signed, [{ ...actor, status: 'REVOKED', enabled: false }], now), false);
 assert.strictEqual(verifyReviewerKeyRegistration({ ...signed, keyId: 'tampered' }, [actor], now), false);
-assert.strictEqual(verifyReviewerKeyRegistration({ ...signed, canRegisterKeys: false }, [actor], now), false);
+assert.strictEqual(verifyReviewerKeyRegistration({ ...signed, canRegisterKeys: true }, [actor], now), false);
 const staleInput = { ...input, issuedAt: iso(now - 10 * 60 * 1000) };
 assert.strictEqual(verifyReviewerKeyRegistration({ ...staleInput, signature: sign(staleInput) }, [actor], now), false);
 assert.strictEqual(verifyReviewerKeyRegistration({ ...signed, publicKeyPem: 'not-a-key' }, [actor], now), false);
