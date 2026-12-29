@@ -1,8 +1,8 @@
 # Narmada X Command Register
 
-Last updated: 2026-12-28  
-Active integration branch: `security/narmada-x-reviewer-rpc-hmac-proof-ci`  
-PR #55: Draft/Open, unmerged; underlying code HEAD `541a47607b36c3acd7e68268e5832c12ced0d955`; no deployment.
+Last updated: 2026-12-29  
+HMAC base branch / PR #55: `security/narmada-x-reviewer-rpc-hmac-proof-ci` (Draft/Open/Unmerged; HEAD `0f0dbd22785153132082bd3311bf6c1ee94ad898`)  
+Owner-only capability follow-up / PR #61: `fix/narmada-x-owner-only-registrar-grants` (Draft/Open/Unmerged; latest HEAD `6db9f6a21be3bbcf6d6c1452d0ad665869adceed`; CI-tested code commit `fa0136dacc690683209346b9ae0d6f445cbb0457`). No merge or deployment.
 
 ## Completed in this workstream
 
@@ -254,3 +254,16 @@ PR #55: Draft/Open, unmerged; underlying code HEAD `541a47607b36c3acd7e68268e583
 - **Remaining finite gate:** disposable staging project identification and explicit authorization; read-only preflight; approved staging migration execution; Node/SQL parity; HMAC positive/negative tests; role/grant isolation; append-only audit and rollback validation. No staging target is currently verified/authorized.
 - No live database operation, HMAC key provisioning, reviewer bootstrap, merge, or deployment was performed in this documentation update.
 - This snapshot supersedes earlier statements in this file that describe HMAC as design-only or list only migrations `001–004`; those entries remain as historical chronology.
+
+
+## 2026-12-29 — Owner-only reviewer capability boundary
+
+- Owner policy decision: `canRegisterKeys=true` is not delegable by a registrar; only the database owner/operator may grant or remove it.
+- Follow-up branch `fix/narmada-x-owner-only-registrar-grants` created from PR #55 head `0f0dbd22785153132082bd3311bf6c1ee94ad898`.
+- Added Node verifier guard, API-store fail-closed guard, PostgreSQL HMAC-RPC authorization checks, and an operator-only SECURITY INVOKER capability-change function with immutable lifecycle event.
+- Added API/store/migration static regression coverage and read-only preflight for postgres-only EXECUTE.
+- Tests/CI are pending. No migration applied, no database write, no secret provisioned, no merge, and no deployment. PR #55 remains Draft/Open/Unmerged.
+
+
+- CI evidence for follow-up head `fa0136dacc690683209346b9ae0d6f445cbb0457`: Backend Checks run 373, Backend Smoke Test run 647, and ABPAS Diagnostics run 364 all completed successfully. The first CI attempt found a stale capability-tamper assertion; it was corrected, and the full rerun passed.
+- Remaining gates: migration 006 is unapplied; live PostgreSQL grants/function ownership, SQL-operator identity, transactional event behavior, and staging direct-RPC negative tests are still pending. No merge, deployment, HMAC secret provisioning, reviewer bootstrap, or database write.
