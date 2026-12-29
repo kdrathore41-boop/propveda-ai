@@ -1,8 +1,8 @@
 # Narmada X Security Register
 
-Last reviewed: 2026-12-28  
-Current review branch: `security/narmada-x-reviewer-rpc-hmac-proof-ci`  
-Current pull request: #55 (Draft/Open; not merged; underlying code HEAD `541a47607b36c3acd7e68268e5832c12ced0d955`)
+Last reviewed: 2026-12-29  
+HMAC base branch / PR #55: `security/narmada-x-reviewer-rpc-hmac-proof-ci` (Draft/Open/Unmerged; HEAD `0f0dbd22785153132082bd3311bf6c1ee94ad898`)  
+Owner-only capability follow-up / PR #61: `fix/narmada-x-owner-only-registrar-grants` (Draft/Open/Unmerged; latest HEAD `6db9f6a21be3bbcf6d6c1452d0ad665869adceed`; CI-tested code commit `fa0136dacc690683209346b9ae0d6f445cbb0457`)
 
 ## Reviewer identity and key lifecycle
 
@@ -218,3 +218,13 @@ Current pull request: #55 (Draft/Open; not merged; underlying code HEAD `541a476
 - **Migration inventory in this PR branch:** `202612280001` through `202612280006`, in sequence. PR #48's duplicate audit-table migration `202612270001_narmada_x_audit_events.sql` is not part of the selected sequence and must not be applied alongside PR #52 migration `005`.
 - **Next gate:** identify and explicitly authorize a disposable non-production Supabase project; run read-only preflight first; then, under separate explicit approval, apply and validate the ordered staging migrations, SQL/Node parity, privilege isolation, positive/negative HMAC cases, append-only audit, and rollback behavior. Production remains out of scope.
 - **Actions not performed:** no staging or production SQL execution, migration, HMAC secret provisioning, reviewer bootstrap, PR merge, or deployment.
+
+
+## 2026-12-29 — Owner-only reviewer capability boundary (follow-up branch)
+
+- Policy confirmed by project owner: registrar authority (`canRegisterKeys=true`) is reserved to the owner/operator and cannot be delegated by an ordinary registrar.
+- Follow-up branch: `fix/narmada-x-owner-only-registrar-grants`, based on PR #55 head `0f0dbd22785153132082bd3311bf6c1ee94ad898`. This is a separate, unmerged follow-up change; PR #55 remains Draft/Open/Unmerged.
+- Node verifier rejects all API attempts to grant `canRegisterKeys=true`; it permits `canRevokeKeys=true` only when the active actor already has that capability. The Supabase store fails closed before making a registration RPC when registrar capability is requested.
+- Migration 006 registration RPC independently enforces both boundaries after HMAC proof verification. A SECURITY INVOKER operator function grants/demotes capabilities only to the `postgres` SQL operator role, records `KEY_CAPABILITIES_CHANGED` in the same transaction, and is revoked from PUBLIC/anon/authenticated/service_role.
+- The read-only HMAC preflight now checks that the operator function is executable by postgres and not by API roles. Static regression assertions were added for verifier, route, store, migration, and preflight behavior.
+- **Validation status:** CI passed all three workflows on follow-up commit `fa0136dacc690683209346b9ae0d6f445cbb0457`: Backend Checks run 373, Backend Smoke Test run 647, and ABPAS Diagnostics run 364. The smoke suite executed the Node verifier, API route, Supabase store, and migration static assertions. The first CI attempt exposed a stale test assertion (the target capability was no longer tampered); that assertion was corrected and the rerun passed. Migration 006 remains unapplied; live grants, operator identity, SQL transaction behavior, and staging PostgreSQL negative tests remain unverified. No merge, deployment, secret provisioning, bootstrap, or database write has occurred.
