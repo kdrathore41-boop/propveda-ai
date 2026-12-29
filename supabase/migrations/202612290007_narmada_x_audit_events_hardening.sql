@@ -3,6 +3,8 @@
 -- This migration must run as a role authorized to transfer object ownership.
 -- Never run this migration against a shared/production database as a test.
 
+begin;
+
 do $preflight$
 declare
   v_owner oid;
@@ -96,3 +98,5 @@ grant insert on table public.narmada_x_audit_events to service_role;
 
 revoke all on function public.prevent_narmada_x_audit_mutation() from public, anon, authenticated, service_role;
 revoke create on schema public from nx_audit_owner;
+
+commit;
