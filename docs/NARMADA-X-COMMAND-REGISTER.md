@@ -263,3 +263,7 @@ PR #55: Draft/Open, unmerged; underlying code HEAD `541a47607b36c3acd7e68268e583
 - Added Node verifier guard, API-store fail-closed guard, PostgreSQL HMAC-RPC authorization checks, and an operator-only SECURITY INVOKER capability-change function with immutable lifecycle event.
 - Added API/store/migration static regression coverage and read-only preflight for postgres-only EXECUTE.
 - Tests/CI are pending. No migration applied, no database write, no secret provisioned, no merge, and no deployment. PR #55 remains Draft/Open/Unmerged.
+
+
+- CI evidence for follow-up head `fa0136dacc690683209346b9ae0d6f445cbb0457`: Backend Checks run 373, Backend Smoke Test run 647, and ABPAS Diagnostics run 364 all completed successfully. The first CI attempt found a stale capability-tamper assertion; it was corrected, and the full rerun passed.
+- Remaining gates: migration 006 is unapplied; live PostgreSQL grants/function ownership, SQL-operator identity, transactional event behavior, and staging direct-RPC negative tests are still pending. No merge, deployment, HMAC secret provisioning, reviewer bootstrap, or database write.
