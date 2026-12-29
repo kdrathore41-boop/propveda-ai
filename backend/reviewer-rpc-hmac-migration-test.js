@@ -123,8 +123,13 @@ assert(registerRotateNegative.includes('register rejects altered signed argument
 assert(registerRotateNegative.includes('rotate rejects altered signed argument'), 'staging SQL must verify rotate argument binding');
 assert(registerRotateNegative.includes('altered register/rotate calls made no persistent reviewer or proof-use writes'), 'register/rotate negative SQL must assert rollback invariants');
 assert(registerRotateNegative.includes('rollback;'), 'register/rotate negative SQL must roll back all test work');
-assert.strictEqual((registerRotateNegative.match(/^do \\$\\$/gm) || []).length,
-  (registerRotateNegative.match(/^\\$\\$;$/gm) || []).length,
+const registerRotateDoBlocks =
+  (registerRotateNegative.match(/^do \\$\\$/gm) || []).length;
+const registerRotateClosers =
+  (registerRotateNegative.match(/^\\$\\$;$/gm) || []).length;
+assert(registerRotateDoBlocks > 0,
+  'register/rotate staging negative SQL must contain DO blocks');
+assert.strictEqual(registerRotateDoBlocks, registerRotateClosers,
   'register/rotate staging negative SQL must have balanced PostgreSQL dollar-quoted blocks');
 assert(registerRotateNegative.includes("'register',k.key_id,a.issued_at"), 'register fixture must use the database canonical frame helper');
 assert(registerRotateNegative.includes("'rotate',k.key_id,a.issued_at"), 'rotate fixture must use the database canonical frame helper');
