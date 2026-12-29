@@ -4,7 +4,6 @@
 -- fail-closed contract expected of a hardened implementation.
 -- Run only in the ephemeral GitHub Actions database; never against production.
 
-\\set ON_ERROR_STOP on
 begin;
 
 grant usage on schema public to anon, authenticated;
