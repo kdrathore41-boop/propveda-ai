@@ -242,7 +242,7 @@ returns event_trigger
 language plpgsql
 security definer
 set search_path = pg_catalog
-as $
+as $$
 declare
   cmd record;
   tbl name;
@@ -276,7 +276,7 @@ begin
     end if;
   end loop;
 end;
-$;
+$$;
 
 create event trigger nx_test_missing_object
 on ddl_command_end
@@ -284,7 +284,7 @@ when tag in ('CREATE TABLE')
 execute function public.nx_test_rls_missing_object_fail_closed();
 
 set local nx.test_force_missing_object = 'on';
-do $
+do $$
 declare
   v_aborted boolean := false;
 begin
@@ -298,15 +298,15 @@ begin
     raise exception 'FAIL: missing relation lookup did not abort CREATE TABLE';
   end if;
 end;
-$;
+$$;
 
-do $
+do $$
 begin
   if to_regclass('public.nx_missing_object_probe') is not null then
     raise exception 'FAIL: table persisted after missing relation lookup failure';
   end if;
   raise notice 'PASS: NULL relation lookup propagates and aborts DDL';
 end;
-$;
+$$;
 
 rollback;
