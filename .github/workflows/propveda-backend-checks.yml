@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - feature/village-identity-registry
+      - security/narmada-x-reviewer-rpc-hmac-proof-ci
     paths:
       - "backend/**"
       - ".github/workflows/propveda-backend-checks.yml"
