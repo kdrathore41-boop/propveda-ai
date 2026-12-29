@@ -1,6 +1,6 @@
 # Narmada X Command Register
 
-Last updated: 2026-12-28  
+Last updated: 2026-12-29  
 Active integration branch: `security/narmada-x-reviewer-rpc-hmac-proof-ci`  
 PR #55: Draft/Open, unmerged; underlying code HEAD `541a47607b36c3acd7e68268e5832c12ced0d955`; no deployment.
 
@@ -254,3 +254,12 @@ PR #55: Draft/Open, unmerged; underlying code HEAD `541a47607b36c3acd7e68268e583
 - **Remaining finite gate:** disposable staging project identification and explicit authorization; read-only preflight; approved staging migration execution; Node/SQL parity; HMAC positive/negative tests; role/grant isolation; append-only audit and rollback validation. No staging target is currently verified/authorized.
 - No live database operation, HMAC key provisioning, reviewer bootstrap, merge, or deployment was performed in this documentation update.
 - This snapshot supersedes earlier statements in this file that describe HMAC as design-only or list only migrations `001–004`; those entries remain as historical chronology.
+
+
+## 2026-12-29 — Owner-only reviewer capability boundary
+
+- Owner policy decision: `canRegisterKeys=true` is not delegable by a registrar; only the database owner/operator may grant or remove it.
+- Follow-up branch `fix/narmada-x-owner-only-registrar-grants` created from PR #55 head `0f0dbd22785153132082bd3311bf6c1ee94ad898`.
+- Added Node verifier guard, API-store fail-closed guard, PostgreSQL HMAC-RPC authorization checks, and an operator-only SECURITY INVOKER capability-change function with immutable lifecycle event.
+- Added API/store/migration static regression coverage and read-only preflight for postgres-only EXECUTE.
+- Tests/CI are pending. No migration applied, no database write, no secret provisioned, no merge, and no deployment. PR #55 remains Draft/Open/Unmerged.
