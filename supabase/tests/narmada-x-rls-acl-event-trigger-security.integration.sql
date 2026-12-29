@@ -233,4 +233,80 @@ begin
 end;
 $$;
 
+
+-- Exercise the null-object lookup failure explicitly. The GUC makes the
+-- catalog lookup miss while retaining the real event-trigger command path.
+-- A hardened implementation must raise, causing the CREATE TABLE to roll back.
+create or replace function public.nx_test_rls_missing_object_fail_closed()
+returns event_trigger
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $
+declare
+  cmd record;
+  tbl name;
+  lookup_oid oid;
+begin
+  for cmd in
+    select *
+    from pg_event_trigger_ddl_commands()
+    where command_tag = 'CREATE TABLE'
+      and object_type in ('table', 'partitioned table')
+  loop
+    if cmd.schema_name = 'public' then
+      lookup_oid := cmd.objid;
+      if current_setting('nx.test_force_missing_object', true) = 'on' then
+        lookup_oid := 0;
+      end if;
+
+      select c.relname into tbl
+      from pg_catalog.pg_class c
+      where c.oid = lookup_oid;
+
+      if tbl is null then
+        raise exception 'RLS event trigger could not resolve relation for %', cmd.object_identity;
+      end if;
+
+      execute format(
+        'alter table if exists %I.%I enable row level security',
+        cmd.schema_name,
+        tbl
+      );
+    end if;
+  end loop;
+end;
+$;
+
+create event trigger nx_test_missing_object
+on ddl_command_end
+when tag in ('CREATE TABLE')
+execute function public.nx_test_rls_missing_object_fail_closed();
+
+set local nx.test_force_missing_object = 'on';
+do $
+declare
+  v_aborted boolean := false;
+begin
+  begin
+    execute 'create table public.nx_missing_object_probe (id bigint)';
+  exception
+    when raise_exception then
+      v_aborted := true;
+  end;
+  if not v_aborted then
+    raise exception 'FAIL: missing relation lookup did not abort CREATE TABLE';
+  end if;
+end;
+$;
+
+do $
+begin
+  if to_regclass('public.nx_missing_object_probe') is not null then
+    raise exception 'FAIL: table persisted after missing relation lookup failure';
+  end if;
+  raise notice 'PASS: NULL relation lookup propagates and aborts DDL';
+end;
+$;
+
 rollback;
