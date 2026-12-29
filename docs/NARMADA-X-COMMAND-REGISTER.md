@@ -1,8 +1,8 @@
 # Narmada X Command Register
 
 Last updated: 2026-12-29  
-Active integration branch: `security/narmada-x-reviewer-rpc-hmac-proof-ci`  
-PR #55: Draft/Open, unmerged; underlying code HEAD `541a47607b36c3acd7e68268e5832c12ced0d955`; no deployment.
+HMAC base branch / PR #55: `security/narmada-x-reviewer-rpc-hmac-proof-ci` (Draft/Open/Unmerged; HEAD `0f0dbd22785153132082bd3311bf6c1ee94ad898`)  
+Owner-only capability follow-up / PR #61: `fix/narmada-x-owner-only-registrar-grants` (Draft/Open/Unmerged; latest HEAD `6db9f6a21be3bbcf6d6c1452d0ad665869adceed`; CI-tested code commit `fa0136dacc690683209346b9ae0d6f445cbb0457`). No merge or deployment.
 
 ## Completed in this workstream
 
