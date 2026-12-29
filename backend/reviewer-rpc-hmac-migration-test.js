@@ -23,7 +23,7 @@ for (const required of [
   'grant execute on function public.register_narmada_x_reviewer_key',
   'grant execute on function public.rotate_narmada_x_reviewer_key',
   'grant execute on function public.revoke_narmada_x_reviewer_key',
-  'coalesce(p_can_register_keys,false)', 'pg_catalog.strpos', 'pg_catalog.normalize(p_value, NFC)', 'must be NFC-normalized',
+  'coalesce(p_can_register_keys,false)', 'pg_catalog.strpos', 'pg_catalog.normalize(p_value)', 'must be NFC-normalized',
   'pg_catalog.cardinality(p_arguments)<>v_expected_count', 'Reviewer RPC proof argument count',
   "pg_catalog.octet_length(pg_catalog.convert_to(v_value,'UTF8'))>v_limit",
   'Reviewer RPC proof field exceeds its UTF-8 byte limit', 'v_limits:=array[120,120,120,120,500,36]',
