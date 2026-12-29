@@ -23,6 +23,15 @@ for (const required of [
   'grant execute on function public.register_narmada_x_reviewer_key',
   'grant execute on function public.rotate_narmada_x_reviewer_key',
   'grant execute on function public.revoke_narmada_x_reviewer_key',
+  'if coalesce(p_can_revoke_keys,false) and v_actor.can_revoke_keys is not true',
+  'registration actor cannot delegate revocation capability',
+  'if coalesce(p_can_register_keys,false)',
+  'registrar capability can only be granted by the database operator',
+  'operator_set_narmada_x_reviewer_capabilities',
+  "current_user <> 'postgres'",
+  'security invoker',
+  'key_capabilities_changed',
+  'grant execute on function public.operator_set_narmada_x_reviewer_capabilities(text,text,boolean,boolean,text,uuid)\n to postgres',
   'coalesce(p_can_register_keys,false)', 'pg_catalog.strpos', 'pg_catalog.normalize(p_value)', 'must be NFC-normalized',
   'pg_catalog.cardinality(p_arguments)<>v_expected_count', 'Reviewer RPC proof argument count',
   "pg_catalog.octet_length(pg_catalog.convert_to(v_value,'UTF8'))>v_limit",
@@ -59,6 +68,8 @@ assert(migration.includes('drop function if exists public.revoke_narmada_x_revie
   'legacy unsigned revoke overload must be dropped');
 assert(migration.includes('drop function if exists public.rotate_narmada_x_reviewer_key(text,text,text,text,boolean,timestamptz,timestamptz,text,text,text,uuid,uuid);'),
   'legacy unsigned rotate overload must be dropped');
+assert(!/grant\s+execute[^;]*operator_set_narmada_x_reviewer_capabilities[^;]*to\s+service_role/i.test(migration),
+  'owner-only capability RPC must never be executable by service_role');
 assert(!/grant\s+execute[^;]*bootstrap_narmada_x_first_reviewer/i.test(migration),
   'SQL-operator-only first reviewer bootstrap must not be exposed through the HMAC API migration');
 assert(!/narmada_x_rpc_placeholder|YOUR_SECRET|[0-9a-f]{64}/i.test(migration),
@@ -80,6 +91,7 @@ for (const required of [
   'service_role_can_call_revocation_rpc',
   'exactly_one_register_rpc_overload', 'exactly_one_rotate_rpc_overload',
   'exactly_one_revoke_rpc_overload', 'service_role_cannot_bootstrap_first_reviewer',
+  'owner_only_operator_capability_rpc',
   'service_role_cannot_directly_mutate_reviewer_keys',
   'service_role_cannot_directly_mutate_reviewer_events'
 ]) assert(preflight.includes(required), 'preflight missing API/private-registry security check: ' + required);
