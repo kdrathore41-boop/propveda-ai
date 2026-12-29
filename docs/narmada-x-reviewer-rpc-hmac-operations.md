@@ -58,3 +58,6 @@ After migration 006 is applied and its live grants are verified, the only suppor
 It is SECURITY INVOKER, checks `current_user = 'postgres'`, and EXECUTE is granted only to `postgres`; it is explicitly revoked from PUBLIC, anon, authenticated, and service_role. It updates the active reviewer key and appends a `KEY_CAPABILITIES_CHANGED` lifecycle event in the same transaction. Use this only from the authenticated Supabase SQL Editor/operator session, never through PostgREST or the application API.
 
 The migration remains unapplied until separately authorized. The read-only preflight now reports `owner_only_operator_capability_rpc`; require that check to be true before relying on the owner-only boundary. CI/static assertions do not replace live role/grant verification.
+
+
+**Identity limitation:** this is an operator-role gate (`current_user = 'postgres'`), not a cryptographic binding to one named human ChatGPT/GitHub user. Anyone who has project-level SQL Editor/database-owner access may be able to act as the operator. Before using it, verify the Supabase project membership and restrict SQL Editor access to the intended owner/operator. The live role mapping has not yet been verified.
