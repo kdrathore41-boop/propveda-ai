@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - test/narmada-x-postgres-hmac-integration
+      - integration/narmada-x-audit-hardening-current-base
   workflow_dispatch:
 
 permissions:
