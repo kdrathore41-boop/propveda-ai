@@ -15,6 +15,7 @@ const checks = [
   ['RPC is invoker-rights and executable only by service role', /security invoker/i.test(migration) && /revoke all on function public\.manage_site_visit[^;]+from public, anon, authenticated/i.test(migration) && /grant execute on function public\.manage_site_visit[^;]+to service_role/i.test(migration)],
   ['server uses RPC for scheduling, visit updates, and lead-status serialization', /manageSiteVisit\(\{action:'SCHEDULE'/i.test(server) && /manageSiteVisit\(\{action:'UPDATE'/i.test(server) && /manageSiteVisit\(\{action:'SET_LEAD_STATUS'/i.test(server)],
   ['RPC client sends exact named function arguments', /p_action: action/i.test(store) && /p_request_key: requestKey/i.test(store)],
+  ['unique-key races are returned as HTTP conflict', /23505/.test(server) && /siteVisitRpcError/.test(server)],
   ['Supabase visit reads and writes preserve the idempotency key', /requestKey: row\.request_key/i.test(store) && /request_key: visit\.requestKey/i.test(store)],
   ['legacy import resumes missing records instead of stopping when leads exist', /existingLeadIds/i.test(store) && /existingVisitIds/i.test(store) && /resolution=ignore-duplicates/i.test(store)],
   ['legacy import preserves request keys and rejects conflicting key ownership', /request_key: requestKey/i.test(store) && /already assigned to a different visit/i.test(store)],
