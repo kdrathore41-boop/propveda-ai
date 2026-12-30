@@ -175,6 +175,7 @@ begin
  v_frame:=private.narmada_x_build_rpc_proof_frame('revoke',p_proof_key_id,p_proof_issued_at,
   array[p_reviewer_id,p_key_id,p_revoked_by,p_actor_key_id,p_reason,p_event_id::text]);
  perform private.narmada_x_verify_rpc_proof('revoke',p_proof_key_id,p_proof_issued_at,p_proof_mac,v_frame,p_event_id);
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_reviewer_id || E'\x1f' || p_key_id,741920282));
  perform 1 from public.narmada_x_reviewer_keys
   where (reviewer_id=p_revoked_by and key_id=p_actor_key_id)
      or (reviewer_id=p_reviewer_id and key_id=p_key_id)
@@ -289,6 +290,7 @@ begin
    pg_catalog.to_char(p_valid_until at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
    p_rotated_by,p_actor_key_id,p_reason,p_registration_event_id::text,p_retirement_event_id::text]);
  perform private.narmada_x_verify_rpc_proof('rotate',p_proof_key_id,p_proof_issued_at,p_proof_mac,v_frame,p_registration_event_id);
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_reviewer_id || E'\x1f' || p_old_key_id,741920282));
  perform 1 from public.narmada_x_reviewer_keys
   where (reviewer_id=p_rotated_by and key_id=p_actor_key_id)
      or (reviewer_id=p_reviewer_id and key_id=p_old_key_id)
