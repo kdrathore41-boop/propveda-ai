@@ -184,11 +184,11 @@ jobs:
             (reviewer_id,key_id,public_key_pem,can_revoke_keys,can_register_keys,status,valid_from,valid_until)
           values ('nx-expiry-ci-reviewer','nx-expiry-ci-key',
             '-----BEGIN PUBLIC KEY-----' || E'\\n' || 'ZmFrZQ==' || E'\\n' || '-----END PUBLIC KEY-----',
-            false,false,'ACTIVE',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 second');
+            false,false,'ACTIVE',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '3 seconds');
           insert into private.narmada_x_rpc_proof_keys
             (key_id,secret_hex,status,valid_from,valid_until)
           values ('nx-expiry-ci-proof-key',repeat('2',64),'ACTIVE',
-            clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 second');
+            clock_timestamp()-interval '1 minute',clock_timestamp()+interval '3 seconds');
           SQL
 
           # Reviewer key expires while issuance waits on the matching exclusive advisory lock.
@@ -197,8 +197,8 @@ jobs:
             psql -v ON_ERROR_STOP=1 <<'SQL'
             begin;
             select pg_advisory_xact_lock(hashtextextended('nx-expiry-ci-reviewer' || chr(31) || 'nx-expiry-ci-key',741920282));
-            \\! touch /tmp/nx-reviewer-expiry-lock-ready
-            select pg_sleep(1.5);
+            \! touch /tmp/nx-reviewer-expiry-lock-ready
+            select pg_sleep(4);
             commit;
           SQL
           ) &
@@ -252,8 +252,8 @@ jobs:
             begin;
             select 1 from private.narmada_x_rpc_proof_keys
              where key_id='nx-expiry-ci-proof-key' for update;
-            \\! touch /tmp/nx-proof-expiry-lock-ready
-            select pg_sleep(1.5);
+            \! touch /tmp/nx-proof-expiry-lock-ready
+            select pg_sleep(4);
             commit;
           SQL
           ) &
