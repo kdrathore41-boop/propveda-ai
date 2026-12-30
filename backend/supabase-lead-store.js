@@ -109,6 +109,21 @@ class SupabaseLeadStore {
   }
 
 
+  async manageSiteVisit({ action, leadId, visitId = null, visit = null, patch = null, requestKey = null }) {
+    const result = await this.request('rpc/manage_site_visit', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_action: action,
+        p_lead_id: leadId,
+        p_visit_id: visitId,
+        p_visit: visit,
+        p_patch: patch,
+        p_request_key: requestKey
+      })
+    });
+    return Array.isArray(result) ? result[0] : result;
+  }
+
   async getWhatsAppLeadIntake(senderId) {
     const rows = await this.request('whatsapp_lead_intakes?select=*&sender_id=eq.' + encodeURIComponent(senderId) + '&limit=1');
     if (!rows.length) return null;
