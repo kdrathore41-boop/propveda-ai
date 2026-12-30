@@ -186,12 +186,28 @@ class SupabaseLeadStore {
     return Array.isArray(inserted) ? inserted.map(row => row.dedupe_key).filter(Boolean) : [];
   }
 
+  async listAllRows(tablePath, pageSize = 500) {
+    const rows = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const page = await this.request(tablePath + (tablePath.includes('?') ? '&' : '?') + 'limit=' + pageSize + '&offset=' + offset);
+      if (!Array.isArray(page)) throw new Error('Supabase paginated read returned an invalid response.');
+      rows.push(...page);
+      if (page.length < pageSize) return rows;
+    }
+  }
+
   async importLegacyIfEmpty(leads, visits) {
-    // Import missing records individually. This makes startup retries recover
-    // an interrupted import without overwriting newer database records.
+    // A durable marker prevents old local JSON from being re-imported after
+    // an operator intentionally removes records from Supabase. The marker is
+    // written only after every record has imported successfully.
+    const markerRows = await this.request('legacy_import_state?select=source&source=eq.local_json_leads_visits&limit=1');
+    if (markerRows.length) return { imported: false, leads: 0, visits: 0, reason: 'already_imported' };
+
+    // Import missing records individually. If startup is interrupted before
+    // the marker write, the next startup resumes from durable row identities.
     const [existingLeadRows, existingVisitRows] = await Promise.all([
-      this.request('lead_submissions?select=lead_id'),
-      this.request('site_visits?select=visit_id,request_key')
+      this.listAllRows('lead_submissions?select=lead_id'),
+      this.listAllRows('site_visits?select=visit_id,request_key')
     ]);
     const existingLeadIds = new Set(existingLeadRows.map(row => row.lead_id));
     const existingVisitIds = new Set(existingVisitRows.map(row => row.visit_id));
@@ -239,6 +255,17 @@ class SupabaseLeadStore {
       existingVisitIds.add(visit.visitId);
       if (requestKey) existingRequestKeys.set(requestKey, visit.visitId);
       importedVisits++;
+    }
+
+    // Do not mark an entirely empty first boot complete: legacy JSON may be
+    // mounted/populated on a later restart. Existing durable rows, however,
+    // are enough to establish that this source has already been reconciled.
+    if (existingLeadIds.size || existingVisitIds.size || (leads || []).length || (visits || []).length) {
+      await this.request('legacy_import_state?on_conflict=source', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: JSON.stringify({ source: 'local_json_leads_visits', completed_at: new Date().toISOString() })
+      });
     }
 
     return {
