@@ -133,9 +133,9 @@ begin
 
     update public.site_visits
     set status = v_status,
-        feedback = case when p_patch ? 'feedback' then left(regexp_replace(coalesce(p_patch->>'feedback',''), '\\s+', ' ', 'g'),1000) else feedback end,
-        assigned_to = case when p_patch ? 'assignedTo' then left(regexp_replace(coalesce(p_patch->>'assignedTo',''), '\\s+', ' ', 'g'),80) else assigned_to end,
-        notes = case when p_patch ? 'notes' then left(regexp_replace(coalesce(p_patch->>'notes',''), '\\s+', ' ', 'g'),500) else notes end,
+        feedback = case when p_patch ? 'feedback' then left(regexp_replace(coalesce(p_patch->>'feedback',''), '[[:space:]]+', ' ', 'g'),1000) else feedback end,
+        assigned_to = case when p_patch ? 'assignedTo' then left(regexp_replace(coalesce(p_patch->>'assignedTo',''), '[[:space:]]+', ' ', 'g'),80) else assigned_to end,
+        notes = case when p_patch ? 'notes' then left(regexp_replace(coalesce(p_patch->>'notes',''), '[[:space:]]+', ' ', 'g'),500) else notes end,
         updated_at = now()
     where visit_id = p_visit_id
     returning * into v_visit;
