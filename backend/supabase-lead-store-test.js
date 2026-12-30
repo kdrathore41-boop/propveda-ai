@@ -36,7 +36,8 @@ const fakeFetch = async (url, options = {}) => {
     visit_id: 'visit_1', lead_id: 'lead_1', project: 'BARELA',
     scheduled_at: '2026-12-20T10:00:00.000Z', status: 'SCHEDULED',
     previous_lead_status: 'QUALIFIED', assigned_to: 'Team', notes: '',
-    feedback: '', created_at: '2026-12-16T10:00:00.000Z', updated_at: '2026-12-16T10:00:00.000Z'
+    feedback: '', request_key: 'legacy-request-123',
+    created_at: '2026-12-16T10:00:00.000Z', updated_at: '2026-12-16T10:00:00.000Z'
   }];
   if (url.includes('lead_submissions?select=lead_id')) payload = [];
   return { ok: true, status: 200, text: async () => JSON.stringify(payload) };
@@ -50,9 +51,13 @@ const fakeFetch = async (url, options = {}) => {
   const lead = { leadId: 'lead_2', createdAt: '2026-12-16T10:00:00.000Z', updatedAt: '2026-12-16T10:00:00.000Z' };
   await store.saveLead(lead);
   assert.strictEqual((await store.listVisits('lead_1'))[0].visitId, 'visit_1');
+  assert.strictEqual((await store.listVisits('lead_1'))[0].requestKey, 'legacy-request-123');
   assert.strictEqual((await store.getVisit('visit_1')).project, 'BARELA');
-  const visit = { visitId: 'visit_2', leadId: 'lead_1', project: 'KATANGI', scheduledAt: '2026-12-21T10:00:00.000Z', status: 'SCHEDULED', previousLeadStatus: 'QUALIFIED', createdAt: '2026-12-16T10:00:00.000Z', updatedAt: '2026-12-16T10:00:00.000Z' };
+  assert.strictEqual((await store.getVisit('visit_1')).requestKey, 'legacy-request-123');
+  const visit = { visitId: 'visit_2', leadId: 'lead_1', project: 'KATANGI', scheduledAt: '2026-12-21T10:00:00.000Z', status: 'SCHEDULED', previousLeadStatus: 'QUALIFIED', requestKey: 'save-visit-key-123', createdAt: '2026-12-16T10:00:00.000Z', updatedAt: '2026-12-16T10:00:00.000Z' };
   await store.saveVisit(visit);
+  const savedVisitPayload = JSON.parse(calls[calls.length - 1].options.body);
+  assert.strictEqual(savedVisitPayload.request_key, 'save-visit-key-123');
   const rpcResult = await store.manageSiteVisit({ action: 'SCHEDULE', leadId: 'lead_1', visit, requestKey: 'request-key-123' });
   assert.strictEqual(rpcResult.visit.visitId, 'visit_1');
   const rpcCall = calls[calls.length - 1];
@@ -97,6 +102,51 @@ const fakeFetch = async (url, options = {}) => {
   assert.strictEqual(savedEvent.dedupe_key, 'message:wamid.test');
   assert.strictEqual(savedEvent.payload.text, 'Hello PropVeda');
   assert.strictEqual(savedEvent.sender_id, '919999999999');
+
+  // A partially completed legacy import must resume without overwriting
+  // already-imported records or losing visit idempotency keys.
+  const legacyDb = { leads: [], visits: [], visitInsertCount: 0, failOnVisitInsert: 2 };
+  const legacyFetch = async (url, options = {}) => {
+    let payload = [];
+    if (url.includes('lead_submissions?select=lead_id')) {
+      payload = legacyDb.leads.map(row => ({ lead_id: row.lead_id }));
+    } else if (url.includes('site_visits?select=visit_id,request_key')) {
+      payload = legacyDb.visits.map(row => ({ visit_id: row.visit_id, request_key: row.request_key }));
+    } else if (url.includes('lead_submissions?on_conflict=lead_id')) {
+      const row = JSON.parse(options.body);
+      if (!legacyDb.leads.some(item => item.lead_id === row.lead_id)) legacyDb.leads.push(row);
+    } else if (url.includes('site_visits?on_conflict=visit_id')) {
+      legacyDb.visitInsertCount++;
+      if (legacyDb.visitInsertCount === legacyDb.failOnVisitInsert) {
+        throw new Error('simulated interruption during legacy import');
+      }
+      const row = JSON.parse(options.body);
+      if (!legacyDb.visits.some(item => item.visit_id === row.visit_id)) legacyDb.visits.push(row);
+    }
+    return { ok: true, status: 200, text: async () => JSON.stringify(payload) };
+  };
+  const importStore = new SupabaseLeadStore({
+    url: 'https://example.supabase.co', serviceRoleKey: 'server-only-secret', fetchImpl: legacyFetch
+  });
+  const legacyLeads = [
+    { leadId: 'legacy_lead_1', createdAt: '2026-12-16T10:00:00.000Z' },
+    { leadId: 'legacy_lead_2', createdAt: '2026-12-16T10:00:00.000Z' }
+  ];
+  const legacyVisits = [
+    { visitId: 'legacy_visit_1', leadId: 'legacy_lead_1', project: 'BARELA', scheduledAt: '2026-12-21T10:00:00.000Z', status: 'SCHEDULED', requestKey: 'legacy-key-0001', createdAt: '2026-12-16T10:00:00.000Z' },
+    { visitId: 'legacy_visit_2', leadId: 'legacy_lead_2', project: 'KATANGI', scheduledAt: '2026-12-22T10:00:00.000Z', status: 'SCHEDULED', requestKey: 'legacy-key-0002', createdAt: '2026-12-16T10:00:00.000Z' }
+  ];
+  await assert.rejects(() => importStore.importLegacyIfEmpty(legacyLeads, legacyVisits), /simulated interruption/);
+  assert.strictEqual(legacyDb.leads.length, 2);
+  assert.strictEqual(legacyDb.visits.length, 1);
+  const resumed = await importStore.importLegacyIfEmpty(legacyLeads, legacyVisits);
+  assert.deepStrictEqual(resumed, { imported: true, leads: 0, visits: 1, reason: 'missing_records_imported' });
+  assert.strictEqual(legacyDb.leads.length, 2);
+  assert.strictEqual(legacyDb.visits.length, 2);
+  assert.strictEqual(legacyDb.visits[0].request_key, 'legacy-key-0001');
+  assert.strictEqual(legacyDb.visits[1].request_key, 'legacy-key-0002');
+  const alreadyImported = await importStore.importLegacyIfEmpty(legacyLeads, legacyVisits);
+  assert.deepStrictEqual(alreadyImported, { imported: false, leads: 0, visits: 0, reason: 'already_imported' });
 
   const emptyStore = new SupabaseLeadStore({ url: '', serviceRoleKey: '', fetchImpl: fakeFetch });
   assert.strictEqual(emptyStore.configured, false);
