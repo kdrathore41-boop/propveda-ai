@@ -72,7 +72,7 @@ class SupabaseNarmadaCollectionStore {
       seen.add(name);
       if (!Array.isArray(update.records)) throw new Error('Collection records must be an array: ' + name);
       const version = expectedVersions[name];
-      if (!Number.isSafeInteger(Number(version)) || Number(version) < 0) throw new Error('A valid expected version is required: ' + name);
+      if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) throw new Error('A valid expected version is required: ' + name);
       return { collection: name, records: update.records };
     });
     const result = await this.request('rpc/narmada_x_commit_collections', {
@@ -80,7 +80,7 @@ class SupabaseNarmadaCollectionStore {
     });
     if (!result || typeof result !== 'object' || Array.isArray(result)) throw new Error('Durable collection commit was not acknowledged with versions.');
     for (const update of normalized) {
-      if (!Number.isSafeInteger(Number(result[update.collection])) || Number(result[update.collection]) !== Number(expectedVersions[update.collection]) + 1) {
+      if (!Number.isSafeInteger(Number(result[update.collection])) || Number(result[update.collection]) !== expectedVersions[update.collection] + 1) {
         throw new Error('Durable collection commit returned an invalid version: ' + update.collection);
       }
     }
