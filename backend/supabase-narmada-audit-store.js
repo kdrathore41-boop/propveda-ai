@@ -17,7 +17,7 @@ class SupabaseNarmadaAuditStore {
     if (action !== 'NARMADA_X_VILLAGE_IDENTITY_RESOLUTION' ||
         typeof entityId !== 'string' || !entityId.trim() || entityId.length > 200 ||
         !details || typeof details !== 'object' || Array.isArray(details) ||
-        !['VERIFIED', 'CANDIDATE', 'CONFLICT'].includes(status)) {
+        !['VERIFIED', 'CANDIDATE', 'CONFLICT', 'PENDING'].includes(status)) {
       throw new Error('A valid village-identity resolution event is required.');
     }
     const verifiedReviewer = status === 'VERIFIED' ? reviewer : null;
