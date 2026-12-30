@@ -6,6 +6,9 @@ const {buildProvenance,verifyProvenance}=require('./provenance');
 const {buildSnapshot,compareSnapshots,verifySnapshot}=require('./evidence-snapshot');
 const {evidenceFreshness,blocksDecisionFreshness}=require('./evidence-freshness');
 const {latestSnapshot,nextReportVersion,sourceReferenceDetails}=require('./report-integrity');
+const {summarizeDimensionEvidence,isSupportedEvidenceDimension,sourceSupportsEvidenceDimension,isValidObservedAt}=require('./evidence-validation');
+const {decisionIntelligence}=require('./decision-intelligence');
+const {buildEvidenceGraph}=require('./evidence-graph');
 const D=['TITLE','LEGAL','FINANCIAL','PLANNING','INFRASTRUCTURE','WATER','DOCUMENT','PROJECT'];
 const partial=D.map(d=>({dimension:d,status:'PARTIALLY_VERIFIED'}));
 const reassessed=reassessDecision(partial);
@@ -56,4 +59,23 @@ const refs=sourceReferenceDetails([{id:'e1',dimension:'TITLE',sourceKey:'registr
 assert.strictEqual(refs.length,1);
 assert.strictEqual(refs[0].evidenceId,'e1');
 assert.strictEqual(refs[0].reference,'record-123');
+
+const statusSummary=summarizeDimensionEvidence([{status:'VERIFIED'},{status:'PARTIALLY_VERIFIED'},{status:'FUTURE_STATUS'}]);
+assert.strictEqual(statusSummary.verifiedCount,1);
+assert.strictEqual(statusSummary.unresolvedCount,2);
+assert.deepStrictEqual(statusSummary.openStatuses,['PARTIALLY_VERIFIED','UNKNOWN']);
+assert.strictEqual(isSupportedEvidenceDimension('TITLE'),true);
+assert.strictEqual(isSupportedEvidenceDimension('UNREGISTERED_DIMENSION'),false);
+assert.strictEqual(sourceSupportsEvidenceDimension({dimensions:['TITLE','LEGAL']},'TITLE'),true);
+assert.strictEqual(sourceSupportsEvidenceDimension({dimensions:['TITLE']},'WATER'),false);
+assert.strictEqual(isValidObservedAt('2026-12-30T12:00:00.000Z'),true);
+assert.strictEqual(isValidObservedAt('2026-02-30T12:00:00.000Z'),false);
+assert.strictEqual(isValidObservedAt('not-a-date'),false);
+const intel=decisionIntelligence('p1',{id:'p1'},[{id:'e1',dimension:'TITLE',status:'VERIFIED'},{id:'e2',dimension:'TITLE',status:'FUTURE_STATUS'}],{decision:'HOLD'},{freshness:[],conflicts:{conflictCount:0}});
+assert.strictEqual(intel.decisionBasis.unknownDimensions,1);
+assert.strictEqual(intel.whatWeKnow.length,7);
+assert(intel.whatNeedsVerification.some(x=>x.dimension==='TITLE'&&x.status==='UNKNOWN'));
+const graph=buildEvidenceGraph({property:{id:'p1'},evidence:[],assessment:{decision:'HOLD',dimensions:{TITLE:{status:'PARTIALLY_VERIFIED'},LEGAL:{status:'UNKNOWN'},WATER:{status:'VERIFIED'}}},propertyIntelligence:{}});
+assert.strictEqual(graph.summary.openDimensions,2);
+
 console.log('Narmada X decision/evidence integrity tests: PASS');

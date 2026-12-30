@@ -1,14 +1,16 @@
+const { normalizeEvidenceStatus } = require('./evidence-validation');
 const DIMENSIONS = ['TITLE','LEGAL','FINANCIAL','PLANNING','INFRASTRUCTURE','WATER','DOCUMENT','PROJECT'];
 const PRIORITY_ORDER = ['TITLE','LEGAL','DOCUMENT','PLANNING','FINANCIAL','PROJECT','INFRASTRUCTURE','WATER'];
 
 function statusOf(items) {
   if (!items.length) return 'NOT_CHECKED';
-  const s = new Set(items.map(x => x.status || 'NOT_CHECKED'));
+  const s = new Set(items.map(x => normalizeEvidenceStatus(x.status)));
+  if (s.has('UNKNOWN')) return 'UNKNOWN';
   if (s.has('CONFLICTING')) return 'CONFLICTING';
   if (s.has('UNRESOLVED')) return 'UNRESOLVED';
   if (s.has('PARTIALLY_VERIFIED')) return 'PARTIALLY_VERIFIED';
   if (s.has('NOT_CHECKED')) return 'NOT_CHECKED';
-  return 'VERIFIED';
+  return [...s].every(status => status === 'VERIFIED') ? 'VERIFIED' : 'UNKNOWN';
 }
 
 function confidenceOf(items) {
@@ -32,7 +34,7 @@ function decisionIntelligence(propertyId, property, evidence, assessment, eviden
     const confidence = confidenceOf(items);
     const freshness = (evidenceIntel.freshness || []).filter(x => items.some(e => e.id === x.evidenceId));
     if (['CONFLICTING','UNRESOLVED','PARTIALLY_VERIFIED'].includes(status)) unresolved.push({ dimension:d, status, confidence, reason:status === 'PARTIALLY_VERIFIED' ? 'Evidence is only partially verified; complete the remaining checks before relying on this dimension.' : 'Evidence requires resolution before relying on this dimension.', evidenceIds:items.map(x=>x.id) });
-    else if (status === 'NOT_CHECKED') unknown.push({ dimension:d, status, confidence, evidenceCount:items.length, evidenceIds:items.map(x=>x.id), reason:items.length ? 'Evidence is recorded for this dimension but has not been verified.' : 'No evidence is currently recorded for this dimension.' });
+    else if (status === 'NOT_CHECKED' || status === 'UNKNOWN') unknown.push({ dimension:d, status, confidence, evidenceCount:items.length, evidenceIds:items.map(x=>x.id), reason:status === 'UNKNOWN' ? 'Evidence contains an unrecognized or unknown verification status; it cannot support a verified conclusion.' : items.length ? 'Evidence is recorded for this dimension but has not been verified.' : 'No evidence is currently recorded for this dimension.' });
     else if (status === 'VERIFIED') verified.push({ dimension:d, status, confidence, evidenceIds:items.map(x=>x.id) });
     if (freshness.some(x => x.label === 'STALE')) stale.push({ dimension:d, reason:'At least one evidence record is stale.', evidenceIds:items.filter((_,i)=>freshness[i]?.label==='STALE').map(x=>x.id) });
   }

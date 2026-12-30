@@ -1,3 +1,5 @@
+const { isOpenEvidenceStatus } = require('./evidence-validation');
+
 function buildEvidenceGraph({property,evidence,assessment,propertyIntelligence}) {
   const nodes=[];
   const edges=[];
@@ -102,7 +104,7 @@ function buildEvidenceGraph({property,evidence,assessment,propertyIntelligence})
 
   const open=Object.entries(assessmentDimensions)
     .filter(([,v])=>
-      ['UNRESOLVED','CONFLICTING','NOT_CHECKED'].includes(v.status)
+      isOpenEvidenceStatus(v.status)
     );
 
   addNode(
