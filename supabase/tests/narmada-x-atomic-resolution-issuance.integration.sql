@@ -64,6 +64,15 @@ select public.record_narmada_x_village_identity_resolution(
 );
 reset role;
 
+set local role service_role;
+select public.record_narmada_x_village_identity_resolution(
+  '123e4567-e89b-42d3-a456-426614174803',
+  'NARMADA_X_VILLAGE_IDENTITY_RESOLUTION','UNRESOLVED_VILLAGE_IDENTITY',
+  '{"status":"PENDING","reviewer":null}'::jsonb,
+  'PENDING',null,null
+);
+reset role;
+
 do $verified_assertion$
 begin
   if not exists(select 1 from public.narmada_x_audit_events
