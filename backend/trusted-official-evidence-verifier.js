@@ -14,6 +14,37 @@ function parseHttpsUrl(value) {
   }
 }
 
+function normalizeOfficialName(value) {
+  return String(value || '').normalize('NFKC').toLocaleLowerCase('en-IN')
+    .replace(/[.()]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function recordMatchesMapping(recordPayload, mapping) {
+  const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (!isRecord(recordPayload) || !isRecord(mapping)) return false;
+
+  const fields = ['districtLgdCode', 'tehsilLgdCode', 'villageLgdCode'];
+  for (const key of fields) {
+    const recordValue = recordPayload[key];
+    const mappingValue = mapping[key];
+    const validCode = value =>
+      (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) &&
+      String(value).trim().length > 0;
+
+    // Empty, missing, or malformed identifiers must never match each other.
+    if (!validCode(recordValue) || !validCode(mappingValue)) return false;
+    if (String(recordValue).trim() !== String(mappingValue).trim()) return false;
+  }
+
+  if (typeof recordPayload.officialName !== 'string' ||
+      typeof mapping.officialName !== 'string') return false;
+  const recordName = normalizeOfficialName(recordPayload.officialName);
+  const mappingName = normalizeOfficialName(mapping.officialName);
+  if (!recordName || !mappingName) return false;
+
+  return recordName === mappingName;
+}
+
 function isValidIsoDate(value) {
   if (!value || typeof value !== 'string') return false;
   const time = Date.parse(value);
@@ -67,7 +98,7 @@ function createTrustedOfficialEvidenceVerifier({
       // A source report cannot be dated after the moment it was retrieved.
       if (reportDateMs > retrievedAtMs) return false;
 
-      if (!evidence.recordPayload || typeof evidence.recordPayload !== 'object') return false;
+      if (!recordMatchesMapping(evidence.recordPayload, mapping)) return false;
       const actualFingerprint = fingerprint(evidence.recordPayload);
       if (evidence.recordFingerprint !== actualFingerprint) return false;
 
@@ -91,5 +122,6 @@ function createTrustedOfficialEvidenceVerifier({
 module.exports = {
   parseHttpsUrl,
   isValidIsoDate,
+  recordMatchesMapping,
   createTrustedOfficialEvidenceVerifier
 };

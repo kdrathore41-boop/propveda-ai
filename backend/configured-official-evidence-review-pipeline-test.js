@@ -36,7 +36,12 @@ function fixture() {
     [ENV_KEYS.reviewers]: JSON.stringify([reviewer]),
     [ENV_KEYS.policyVersion]: policyVersion
   };
-  const recordPayload = { villageCode: 'TEST-V', officialName: 'Synthetic Village' };
+  const recordPayload = {
+    districtLgdCode: 'TEST-D',
+    tehsilLgdCode: 'TEST-T',
+    villageLgdCode: 'TEST-V',
+    officialName: 'Synthetic Village'
+  };
   const evidence = {
     sourceType: 'GOVERNMENT_OFFICIAL',
     sourceKey: source.key,

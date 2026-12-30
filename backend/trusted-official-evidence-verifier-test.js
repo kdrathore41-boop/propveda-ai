@@ -2,7 +2,7 @@
 
 const assert = require('assert');
 const { fingerprint } = require('./provenance');
-const { createTrustedOfficialEvidenceVerifier } = require('./trusted-official-evidence-verifier');
+const { createTrustedOfficialEvidenceVerifier, recordMatchesMapping } = require('./trusted-official-evidence-verifier');
 
 const now = new Date().toISOString();
 const source = {
@@ -23,8 +23,13 @@ const mapping = {
 };
 
 function fixture(overrides = {}) {
-  const recordPayload = { villageCode: 'TEST-V', officialName: 'Synthetic Village' };
-  return {
+  const recordPayload = {
+    districtLgdCode: mapping.districtLgdCode,
+    tehsilLgdCode: mapping.tehsilLgdCode,
+    villageLgdCode: mapping.villageLgdCode,
+    officialName: mapping.officialName
+  };
+  const evidence = {
     sourceKey: 'TEST_GOV_SOURCE',
     sourceAuthority: source.authority,
     sourceReference: 'SYNTHETIC-REF-001',
@@ -41,6 +46,10 @@ function fixture(overrides = {}) {
     },
     ...overrides
   };
+  if (overrides.recordPayload && !Object.prototype.hasOwnProperty.call(overrides, 'recordFingerprint')) {
+    evidence.recordFingerprint = fingerprint(evidence.recordPayload);
+  }
+  return evidence;
 }
 
 function run() {
@@ -56,6 +65,35 @@ function run() {
     verifyReviewAttestation: () => true
   });
   pass(trusted(fixture(), mapping) === true, 'valid synthetic fixture should pass injected test attestation');
+  const validRecordPayload = fixture().recordPayload;
+  pass(recordMatchesMapping(validRecordPayload, mapping) === true,
+    'complete LGD identifiers and official name should match');
+  pass(recordMatchesMapping(validRecordPayload, null) === false,
+    'null mapping must fail closed');
+  pass(recordMatchesMapping(validRecordPayload, undefined) === false,
+    'undefined mapping must fail closed');
+  pass(recordMatchesMapping(validRecordPayload, []) === false,
+    'array mapping must fail closed');
+  pass(recordMatchesMapping(validRecordPayload, {}) === false,
+    'empty mapping must fail closed');
+  pass(recordMatchesMapping(null, mapping) === false,
+    'null evidence payload must fail closed');
+  pass(recordMatchesMapping([], mapping) === false,
+    'array evidence payload must fail closed');
+
+  for (const key of ['districtLgdCode', 'tehsilLgdCode', 'villageLgdCode']) {
+    const blankEvidence = { ...validRecordPayload, [key]: '   ' };
+    pass(recordMatchesMapping(blankEvidence, mapping) === false,
+      'blank evidence ' + key + ' must fail closed');
+    const blankMapping = { ...mapping, [key]: '' };
+    pass(recordMatchesMapping(validRecordPayload, blankMapping) === false,
+      'blank mapping ' + key + ' must fail closed');
+  }
+  pass(recordMatchesMapping({ ...validRecordPayload, officialName: '  ' }, mapping) === false,
+    'blank evidence official name must fail closed');
+  pass(recordMatchesMapping(validRecordPayload, { ...mapping, officialName: '' }) === false,
+    'blank mapping official name must fail closed');
+
 
   const noPolicy = createTrustedOfficialEvidenceVerifier({
     sourceRegistry: [source],
@@ -85,6 +123,22 @@ function run() {
     'authority mismatch must fail');
   pass(trusted(fixture({ recordFingerprint: '0'.repeat(64) }), mapping) === false,
     'payload fingerprint mismatch must fail');
+
+  pass(trusted(fixture({ recordPayload: {
+    districtLgdCode: 'OTHER-D', tehsilLgdCode: 'TEST-T', villageLgdCode: 'TEST-V', officialName: 'Synthetic Village'
+  } }), mapping) === false, 'district LGD mismatch must fail');
+  pass(trusted(fixture({ recordPayload: {
+    districtLgdCode: 'TEST-D', tehsilLgdCode: 'OTHER-T', villageLgdCode: 'TEST-V', officialName: 'Synthetic Village'
+  } }), mapping) === false, 'tehsil LGD mismatch must fail');
+  pass(trusted(fixture({ recordPayload: {
+    districtLgdCode: 'TEST-D', tehsilLgdCode: 'TEST-T', villageLgdCode: 'OTHER-V', officialName: 'Synthetic Village'
+  } }), mapping) === false, 'village LGD mismatch must fail');
+  pass(trusted(fixture({ recordPayload: {
+    districtLgdCode: 'TEST-D', tehsilLgdCode: 'TEST-T', villageLgdCode: 'TEST-V', officialName: 'Different Village'
+  } }), mapping) === false, 'official village name mismatch must fail');
+  pass(trusted(fixture({ recordPayload: {
+    districtLgdCode: 'TEST-D', tehsilLgdCode: 'TEST-T', villageLgdCode: 'TEST-V', officialName: '  SYNTHETIC VILLAGE  '
+  } }), mapping) === true, 'normalized official name match should pass');
   pass(trusted(fixture({ reviewAttestation: null }), mapping) === false,
     'missing review attestation must fail');
   pass(trusted(fixture(), mapping) === true, 'review callback true is required for success');

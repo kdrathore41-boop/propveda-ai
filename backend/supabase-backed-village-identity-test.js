@@ -10,7 +10,12 @@ const { createSupabaseBackedVillageIdentityResolver } = require('./supabase-back
   const pair = crypto.generateKeyPairSync('ed25519');
   const now = new Date();
   const isoNow = now.toISOString();
-  const recordPayload = { village: 'Barela', district: 'Jabalpur', lgdCode: '123456' };
+  const recordPayload = {
+    districtLgdCode: '123',
+    tehsilLgdCode: '456',
+    villageLgdCode: '123456',
+    officialName: 'Barela'
+  };
   const evidence = {
     sourceType: 'GOVERNMENT_OFFICIAL',
     sourceKey: 'MP_LGD_TEST',

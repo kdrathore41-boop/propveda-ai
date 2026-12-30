@@ -10,6 +10,9 @@ function run(method, path, authorized, query = {}) {
 }
 const cases = [
  ['unauthorized property management detail read blocked',!run('GET','/api/properties/p1/manage',false).nextCalled],
+ ['Narmada X review status read protected',!run('GET','/api/narmada-x/review/status',false).nextCalled],
+ ['Narmada X review resolve write protected',!run('POST','/api/narmada-x/review/village-identity/resolve',false).nextCalled],
+ ['authorized Narmada X review write allowed',run('POST','/api/narmada-x/review/village-identity/resolve',true).nextCalled],
  ['authorized property management detail read allowed',run('GET','/api/properties/p1/manage',true).nextCalled],
  ['public property GET',run('GET','/api/properties',false).nextCalled],
  ['safe public property detail remains readable',run('GET','/api/properties/p1',false).nextCalled],
@@ -23,6 +26,16 @@ const cases = [
  ['authorized site visit history read allowed',run('GET','/api/lead-inbox/lead_1/site-visits',true).nextCalled],
  ['unauthorized delete blocked',!run('DELETE','/api/evidence/id',false).nextCalled],
  ['authorized mutation allowed',run('POST','/api/properties',true).nextCalled],
+ ...['POST','PUT','PATCH','DELETE'].map(method => [
+   'unauthorized '+method+' to an unlisted API path is blocked',
+   !run(method,'/api/security-test-write',false).nextCalled
+ ]),
+ ...['POST','PUT','PATCH','DELETE'].map(method => [
+   'authorized '+method+' to an unlisted API path is allowed',
+   run(method,'/api/security-test-write',true).nextCalled
+ ]),
+ ['public buyer intake exception is exact-path only',!run('POST','/api/public/buyer-leads/extra',false).nextCalled],
+ ['normalized public buyer intake path remains the only write exception',run('POST','/API/public/buyer-leads/',false).nextCalled],
  ['buyer PII read blocked',!run('GET','/api/buyers/buyer_1',false).nextCalled],
  ['buyer matches read blocked',!run('GET','/api/buyers/buyer_1/matches',false).nextCalled],
  ['CRM interests read blocked',!run('GET','/api/crm/users/user_1/interests',false).nextCalled],
@@ -67,14 +80,18 @@ cases.push(
 const priorAdminToken = process.env.LEAD_ADMIN_TOKEN;
 delete process.env.LEAD_ADMIN_TOKEN;
 const missingAdminToken = run('GET','/api/reports/report_1',false);
+const missingAdminWriteToken = run('POST','/api/properties',false);
 process.env.LEAD_ADMIN_TOKEN = 'configured-test-secret';
 const invalidAdminToken = run('GET','/api/reports/report_1',false);
+const invalidAdminWriteToken = run('DELETE','/api/properties/p1',false);
 if (priorAdminToken === undefined) delete process.env.LEAD_ADMIN_TOKEN;
 else process.env.LEAD_ADMIN_TOKEN = priorAdminToken;
 cases.push(
   ['non-API requests bypass API security guard',run('POST','/contact',false).nextCalled],
   ['missing admin token fails closed with 503',missingAdminToken.statusCode===503],
-  ['invalid admin token rejected with 401',invalidAdminToken.statusCode===401]
+  ['missing admin token blocks API writes with 503',missingAdminWriteToken.statusCode===503],
+  ['invalid admin token rejected with 401',invalidAdminToken.statusCode===401],
+  ['invalid admin token blocks API writes with 401',invalidAdminWriteToken.statusCode===401]
 );
 const serverSource = fs.readFileSync(path.join(__dirname,'server.js'),'utf8');
 cases.push(['API security guard mounted at root to preserve full request path',

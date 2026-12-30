@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'diagnostics', 'narmada-x-rpc-proof-preflight.sql'), 'utf8');
-const withoutComments = sql.replace(/--[^\\n]*/g, '');
+const withoutComments = sql.replace(/--[^\n]*/g, '');
 const executable = withoutComments.toLowerCase();
 const withoutStringLiterals = executable.replace(/'(?:''|[^'])*'/g, "''");
 
@@ -20,9 +20,9 @@ assert(executable.includes("n.nspname = 'private'"), 'preflight must inspect pri
 // Ignore SQL string literals such as privilege names ('DELETE') before checking
 // executable tokens. This keeps the guard strict without mistaking metadata
 // inspection for a data-changing statement.
-assert(!/\\b(create|alter|drop|insert|update|delete|grant|revoke|truncate)\\b/i.test(withoutStringLiterals),
+assert(!/\b(create|alter|drop|insert|update|delete|grant|revoke|truncate)\b/i.test(withoutStringLiterals),
   'preflight must remain strictly read-only');
-assert(!/\\bfrom\\s+vault\\.(?:decrypted_secrets|secrets)\\b/i.test(withoutStringLiterals),
+assert(!/\bfrom\s+vault\.(?:decrypted_secrets|secrets)\b/i.test(withoutStringLiterals),
   'preflight must never read Vault secret contents');
 
 console.log('Reviewer RPC proof preflight SQL safety checks: PASS');

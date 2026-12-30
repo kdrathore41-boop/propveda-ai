@@ -14,7 +14,7 @@ const { connectorStatus, connectorReadiness, runConnector } = require('./source-
 const { fetchAbpasPublicDiagnostic } = require('./abpas-public-diagnostic');
 const { fetchAbpasArcgisDataAudit } = require('./abpas-arcgis-data-audit');
 const { searchAbpasArcgisProperties } = require('./abpas-property-search');
-const { decisionIntelligence } = require('./decision-intelligence');
+const { decisionIntelligence, isUnresolvedEvidenceStatus } = require('./decision-intelligence');
 const { buyerDecisionAssistant } = require('./buyer-decision-assistant');
 const { buildTransactionReadiness } = require('./transaction-readiness');
 const { buildPortfolio, comparePortfolio } = require('./portfolio-intelligence');
@@ -32,6 +32,8 @@ const { isUnattestedVerifiedWrite } = require('./verification-authorization');
 const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
 const { createReviewerKeyAdminRouter } = require('./reviewer-key-admin-routes');
 const { SupabaseLeadStore } = require('./supabase-lead-store');
+const { SupabaseNarmadaAuditStore } = require('./supabase-narmada-audit-store');
+const { createNarmadaXReviewRouter } = require('./narmada-x-review-routes');
 const { createWhatsAppWebhookRouter } = require('./whatsapp-webhook');
 const legalIntelligenceRouter = require('./legal-intelligence-routes');
 const { createDocumentAnalysisRouter } = require('./document-intelligence');
@@ -78,6 +80,10 @@ app.use('/api', createDocumentAnalysisRouter());
 app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter({ eventStore: new SupabaseLeadStore(), onLeadReady: createWhatsAppLeadFromIntake, onOptOut: withdrawWhatsAppConsent }));
 app.use('/api/legal-intelligence', legalIntelligenceRouter);
 app.use('/api/narmada-x/reviewer-keys', createReviewerKeyAdminRouter({ keyStore: new SupabaseReviewerKeyStore() }));
+app.use('/api/narmada-x/review', createNarmadaXReviewRouter({
+  keyStore: new SupabaseReviewerKeyStore(),
+  appendAudit: (...args) => new SupabaseNarmadaAuditStore().appendNarmadaAuditEvent(...args)
+}));
 app.use(express.static(FRONTEND));
 
 function read(name) { return JSON.parse(fs.readFileSync(files[name], 'utf8')); }
@@ -246,7 +252,7 @@ function report(propertyId) {
   const props=read('properties'); const p=props.find(x=>x.id===propertyId || x.propertyId===propertyId); if(!p) return null;
   const ev=read('evidence').filter(x=>x.propertyId===p.id); const docs=read('documents').filter(x=>x.propertyId===p.id);
   const layers=read('gis').filter(x=>x.propertyId===p.id); const a=assessment(p.id);
-  const intelligence=evidenceIntelligence(p.id); const propertyIntel=propertyIntelligence(p.id); const decisionIntel=buildDecisionIntelligence(p.id); const buyerAssistant=buyerDecisionAssistant({property:p,buyer:{},evidence:ev,decisionIntelligence:decisionIntel}); const transactionReadiness=buildTransactionReadiness({property:p,evidence:ev,documents:docs,gis:layers,buyerAssistant,decisionIntelligence:decisionIntel}); const watchtower=buildWatchtower({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}); const scenarioIntelligence=buildScenarioIntelligence({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}); const decisionReassessment=buildDecisionReassessment({property:p,evidence:ev,assessment:a,watchtower,scenarioIntelligence}); const actionOrchestration=buildActionOrchestration({property:p,watchtower,decisionReassessment,existingActions:read('actions').filter(x=>x.propertyId===p.id)}); const propertyTimeline=buildPropertyTimeline({property:p,evidence:ev,reports:read('reports').filter(x=>x.property?.id===p.id),audit:read('audit').filter(x=>x.entityId===p.id || x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),documents:docs,gis:layers}); const snapshots=read('snapshots').filter(x=>x.propertyId===p.id); const verificationWorkspace=buildWorkspace({property:p,cases:read('verification_cases').filter(x=>x.propertyId===p.id),evidence:ev}); return { reportId:id('rpt'), version:3, generatedAt:new Date().toISOString(), property:p, executiveSnapshot:{ decision:a.decision, evidenceCount:ev.length, documentCount:docs.length, gisLayerCount:layers.length, conflictCount:intelligence.conflicts.conflictCount, coverage:propertyIntel.evidenceCoverage, principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE' }, assessment:a, evidenceIntelligence:intelligence, propertyIntelligence:propertyIntel, decisionIntelligence:decisionIntel, buyerDecisionAssistant:buyerAssistant, transactionReadiness, evidenceGraph:buildEvidenceGraph({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}), evidenceWatchtower:watchtower, scenarioIntelligence, decisionReassessment, actionOrchestration, propertyTimeline, snapshotSummary:{count:snapshots.length,latest:snapshots[0]||null}, verificationWorkspace, provenanceSummary:buildProvenance({property:p,evidence:ev,documents:docs,gis:layers,audit:read('audit').filter(x=>x.entityId===p.id||x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),verificationCases:read('verification_cases')?.filter(x=>x.propertyId===p.id)||[]}), documents:docs, gis:layers, evidence:ev, evidenceIds:ev.map(x=>x.id), sourceReferences:[...new Set(ev.map(x=>x.sourceKey||x.source).filter(Boolean))], unresolved:ev.filter(x=>['UNRESOLVED','CONFLICTING','NOT_CHECKED'].includes(x.status)), disclaimer:'This report organizes available evidence. It is not a legal opinion, title certificate, valuation guarantee, or prediction of future returns.' };
+  const intelligence=evidenceIntelligence(p.id); const propertyIntel=propertyIntelligence(p.id); const decisionIntel=buildDecisionIntelligence(p.id); const buyerAssistant=buyerDecisionAssistant({property:p,buyer:{},evidence:ev,decisionIntelligence:decisionIntel}); const transactionReadiness=buildTransactionReadiness({property:p,evidence:ev,documents:docs,gis:layers,buyerAssistant,decisionIntelligence:decisionIntel}); const watchtower=buildWatchtower({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}); const scenarioIntelligence=buildScenarioIntelligence({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}); const decisionReassessment=buildDecisionReassessment({property:p,evidence:ev,assessment:a,watchtower,scenarioIntelligence}); const actionOrchestration=buildActionOrchestration({property:p,watchtower,decisionReassessment,existingActions:read('actions').filter(x=>x.propertyId===p.id)}); const propertyTimeline=buildPropertyTimeline({property:p,evidence:ev,reports:read('reports').filter(x=>x.property?.id===p.id),audit:read('audit').filter(x=>x.entityId===p.id || x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),documents:docs,gis:layers}); const snapshots=read('snapshots').filter(x=>x.propertyId===p.id); const verificationWorkspace=buildWorkspace({property:p,cases:read('verification_cases').filter(x=>x.propertyId===p.id),evidence:ev}); return { reportId:id('rpt'), version:3, generatedAt:new Date().toISOString(), property:p, executiveSnapshot:{ decision:a.decision, evidenceCount:ev.length, documentCount:docs.length, gisLayerCount:layers.length, conflictCount:intelligence.conflicts.conflictCount, coverage:propertyIntel.evidenceCoverage, principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE' }, assessment:a, evidenceIntelligence:intelligence, propertyIntelligence:propertyIntel, decisionIntelligence:decisionIntel, buyerDecisionAssistant:buyerAssistant, transactionReadiness, evidenceGraph:buildEvidenceGraph({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}), evidenceWatchtower:watchtower, scenarioIntelligence, decisionReassessment, actionOrchestration, propertyTimeline, snapshotSummary:{count:snapshots.length,latest:snapshots[0]||null}, verificationWorkspace, provenanceSummary:buildProvenance({property:p,evidence:ev,documents:docs,gis:layers,audit:read('audit').filter(x=>x.entityId===p.id||x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),verificationCases:read('verification_cases')?.filter(x=>x.propertyId===p.id)||[]}), documents:docs, gis:layers, evidence:ev, evidenceIds:ev.map(x=>x.id), sourceReferences:[...new Set(ev.map(x=>x.sourceKey||x.source).filter(Boolean))], unresolved:ev.filter(x=>isUnresolvedEvidenceStatus(x?.status)), disclaimer:'This report organizes available evidence. It is not a legal opinion, title certificate, valuation guarantee, or prediction of future returns.' };
 }
 
 function assessment(propertyId) {
@@ -610,13 +616,13 @@ app.post('/api/properties/:id/verification-cases', (req,res) => {
   const body=req.body||{}, ev=read('evidence').filter(x=>x.propertyId===p.id);
   const ids=[...new Set(Array.isArray(body.evidenceIds)?body.evidenceIds:[])];
   if(ids.some(x=>!ev.some(e=>e.id===x))) return res.status(400).json({error:'One or more evidenceIds are not linked to this property'});
-  const row=buildVerificationCase({property:p,evidenceIds:ids,sourceReference:body.sourceReference||'',createdBy:body.createdBy||'USER',priority:String(body.priority||'MEDIUM').toUpperCase(),reason:body.reason||'Verification requested'});
+  const row=buildVerificationCase({property:p,evidenceIds:ids,sourceReference:body.sourceReference||'',createdBy:'ADMIN_API',priority:String(body.priority||'MEDIUM').toUpperCase(),reason:body.reason||'Verification requested'});
   const rows=read('verification_cases'); rows.push(row); write('verification_cases',rows); audit('VERIFICATION_CASE_CREATED',p.id,{caseId:row.caseId,evidenceIds:ids,sourceReference:row.sourceReference}); res.status(201).json(row);
 });
 app.post('/api/properties/:id/verification-cases/:caseId/start', (req,res) => {
   const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const rows=read('verification_cases'); const row=rows.find(x=>x.propertyId===p.id&&x.caseId===req.params.caseId); if(!row) return res.status(404).json({error:'Verification case not found'});
-  row.status='IN_REVIEW'; appendEvent(row,'CASE_REVIEW_STARTED',req.body?.actor||'USER',{}); write('verification_cases',rows); audit('VERIFICATION_CASE_STARTED',p.id,{caseId:row.caseId}); res.json(row);
+  row.status='IN_REVIEW'; appendEvent(row,'CASE_REVIEW_STARTED','ADMIN_API',{}); write('verification_cases',rows); audit('VERIFICATION_CASE_STARTED',p.id,{caseId:row.caseId}); res.json(row);
 });
 app.post('/api/properties/:id/verification-cases/:caseId/result', (req,res) => {
   const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
@@ -624,7 +630,7 @@ app.post('/api/properties/:id/verification-cases/:caseId/result', (req,res) => {
   const result=String(req.body?.result||'').toUpperCase();
   if(isUnattestedVerifiedWrite(result)) return res.status(403).json({error:'VERIFIED requires a cryptographically authenticated reviewer decision.',code:'REVIEWER_ATTESTATION_REQUIRED'});
   if(!RESULTS.includes(result)) return res.status(400).json({error:'Invalid verification result'});
-  const actor=req.body?.actor||'USER';
+  const actor='ADMIN_API';
   applyResult(row,result,req.body?.notes||'',req.body?.confidenceImpact||'UNCHANGED',actor);
   const evidenceRows=read('evidence');
   const evidenceUpdate=applyEvidenceResult(evidenceRows,row,result,actor);
