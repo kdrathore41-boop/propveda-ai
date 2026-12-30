@@ -616,13 +616,13 @@ app.post('/api/properties/:id/verification-cases', (req,res) => {
   const body=req.body||{}, ev=read('evidence').filter(x=>x.propertyId===p.id);
   const ids=[...new Set(Array.isArray(body.evidenceIds)?body.evidenceIds:[])];
   if(ids.some(x=>!ev.some(e=>e.id===x))) return res.status(400).json({error:'One or more evidenceIds are not linked to this property'});
-  const row=buildVerificationCase({property:p,evidenceIds:ids,sourceReference:body.sourceReference||'',createdBy:body.createdBy||'USER',priority:String(body.priority||'MEDIUM').toUpperCase(),reason:body.reason||'Verification requested'});
+  const row=buildVerificationCase({property:p,evidenceIds:ids,sourceReference:body.sourceReference||'',createdBy:'ADMIN_API',priority:String(body.priority||'MEDIUM').toUpperCase(),reason:body.reason||'Verification requested'});
   const rows=read('verification_cases'); rows.push(row); write('verification_cases',rows); audit('VERIFICATION_CASE_CREATED',p.id,{caseId:row.caseId,evidenceIds:ids,sourceReference:row.sourceReference}); res.status(201).json(row);
 });
 app.post('/api/properties/:id/verification-cases/:caseId/start', (req,res) => {
   const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const rows=read('verification_cases'); const row=rows.find(x=>x.propertyId===p.id&&x.caseId===req.params.caseId); if(!row) return res.status(404).json({error:'Verification case not found'});
-  row.status='IN_REVIEW'; appendEvent(row,'CASE_REVIEW_STARTED',req.body?.actor||'USER',{}); write('verification_cases',rows); audit('VERIFICATION_CASE_STARTED',p.id,{caseId:row.caseId}); res.json(row);
+  row.status='IN_REVIEW'; appendEvent(row,'CASE_REVIEW_STARTED','ADMIN_API',{}); write('verification_cases',rows); audit('VERIFICATION_CASE_STARTED',p.id,{caseId:row.caseId}); res.json(row);
 });
 app.post('/api/properties/:id/verification-cases/:caseId/result', (req,res) => {
   const p=read('properties').find(x=>x.id===req.params.id || x.propertyId===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
@@ -630,7 +630,7 @@ app.post('/api/properties/:id/verification-cases/:caseId/result', (req,res) => {
   const result=String(req.body?.result||'').toUpperCase();
   if(isUnattestedVerifiedWrite(result)) return res.status(403).json({error:'VERIFIED requires a cryptographically authenticated reviewer decision.',code:'REVIEWER_ATTESTATION_REQUIRED'});
   if(!RESULTS.includes(result)) return res.status(400).json({error:'Invalid verification result'});
-  const actor=req.body?.actor||'USER';
+  const actor='ADMIN_API';
   applyResult(row,result,req.body?.notes||'',req.body?.confidenceImpact||'UNCHANGED',actor);
   const evidenceRows=read('evidence');
   const evidenceUpdate=applyEvidenceResult(evidenceRows,row,result,actor);
