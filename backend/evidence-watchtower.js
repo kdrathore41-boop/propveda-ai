@@ -1,4 +1,4 @@
-function norm(v) { return String(v || '').trim().toLowerCase().replace(/\\s+/g, ' '); }
+function norm(v) { return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); }
 const OPEN = new Set(['NOT_CHECKED','UNRESOLVED','CONFLICTING','PARTIALLY_VERIFIED','UNKNOWN','CLEAR']);
 const DIMENSIONS = ['TITLE','LEGAL','FINANCIAL','PLANNING','INFRASTRUCTURE','WATER','DOCUMENT','PROJECT'];
 function buildWatchtower({ property, evidence, assessment, propertyIntelligence }) {
