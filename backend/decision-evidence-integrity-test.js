@@ -71,7 +71,8 @@ assert.strictEqual(sourceSupportsEvidenceDimension({dimensions:['TITLE']},'WATER
 assert.strictEqual(isValidObservedAt('2026-12-30T12:00:00.000Z'),true);
 assert.strictEqual(isValidObservedAt('2026-02-30T12:00:00.000Z'),false);
 assert.strictEqual(isValidObservedAt('not-a-date'),false);
-const intel=decisionIntelligence('p1',{id:'p1'},[{id:'e1',dimension:'TITLE',status:'VERIFIED'},{id:'e2',dimension:'TITLE',status:'FUTURE_STATUS'}],{decision:'HOLD'},{freshness:[],conflicts:{conflictCount:0}});
+const intelEvidence=[{"id":"e1","dimension":"TITLE","status":"VERIFIED"},{"id":"e2","dimension":"TITLE","status":"FUTURE_STATUS"},{"id":"e3","dimension":"LEGAL","status":"VERIFIED"},{"id":"e4","dimension":"FINANCIAL","status":"VERIFIED"},{"id":"e5","dimension":"PLANNING","status":"VERIFIED"},{"id":"e6","dimension":"INFRASTRUCTURE","status":"VERIFIED"},{"id":"e7","dimension":"WATER","status":"VERIFIED"},{"id":"e8","dimension":"DOCUMENT","status":"VERIFIED"},{"id":"e9","dimension":"PROJECT","status":"VERIFIED"}];
+const intel=decisionIntelligence('p1',{id:'p1'},intelEvidence,{decision:'HOLD'},{freshness:[],conflicts:{conflictCount:0}});
 assert.strictEqual(intel.decisionBasis.unknownDimensions,1);
 assert.strictEqual(intel.whatWeKnow.length,7);
 assert(intel.whatNeedsVerification.some(x=>x.dimension==='TITLE'&&x.status==='UNKNOWN'));
