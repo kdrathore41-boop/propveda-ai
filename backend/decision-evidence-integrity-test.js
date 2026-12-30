@@ -5,6 +5,7 @@ const {buildPortfolio}=require('./portfolio-intelligence');
 const {buildProvenance,verifyProvenance}=require('./provenance');
 const {buildSnapshot,compareSnapshots,verifySnapshot}=require('./evidence-snapshot');
 const {evidenceFreshness,blocksDecisionFreshness}=require('./evidence-freshness');
+const {latestSnapshot,nextReportVersion,sourceReferenceDetails}=require('./report-integrity');
 const D=['TITLE','LEGAL','FINANCIAL','PLANNING','INFRASTRUCTURE','WATER','DOCUMENT','PROJECT'];
 const partial=D.map(d=>({dimension:d,status:'PARTIALLY_VERIFIED'}));
 const reassessed=reassessDecision(partial);
@@ -34,4 +35,14 @@ assert.strictEqual(evidenceFreshness({observedAt:new Date(now-181*86400000).toIS
 assert.strictEqual(blocksDecisionFreshness({observedAt:new Date(now-181*86400000).toISOString()},now),true);
 assert.strictEqual(evidenceFreshness({observedAt:new Date(now+86400000).toISOString()},now).label,'FUTURE_DATED');
 assert.strictEqual(blocksDecisionFreshness({observedAt:new Date(now+86400000).toISOString()},now),true);
+
+const older={snapshotId:'old',createdAt:'2026-01-01T00:00:00.000Z'};
+const newer={snapshotId:'new',createdAt:'2026-02-01T00:00:00.000Z'};
+assert.strictEqual(latestSnapshot([older,newer]).snapshotId,'new');
+assert.strictEqual(nextReportVersion([{property:{id:'internal-1'}},{property:{id:'internal-1'}}],'internal-1'),3);
+assert.strictEqual(nextReportVersion([{property:{id:'external-1'}}],'internal-1'),1);
+const refs=sourceReferenceDetails([{id:'e1',dimension:'TITLE',sourceKey:'registry',reference:'record-123',observedAt:'2026-01-01',status:'VERIFIED'},{id:'e2',dimension:'LEGAL'}]);
+assert.strictEqual(refs.length,1);
+assert.strictEqual(refs[0].evidenceId,'e1');
+assert.strictEqual(refs[0].reference,'record-123');
 console.log('Narmada X decision/evidence integrity tests: PASS');
