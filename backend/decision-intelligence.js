@@ -1,9 +1,19 @@
 const DIMENSIONS = ['TITLE','LEGAL','FINANCIAL','PLANNING','INFRASTRUCTURE','WATER','DOCUMENT','PROJECT'];
 const PRIORITY_ORDER = ['TITLE','LEGAL','DOCUMENT','PLANNING','FINANCIAL','PROJECT','INFRASTRUCTURE','WATER'];
+const VALID_EVIDENCE_STATUSES = new Set(['VERIFIED','PARTIALLY_VERIFIED','UNRESOLVED','CONFLICTING','NOT_CHECKED']);
+
+function normalizeEvidenceStatus(value) {
+  const status = String(value ?? 'NOT_CHECKED').trim().toUpperCase();
+  return VALID_EVIDENCE_STATUSES.has(status) ? status : 'NOT_CHECKED';
+}
+
+function isUnresolvedEvidenceStatus(value) {
+  return normalizeEvidenceStatus(value) !== 'VERIFIED';
+}
 
 function statusOf(items) {
   if (!items.length) return 'NOT_CHECKED';
-  const s = new Set(items.map(x => x.status || 'NOT_CHECKED'));
+  const s = new Set(items.map(x => normalizeEvidenceStatus(x?.status)));
   if (s.has('CONFLICTING')) return 'CONFLICTING';
   if (s.has('UNRESOLVED')) return 'UNRESOLVED';
   if (s.has('PARTIALLY_VERIFIED')) return 'PARTIALLY_VERIFIED';
@@ -76,4 +86,4 @@ function decisionIntelligence(propertyId, property, evidence, assessment, eviden
   };
 }
 
-module.exports = { decisionIntelligence, DIMENSIONS };
+module.exports = { decisionIntelligence, DIMENSIONS, normalizeEvidenceStatus, isUnresolvedEvidenceStatus };
