@@ -1209,7 +1209,7 @@ app.patch('/api/lead-inbox/:leadId', async (req,res) => {
 
 // Admin-only site visit management linked to qualified buyer leads.
 const SITE_VISIT_STATUSES = new Set(['SCHEDULED','CONFIRMED','COMPLETED','CANCELLED','NO_SHOW']);
-const cleanVisitText = (value, max=160) => String(value || '').trim().replace(/\\s+/g, ' ').slice(0, max);
+const cleanVisitText = (value, max=160) => String(value || '').trim().replace(/\s+/g, ' ').slice(0, max);
 const siteVisitLeadQueues = new Map();
 
 // The JSON MVP fallback is serialized per lead within this Node process.
@@ -1253,7 +1253,7 @@ app.post('/api/lead-inbox/:leadId/site-visits', async (req,res) => {
   if(!['BARELA','KATANGI'].includes(project)) return res.status(400).json({error:'Select Barela or Katangi for the visit.'});
   if(['BARELA','KATANGI'].includes(lead.preferredProject)&&lead.preferredProject!==project)
     return res.status(400).json({error:'Selected project does not match this lead preference.'});
-  if(!scheduledAt||Number.isNaN(parsedAt.getTime())||!/(Z|[+-]\\d{2}:?\\d{2})$/i.test(scheduledAt))
+  if(!scheduledAt||Number.isNaN(parsedAt.getTime())||!/(Z|[+-]\d{2}:?\d{2})$/i.test(scheduledAt))
     return res.status(400).json({error:'Provide a valid visit date and time with timezone.'});
   if(parsedAt.getTime()<Date.now()-60000) return res.status(400).json({error:'Visit time must be in the future.'});
   const now=new Date().toISOString();
