@@ -49,7 +49,7 @@ declare
   v_event_type text;
   v_event_id text;
 begin
-  if p_action not in ('SCHEDULE','UPDATE') then
+  if p_action not in ('SCHEDULE','UPDATE','SET_LEAD_STATUS') then
     raise exception 'Unsupported site visit action' using errcode = '22023';
   end if;
 
@@ -115,7 +115,7 @@ begin
       jsonb_build_object('project',v_visit.project,'scheduledAt',v_visit.scheduled_at,'requestKey',p_request_key),
       v_visit.created_at);
 
-  else
+  elsif p_action = 'UPDATE' then
     select * into v_visit from public.site_visits
     where visit_id = p_visit_id and lead_id = p_lead_id
     for update;
@@ -164,10 +164,28 @@ begin
     end if;
 
     v_event_type := 'SITE_VISIT_UPDATED';
-    v_event_id := 'sve_update_' || gen_random_uuid()::text;
+    v_event_id := 'sve_update_' || pg_catalog.gen_random_uuid()::text;
     insert into public.site_visit_events(event_id,lead_id,visit_id,event_type,payload,created_at)
     values (v_event_id,p_lead_id,v_visit.visit_id,v_event_type,
       jsonb_build_object('status',v_visit.status),v_visit.updated_at);
+  end if;
+
+  else
+    if coalesce(p_patch->>'status','') not in ('NEW','CONTACTED','QUALIFIED','CLOSED_WON','CLOSED_LOST','NURTURE') then
+      raise exception 'Invalid lead status' using errcode = '22023';
+    end if;
+    if exists (
+      select 1 from public.site_visits
+      where lead_id = p_lead_id and status in ('SCHEDULED','CONFIRMED')
+    ) then
+      raise exception 'Active site visits prevent independent lead status changes' using errcode = '23514';
+    end if;
+    update public.lead_submissions
+    set payload = jsonb_set(jsonb_set(v_lead_payload, '{status}', to_jsonb(p_patch->>'status'), true),
+                            '{updatedAt}', to_jsonb(p_patch->>'updatedAt'), true),
+        updated_at = (p_patch->>'updatedAt')::timestamptz
+    where lead_id = p_lead_id;
+    return jsonb_build_object('leadId',p_lead_id,'status',p_patch->>'status','updatedAt',p_patch->>'updatedAt');
   end if;
 
   return jsonb_build_object('duplicate', false, 'visit', jsonb_build_object(
