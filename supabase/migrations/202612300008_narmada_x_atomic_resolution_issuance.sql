@@ -60,7 +60,7 @@ begin
      or p_action is distinct from 'NARMADA_X_VILLAGE_IDENTITY_RESOLUTION'
      or p_entity_id is null or pg_catalog.length(pg_catalog.btrim(p_entity_id)) not between 1 and 200
      or p_details is null or pg_catalog.jsonb_typeof(p_details) is distinct from 'object'
-     or p_status not in ('VERIFIED','CANDIDATE','CONFLICT') then
+     or p_status is null or p_status not in ('VERIFIED','CANDIDATE','CONFLICT') then
     raise exception 'Invalid Narmada X resolution audit request';
   end if;
 
