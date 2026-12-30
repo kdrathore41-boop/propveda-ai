@@ -23,3 +23,6 @@ RLS is enabled and no anon or authenticated policies are created. The service-ro
 3. Add backup/restore verification and readiness checks before production cutover.
 
 Do not declare production readiness until application cutover, live migration, reconciliation, backup, and restore have each been independently verified.
+## Storage-model trade-off
+
+This is a compatibility bridge, not the final normalized relational model: each existing collection is stored as one JSONB array row. That preserves the current record shape and enables transactional multi-collection commits with optimistic concurrency, but it also means whole-collection read/write amplification and collection-level write contention. Before high-volume use, hot collections should move to per-record relational tables with appropriate indexes and foreign keys. The API cutover must measure collection sizes and request latency; do not treat this bridge as proof of unlimited scale.
