@@ -164,7 +164,7 @@ begin
     end if;
 
     v_event_type := 'SITE_VISIT_UPDATED';
-    v_event_id := 'sve_update_' || v_visit.visit_id || '_' || floor(extract(epoch from v_visit.updated_at)*1000)::bigint::text;
+    v_event_id := 'sve_update_' || gen_random_uuid()::text;
     insert into public.site_visit_events(event_id,lead_id,visit_id,event_type,payload,created_at)
     values (v_event_id,p_lead_id,v_visit.visit_id,v_event_type,
       jsonb_build_object('status',v_visit.status),v_visit.updated_at);
