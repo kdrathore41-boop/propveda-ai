@@ -11,6 +11,7 @@ assert.match(migration, /revoke all on public\.narmada_x_collection_state from p
 assert.match(migration, /grant select, insert, update on public\.narmada_x_collection_state to service_role/i);
 assert.match(migration, /create or replace function public\.narmada_x_commit_collections/i);
 assert.match(migration, /for update/i);
+assert.match(migration, /jsonb_typeof\(p_expected_versions->v_collection\) is distinct from 'number'/i);
 assert.match(migration, /using errcode = '40001'/i);
 assert.match(migration, /grant execute on function public\.narmada_x_commit_collections\(jsonb, jsonb\) to service_role/i);
 assert.match(migration, /on conflict \(collection_name\) do nothing/i);
