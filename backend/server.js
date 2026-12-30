@@ -29,6 +29,7 @@ const { buildSnapshot, compareSnapshots } = require('./evidence-snapshot');
 const { buildProvenance, verifyProvenance } = require('./provenance');
 const { evidenceFreshness, blocksDecisionFreshness } = require('./evidence-freshness');
 const { latestSnapshot, nextReportVersion, sourceReferenceDetails } = require('./report-integrity');
+const { summarizeDimensionEvidence, isOpenEvidenceStatus, isSupportedEvidenceDimension, sourceSupportsEvidenceDimension, isValidObservedAt } = require('./evidence-validation');
 const { buildVerificationCase, appendEvent, applyResult, applyEvidenceResult, buildWorkspace, STATUSES, RESULTS } = require('./verification-workflow');
 const { isUnattestedVerifiedWrite } = require('./verification-authorization');
 const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
@@ -205,18 +206,27 @@ function propertyIntelligence(propertyId) {
     const items = rows.filter(e => String(e.dimension || '').toUpperCase() === d);
     const fresh = items.map(e => evidenceFreshness(e));
     fresh.forEach(x => freshnessSummary[x.label]++);
-    const statuses = [...new Set(items.map(e => e.status || 'NOT_CHECKED'))];
+    const summary = summarizeDimensionEvidence(items);
+    const statuses = summary.statuses;
     const confidences = [...new Set(items.map(e => e.confidence || 'UNKNOWN'))];
     const conflicts = items.length > 1 && new Set(items.map(e => normalizeObservation(e.observation)).filter(Boolean)).size > 1;
-    const verifiedCount = items.filter(e => e.status === 'VERIFIED').length;
-    const unresolvedCount = items.filter(e => ['UNRESOLVED','CONFLICTING','NOT_CHECKED'].includes(e.status)).length;
-    byDim[d] = { evidenceCount: items.length, statuses, confidences, verifiedCount, unresolvedCount, conflictObserved: conflicts,
+    const verifiedCount = summary.verifiedCount;
+    const unresolvedCount = summary.unresolvedCount;
+    byDim[d] = { evidenceCount: items.length, statuses, openStatuses: summary.openStatuses, confidences, verifiedCount, unresolvedCount, conflictObserved: conflicts,
       evidenceIds: items.map(e => e.id), freshness: fresh };
     if (!items.length) gaps.push({ dimension: d, reason: 'NO_EVIDENCE', action: 'Collect and verify authoritative evidence for this dimension.' });
-    else if (conflicts || statuses.some(x => ['UNRESOLVED','CONFLICTING'].includes(x))) gaps.push({ dimension: d, reason: conflicts ? 'CONFLICTING_OBSERVATIONS' : 'UNRESOLVED_EVIDENCE', action: 'Resolve the conflicting or unresolved records before relying on this dimension.' });
-    else if (items.some((e, i) => fresh[i].label === 'FUTURE_DATED')) gaps.push({ dimension: d, reason: 'FUTURE_DATED_EVIDENCE', action: 'Confirm the observation date; future-dated evidence cannot support a decision.' });
+    else if (conflicts || summary.openStatuses.length) {
+      const reason = conflicts ? 'CONFLICTING_OBSERVATIONS'
+        : summary.openStatuses.includes('CONFLICTING') ? 'CONFLICTING_EVIDENCE'
+        : summary.openStatuses.includes('UNRESOLVED') ? 'UNRESOLVED_EVIDENCE'
+        : summary.openStatuses.includes('PARTIALLY_VERIFIED') ? 'PARTIALLY_VERIFIED_EVIDENCE'
+        : summary.openStatuses.includes('NOT_CHECKED') ? 'UNVERIFIED_EVIDENCE'
+        : 'UNKNOWN_EVIDENCE_STATUS';
+      gaps.push({ dimension: d, reason, openStatuses: summary.openStatuses, action: 'Resolve every open or unrecognized evidence status before relying on this dimension.' });
+    }
+    if (items.some((e, i) => fresh[i].label === 'FUTURE_DATED')) gaps.push({ dimension: d, reason: 'FUTURE_DATED_EVIDENCE', action: 'Confirm the observation date; future-dated evidence cannot support a decision.' });
     else if (items.some((e, i) => fresh[i].label === 'STALE')) gaps.push({ dimension: d, reason: 'STALE_EVIDENCE', action: 'Refresh the relevant source record before decision use.' });
-    if (verifiedCount) findings.push({ dimension: d, type: 'VERIFIED_EVIDENCE_PRESENT', evidenceCount: verifiedCount, confidence: confidences.includes('HIGH') ? 'HIGH' : confidences.includes('MEDIUM') ? 'MEDIUM' : 'LOW_OR_UNKNOWN' });
+    if (verifiedCount) findings.push({ dimension: d, type: 'VERIFIED_EVIDENCE_PRESENT', evidenceCount: verifiedCount, coexistingOpenEvidenceCount: unresolvedCount, coexistingOpenStatuses: summary.openStatuses, requiresContext: unresolvedCount > 0 || conflicts, confidence: confidences.includes('HIGH') ? 'HIGH' : confidences.includes('MEDIUM') ? 'MEDIUM' : 'LOW_OR_UNKNOWN' });
   }
   const conflicts = crossCheckEvidence(property.id);
   const assessmentResult = assessment(property.id);
@@ -250,7 +260,9 @@ function report(propertyId) {
   const props=read('properties'); const p=props.find(x=>x.id===propertyId || x.propertyId===propertyId); if(!p) return null;
   const ev=read('evidence').filter(x=>x.propertyId===p.id); const docs=read('documents').filter(x=>x.propertyId===p.id);
   const layers=read('gis').filter(x=>x.propertyId===p.id); const a=assessment(p.id);
-  const intelligence=evidenceIntelligence(p.id); const propertyIntel=propertyIntelligence(p.id); const decisionIntel=buildDecisionIntelligence(p.id); const buyerAssistant=buyerDecisionAssistant({property:p,buyer:{},evidence:ev,decisionIntelligence:decisionIntel}); const transactionReadiness=buildTransactionReadiness({property:p,evidence:ev,documents:docs,gis:layers,buyerAssistant,decisionIntelligence:decisionIntel}); const watchtower=buildWatchtower({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}); const scenarioIntelligence=buildScenarioIntelligence({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}); const decisionReassessment=buildDecisionReassessment({property:p,evidence:ev,assessment:a,watchtower,scenarioIntelligence}); const actionOrchestration=buildActionOrchestration({property:p,watchtower,decisionReassessment,existingActions:read('actions').filter(x=>x.propertyId===p.id)}); const propertyTimeline=buildPropertyTimeline({property:p,evidence:ev,reports:read('reports').filter(x=>x.property?.id===p.id),audit:read('audit').filter(x=>x.entityId===p.id || x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),documents:docs,gis:layers}); const snapshots=read('snapshots').filter(x=>x.propertyId===p.id); const verificationWorkspace=buildWorkspace({property:p,cases:read('verification_cases').filter(x=>x.propertyId===p.id),evidence:ev}); return { reportId:id('rpt'), version:3, generatedAt:new Date().toISOString(), property:p, executiveSnapshot:{ decision:a.decision, evidenceCount:ev.length, documentCount:docs.length, gisLayerCount:layers.length, conflictCount:intelligence.conflicts.conflictCount, coverage:propertyIntel.evidenceCoverage, principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE' }, assessment:a, evidenceIntelligence:intelligence, propertyIntelligence:propertyIntel, decisionIntelligence:decisionIntel, buyerDecisionAssistant:buyerAssistant, transactionReadiness, evidenceGraph:buildEvidenceGraph({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}), evidenceWatchtower:watchtower, scenarioIntelligence, decisionReassessment, actionOrchestration, propertyTimeline, snapshotSummary:{count:snapshots.length,latest:latestSnapshot(snapshots)}, verificationWorkspace, provenanceSummary:buildProvenance({property:p,evidence:ev,documents:docs,gis:layers,audit:read('audit').filter(x=>x.entityId===p.id||x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),verificationCases:read('verification_cases')?.filter(x=>x.propertyId===p.id)||[]}), documents:docs, gis:layers, evidence:ev, evidenceIds:ev.map(x=>x.id), sourceReferences:[...new Set(ev.map(x=>x.sourceKey||x.source).filter(Boolean))], sourceReferenceDetails:sourceReferenceDetails(ev), unresolved:ev.filter(x=>['UNRESOLVED','CONFLICTING','NOT_CHECKED','PARTIALLY_VERIFIED','UNKNOWN','CLEAR'].includes(x.status)||blocksDecisionFreshness(x)), disclaimer:'This report organizes available evidence. It is not a legal opinion, title certificate, valuation guarantee, or prediction of future returns.' };
+  const provenanceSummary=buildProvenance({property:p,evidence:ev,documents:docs,gis:layers,audit:read('audit').filter(x=>x.entityId===p.id||x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),verificationCases:read('verification_cases')?.filter(x=>x.propertyId===p.id)||[]});
+  const provenanceIntegrity=verifyProvenance(provenanceSummary);
+  const intelligence=evidenceIntelligence(p.id); const propertyIntel=propertyIntelligence(p.id); const decisionIntel=buildDecisionIntelligence(p.id); const buyerAssistant=buyerDecisionAssistant({property:p,buyer:{},evidence:ev,decisionIntelligence:decisionIntel}); const transactionReadiness=buildTransactionReadiness({property:p,evidence:ev,documents:docs,gis:layers,buyerAssistant,decisionIntelligence:decisionIntel}); const watchtower=buildWatchtower({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}); const scenarioIntelligence=buildScenarioIntelligence({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}); const decisionReassessment=buildDecisionReassessment({property:p,evidence:ev,assessment:a,watchtower,scenarioIntelligence}); const actionOrchestration=buildActionOrchestration({property:p,watchtower,decisionReassessment,existingActions:read('actions').filter(x=>x.propertyId===p.id)}); const propertyTimeline=buildPropertyTimeline({property:p,evidence:ev,reports:read('reports').filter(x=>x.property?.id===p.id),audit:read('audit').filter(x=>x.entityId===p.id || x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),documents:docs,gis:layers}); const snapshots=read('snapshots').filter(x=>x.propertyId===p.id); const verificationWorkspace=buildWorkspace({property:p,cases:read('verification_cases').filter(x=>x.propertyId===p.id),evidence:ev}); return { reportId:id('rpt'), version:3, generatedAt:new Date().toISOString(), property:p, executiveSnapshot:{ decision:a.decision, evidenceCount:ev.length, documentCount:docs.length, gisLayerCount:layers.length, conflictCount:intelligence.conflicts.conflictCount, coverage:propertyIntel.evidenceCoverage, principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE' }, assessment:a, evidenceIntelligence:intelligence, propertyIntelligence:propertyIntel, decisionIntelligence:decisionIntel, buyerDecisionAssistant:buyerAssistant, transactionReadiness, evidenceGraph:buildEvidenceGraph({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}), evidenceWatchtower:watchtower, scenarioIntelligence, decisionReassessment, actionOrchestration, propertyTimeline, snapshotSummary:{count:snapshots.length,latest:latestSnapshot(snapshots)}, verificationWorkspace, provenanceSummary, provenanceIntegrity, documents:docs, gis:layers, evidence:ev, evidenceIds:ev.map(x=>x.id), sourceReferences:[...new Set(ev.map(x=>x.sourceKey||x.source).filter(Boolean))], sourceReferenceDetails:sourceReferenceDetails(ev), unresolved:ev.filter(x=>isOpenEvidenceStatus(x.status)||blocksDecisionFreshness(x)), disclaimer:'This report organizes available evidence. It is not a legal opinion, title certificate, valuation guarantee, or prediction of future returns.' };
 }
 
 function assessment(propertyId) {
@@ -508,8 +520,12 @@ app.post('/api/properties/:id/evidence/ingest', (req,res) => {
   const sourceKey=String(b.sourceKey||'').toUpperCase(); const source=getSource(sourceKey);
   if(!source) return res.status(400).json({error:'Unknown sourceKey'});
   if(!b.dimension || !b.observation) return res.status(400).json({error:'dimension and observation are required'});
-  const row={ id:id('ev'), propertyId:p.id, dimension:String(b.dimension).toUpperCase(), observation:String(b.observation), source:source.name,
-    sourceKey:source.key, reference:b.reference||'', observedAt:b.observedAt||new Date().toISOString(),
+  const dimension=String(b.dimension).trim().toUpperCase();
+  if(!sourceSupportsEvidenceDimension(source,dimension)) return res.status(400).json({error:'Dimension is not supported by the selected source.',code:'SOURCE_DIMENSION_MISMATCH'});
+  const observedAt=b.observedAt||new Date().toISOString();
+  if(!isValidObservedAt(observedAt)) return res.status(400).json({error:'observedAt must be a valid date or ISO-8601 timestamp.'});
+  const row={ id:id('ev'), propertyId:p.id, dimension, observation:String(b.observation), source:source.name,
+    sourceKey:source.key, reference:b.reference||'', observedAt,
     status:VALID_STATUS.includes(b.status)?b.status:'NOT_CHECKED', confidence:VALID_CONFIDENCE.includes(b.confidence)?b.confidence:'UNKNOWN',
     verificationMethod:b.verificationMethod||source.accessMethod, rawEvidenceRef:b.rawEvidenceRef||'', notes:b.notes||'', createdAt:new Date().toISOString() };
   const rows=read('evidence'); rows.push(row); write('evidence',rows); audit('EVIDENCE_INGESTED',row.id,{propertyId:p.id,sourceKey:source.key,dimension:row.dimension}); res.status(201).json(row);
@@ -857,6 +873,10 @@ app.post('/api/properties/:id/evidence', (req, res) => {
   if (!props.some(p => p.id === req.params.id)) return res.status(404).json({ error: 'Property not found' });
   const b = req.body || {};
   if (!b.dimension || !b.observation || !b.source) return res.status(400).json({ error: 'dimension, observation and source are required' });
+  const dimension = String(b.dimension).trim().toUpperCase();
+  if (!isSupportedEvidenceDimension(dimension)) return res.status(400).json({ error: 'Unsupported evidence dimension.' });
+  const observedAt = b.observedAt || new Date().toISOString();
+  if (!isValidObservedAt(observedAt)) return res.status(400).json({ error: 'observedAt must be a valid date or ISO-8601 timestamp.' });
   if (isUnattestedVerifiedWrite(b.status)) return res.status(403).json({ error: 'VERIFIED requires a cryptographically authenticated reviewer decision.', code: 'REVIEWER_ATTESTATION_REQUIRED' });
   const status = VALID_STATUS.includes(b.status) ? b.status : 'NOT_CHECKED';
   const confidence = VALID_CONFIDENCE.includes(b.confidence) ? b.confidence : 'UNKNOWN';
@@ -865,7 +885,7 @@ app.post('/api/properties/:id/evidence', (req, res) => {
   if (closureStage && (String(b.dimension).toUpperCase() !== 'MORTGAGE_CLOSURE' || !validClosureStages.includes(closureStage))) return res.status(400).json({ error: 'Invalid mortgage closure stage' });
   const documentDate = String(b.documentDate || '').trim();
   if (documentDate && !/^\d{4}-\d{2}-\d{2}$/.test(documentDate)) return res.status(400).json({ error: 'documentDate must use YYYY-MM-DD format' });
-  const row = { id: id('ev'), propertyId: req.params.id, dimension: String(b.dimension).toUpperCase(), observation: String(b.observation), source: String(b.source), reference: b.reference || '', observedAt: b.observedAt || new Date().toISOString(), status, confidence, notes: b.notes || '', ...(closureStage ? { closureStage } : {}), ...(documentDate ? { documentDate } : {}), createdAt: new Date().toISOString() };
+  const row = { id: id('ev'), propertyId: req.params.id, dimension, observation: String(b.observation), source: String(b.source), reference: b.reference || '', observedAt, status, confidence, notes: b.notes || '', ...(closureStage ? { closureStage } : {}), ...(documentDate ? { documentDate } : {}), createdAt: new Date().toISOString() };
   const rows = read('evidence'); rows.push(row); write('evidence', rows); audit('EVIDENCE_ADDED', row.id, { propertyId: req.params.id, dimension: row.dimension, status }); res.status(201).json(row);
 });
 app.post('/api/properties/:id/verify', (req, res) => {
@@ -895,7 +915,9 @@ app.get('/api/properties/:id/gis', (req,res) => res.json(read('gis').filter(g =>
 app.post('/api/properties/:id/gis', (req,res) => {
   const p=read('properties').find(x=>x.id===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const b=req.body||{}; if(!b.layer || !b.observation) return res.status(400).json({error:'layer and observation are required'});
-  const row={id:id('gis'),propertyId:p.id,layer:String(b.layer).toUpperCase(),observation:String(b.observation),source:b.source||'',reference:b.reference||'',observedAt:b.observedAt||new Date().toISOString(),confidence:VALID_CONFIDENCE.includes(b.confidence)?b.confidence:'UNKNOWN',coordinates:b.coordinates||null,distanceKm:b.coordinates&&p.coordinates?haversineKm(p.coordinates,b.coordinates):null,createdAt:new Date().toISOString()};
+  const observedAt=b.observedAt||new Date().toISOString();
+  if(!isValidObservedAt(observedAt)) return res.status(400).json({error:'observedAt must be a valid date or ISO-8601 timestamp.'});
+  const row={id:id('gis'),propertyId:p.id,layer:String(b.layer).toUpperCase(),observation:String(b.observation),source:b.source||'',reference:b.reference||'',observedAt,confidence:VALID_CONFIDENCE.includes(b.confidence)?b.confidence:'UNKNOWN',coordinates:b.coordinates||null,distanceKm:b.coordinates&&p.coordinates?haversineKm(p.coordinates,b.coordinates):null,createdAt:new Date().toISOString()};
   const rows=read('gis'); rows.push(row); write('gis',rows); audit('GIS_EVIDENCE_ADDED',row.id,{propertyId:p.id,layer:row.layer}); res.status(201).json(row);
 });
 

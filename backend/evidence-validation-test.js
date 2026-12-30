@@ -1,0 +1,16 @@
+const assert=require('assert');
+const {summarizeDimensionEvidence,isSupportedEvidenceDimension,sourceSupportsEvidenceDimension,isValidObservedAt}=require('./evidence-validation');
+const summary=summarizeDimensionEvidence([{status:'VERIFIED'},{status:'UNKNOWN'},{status:'PARTIALLY_VERIFIED'},{status:'FUTURE_VALUE'}]);
+assert.strictEqual(summary.verifiedCount,1);
+assert.strictEqual(summary.unresolvedCount,3);
+assert.deepStrictEqual(summary.openStatuses,['UNKNOWN','PARTIALLY_VERIFIED']);
+assert.strictEqual(isSupportedEvidenceDimension('TITLE'),true);
+assert.strictEqual(isSupportedEvidenceDimension('MORTGAGE_CLOSURE'),true);
+assert.strictEqual(isSupportedEvidenceDimension('MADE_UP'),false);
+assert.strictEqual(sourceSupportsEvidenceDimension({dimensions:['TITLE','LEGAL']},'LEGAL'),true);
+assert.strictEqual(sourceSupportsEvidenceDimension({dimensions:['TITLE']},'WATER'),false);
+assert.strictEqual(isValidObservedAt('2026-12-30T12:00:00.000Z'),true);
+assert.strictEqual(isValidObservedAt('2026-02-30T12:00:00.000Z'),false);
+assert.strictEqual(isValidObservedAt('not-a-date'),false);
+assert.strictEqual(isValidObservedAt(''),false);
+console.log('Narmada X evidence validation tests: PASS');

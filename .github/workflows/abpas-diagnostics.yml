@@ -12,6 +12,7 @@ on:
       - security/narmada-x-reviewer-rpc-hmac-proof-ci
       - test/narmada-x-postgres-hmac-integration
       - security/narmada-x-atomic-review-issuance
+      - security/narmada-x-decision-evidence-integrity
     paths:
       - "backend/**"
       - ".github/workflows/abpas-diagnostics.yml"
