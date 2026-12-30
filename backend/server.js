@@ -32,6 +32,7 @@ const { isUnattestedVerifiedWrite } = require('./verification-authorization');
 const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
 const { createReviewerKeyAdminRouter } = require('./reviewer-key-admin-routes');
 const { SupabaseLeadStore } = require('./supabase-lead-store');
+const { assertLeadStorageConfig } = require('./lead-storage-config-guard');
 const { SupabaseNarmadaAuditStore } = require('./supabase-narmada-audit-store');
 const { createNarmadaXReviewRouter } = require('./narmada-x-review-routes');
 const { createWhatsAppWebhookRouter } = require('./whatsapp-webhook');
@@ -1344,7 +1345,10 @@ app.patch('/api/site-visits/:visitId', async (req,res) => {
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Internal server error' }); });
 app.get('*', (req, res) => res.sendFile(path.join(FRONTEND, 'index.html')));
 async function startServer() {
-  if (supabaseLeadStore.partiallyConfigured) throw new Error('Set both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, or leave both unset.');
+  assertLeadStorageConfig({
+    configured: supabaseLeadStore.configured,
+    partiallyConfigured: supabaseLeadStore.partiallyConfigured
+  });
   if (supabaseLeadStore.configured) {
     const migration = await supabaseLeadStore.importLegacyIfEmpty(read('lead_submissions'), read('site_visits'));
     if (migration.imported) console.log('Imported legacy lead data into Supabase:', migration.leads, 'leads,', migration.visits, 'visits');
