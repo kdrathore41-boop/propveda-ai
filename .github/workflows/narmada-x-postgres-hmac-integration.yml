@@ -118,6 +118,7 @@ jobs:
           (
             psql -v ON_ERROR_STOP=1 <<'SQL'
             begin;
+            select pg_advisory_xact_lock(hashtextextended('nx-race-ci-reviewer' || chr(31) || 'nx-race-ci-key',741920282));
             update public.narmada_x_reviewer_keys
                set status='REVOKED',revoked_at=clock_timestamp(),revoked_by='CI',
                    revocation_reason='revocation-first concurrency fixture'
@@ -169,7 +170,7 @@ jobs:
           issuance_pid=$!
           for attempt in $(seq 1 100); do test -f /tmp/nx-issuance-lock-ready && break; sleep 0.05; done
           test -f /tmp/nx-issuance-lock-ready
-          psql -v ON_ERROR_STOP=1 -c "update public.narmada_x_reviewer_keys set status='REVOKED',revoked_at=clock_timestamp(),revoked_by='CI',revocation_reason='issuance-first concurrency fixture' where reviewer_id='nx-race-ci-reviewer' and key_id='nx-race-ci-key'"
+          psql -v ON_ERROR_STOP=1 -c "select pg_advisory_xact_lock(hashtextextended('nx-race-ci-reviewer' || chr(31) || 'nx-race-ci-key',741920282)); update public.narmada_x_reviewer_keys set status='REVOKED',revoked_at=clock_timestamp(),revoked_by='CI',revocation_reason='issuance-first concurrency fixture' where reviewer_id='nx-race-ci-reviewer' and key_id='nx-race-ci-key'"
           wait "$issuance_pid"
           test "$(psql -At -c "select count(*) from public.narmada_x_audit_events where event_id='123e4567-e89b-42d3-a456-426614174806' and details->>'status'='VERIFIED'")" -eq 1
           test "$(psql -At -c "select status from public.narmada_x_reviewer_keys where reviewer_id='nx-race-ci-reviewer' and key_id='nx-race-ci-key'")" = "REVOKED"
