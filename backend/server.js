@@ -168,12 +168,7 @@ function haversineKm(a,b) {
   const h=Math.sin(dLat/2)**2+Math.cos(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.sin(dLng/2)**2;
   return r*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
 }
-function parseDate(value) { const d = new Date(value); return Number.isNaN(d.getTime()) ? null : d; }
-function evidenceFreshness(e) {
-  const d=parseDate(e.observedAt); if(!d) return {label:'UNKNOWN', ageDays:null};
-  const age=Math.max(0, Math.floor((Date.now()-d.getTime())/86400000));
-  return { label: age<=30?'FRESH':age<=180?'AGING':'STALE', ageDays:age };
-}
+
 function normalizeObservation(value) { return String(value||'').trim().toLowerCase().replace(/\s+/g,' '); }
 function crossCheckEvidence(propertyId) {
   const rows=read('evidence').filter(e=>e.propertyId===propertyId);
