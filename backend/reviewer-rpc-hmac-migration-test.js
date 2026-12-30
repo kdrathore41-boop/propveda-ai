@@ -57,6 +57,8 @@ assert.strictEqual((migration.match(/^create or replace function public\.revoke_
   'migration must define exactly one revocation RPC wrapper');
 assert.strictEqual((migration.match(/perform private\.narmada_x_verify_rpc_proof\(/g) || []).length, 3,
   'all three SECURITY DEFINER RPCs must invoke the database-side proof verifier');
+assert(migration.indexOf('for share;') < migration.indexOf('v_now:=pg_catalog.clock_timestamp();'), 'proof-key validity time must be captured after acquiring the proof-key lock');
+assert(migration.includes('order by reviewer_id,key_id for update'), 'revoke/rotate must lock reviewer rows in a consistent order');
 assert(!/^as \$$/m.test(migration) && !/^\$;$/m.test(migration),
   'migration must not contain malformed single-dollar PL/pgSQL delimiters');
 assert.strictEqual((migration.match(/^(?:as|do) \$\$/gm) || []).length,
