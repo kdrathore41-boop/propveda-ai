@@ -70,10 +70,12 @@ begin
       raise exception 'VERIFIED issuance requires a reviewer identity and key';
     end if;
 
+    perform pg_catalog.pg_advisory_xact_lock_shared(
+      pg_catalog.hashtextextended(p_reviewer_id || E'\x1f' || p_key_id,741920282)
+    );
     select * into v_key
       from public.narmada_x_reviewer_keys
-     where reviewer_id = p_reviewer_id and key_id = p_key_id
-     for share;
+     where reviewer_id = p_reviewer_id and key_id = p_key_id;
 
     if not found then
       raise exception 'Reviewer key is not currently active';
