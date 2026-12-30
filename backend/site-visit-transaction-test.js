@@ -19,7 +19,7 @@ const checks = [
   ['Supabase visit reads and writes preserve the idempotency key', /requestKey: row\.request_key/i.test(store) && /request_key: visit\.requestKey/i.test(store)],
   ['legacy import resumes missing records instead of stopping when leads exist', /existingLeadIds/i.test(store) && /existingVisitIds/i.test(store) && /resolution=ignore-duplicates/i.test(store)],
   ['legacy import preserves request keys and rejects conflicting key ownership', /request_key: requestKey/i.test(store) && /already assigned to a different visit/i.test(store)],
-  ['frontend retains same idempotency key for retry of unchanged form', /requestFingerprint!==fingerprint/i.test(inbox) && /Idempotency-Key/i.test(inbox)],
+  ['frontend retains same idempotency key for retry of unchanged form', /getVisitRetry\(leadId,fingerprint\)/i.test(inbox) && /sessionStorage\.setItem/i.test(inbox) && /Idempotency-Key/i.test(inbox)],\n  ['frontend clears persisted retry key only after successful scheduling', /clearVisitRetry\(leadId\)/i.test(inbox) && inbox.indexOf('clearVisitRetry(leadId)') > inbox.indexOf('await call(')],
   ['SQL rechecks closed visit state under row lock', /for update;[\s\S]*?closed site visit cannot be reopened/i.test(migration)],
   ['lead status changes share the lead lock and reject active visits', /SET_LEAD_STATUS/i.test(migration) && /active site visits prevent independent lead status changes/i.test(migration)],
   ['closing last active visit restores lead status transactionally', /not v_has_active[\s\S]*?update public\.lead_submissions/i.test(migration)]
