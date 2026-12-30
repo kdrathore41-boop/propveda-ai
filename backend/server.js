@@ -82,7 +82,7 @@ app.use('/api/legal-intelligence', legalIntelligenceRouter);
 app.use('/api/narmada-x/reviewer-keys', createReviewerKeyAdminRouter({ keyStore: new SupabaseReviewerKeyStore() }));
 app.use('/api/narmada-x/review', createNarmadaXReviewRouter({
   keyStore: new SupabaseReviewerKeyStore(),
-  appendAudit: (...args) => new SupabaseNarmadaAuditStore().appendNarmadaAuditEvent(...args)
+  appendResolutionAudit: (...args) => new SupabaseNarmadaAuditStore().recordVillageIdentityResolution(...args)
 }));
 app.use(express.static(FRONTEND));
 
