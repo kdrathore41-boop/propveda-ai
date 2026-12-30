@@ -1,4 +1,4 @@
-const CACHE = "propveda-shell-v1";
+const CACHE = "narmada-x-shell-v2";
 const SHELL = ["/", "/index.html", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", event => {
