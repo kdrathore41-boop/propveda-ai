@@ -213,7 +213,8 @@ function propertyIntelligence(propertyId) {
       evidenceIds: items.map(e => e.id), freshness: fresh };
     if (!items.length) gaps.push({ dimension: d, reason: 'NO_EVIDENCE', action: 'Collect and verify authoritative evidence for this dimension.' });
     else if (conflicts || statuses.some(x => ['UNRESOLVED','CONFLICTING'].includes(x))) gaps.push({ dimension: d, reason: conflicts ? 'CONFLICTING_OBSERVATIONS' : 'UNRESOLVED_EVIDENCE', action: 'Resolve the conflicting or unresolved records before relying on this dimension.' });
-    else if (items.some((e, i) => fresh[i].label === 'FUTURE_DATED')) gaps.push({ dimension: d, reason: 'FUTURE_DATED_EVIDENCE', action: 'Confirm the observation date; future-dated evidence cannot support a decision.' });\n    else if (items.some((e, i) => fresh[i].label === 'STALE')) gaps.push({ dimension: d, reason: 'STALE_EVIDENCE', action: 'Refresh the relevant source record before decision use.' });
+    else if (items.some((e, i) => fresh[i].label === 'FUTURE_DATED')) gaps.push({ dimension: d, reason: 'FUTURE_DATED_EVIDENCE', action: 'Confirm the observation date; future-dated evidence cannot support a decision.' });
+    else if (items.some((e, i) => fresh[i].label === 'STALE')) gaps.push({ dimension: d, reason: 'STALE_EVIDENCE', action: 'Refresh the relevant source record before decision use.' });
     if (verifiedCount) findings.push({ dimension: d, type: 'VERIFIED_EVIDENCE_PRESENT', evidenceCount: verifiedCount, confidence: confidences.includes('HIGH') ? 'HIGH' : confidences.includes('MEDIUM') ? 'MEDIUM' : 'LOW_OR_UNKNOWN' });
   }
   const conflicts = crossCheckEvidence(property.id);
@@ -273,7 +274,8 @@ function assessment(propertyId) {
         : statuses.has('PARTIALLY_VERIFIED') ? 'PARTIALLY_VERIFIED'
         : statuses.size > 0 && [...statuses].every(s => s === 'VERIFIED') ? 'VERIFIED'
         : 'NOT_CHECKED';
-      const freshnessBlocked = rows.some(r => blocksDecisionFreshness(r));\n      risks[d] = { status: status === 'VERIFIED' && freshnessBlocked ? 'PARTIALLY_VERIFIED' : status, confidence, evidenceCount: rows.length, freshnessBlocked };
+      const freshnessBlocked = rows.some(r => blocksDecisionFreshness(r));
+      risks[d] = { status: status === 'VERIFIED' && freshnessBlocked ? 'PARTIALLY_VERIFIED' : status, confidence, evidenceCount: rows.length, freshnessBlocked };
     }
   }
   const { evaluateAssessmentDecision } = require('./decision-gate');
