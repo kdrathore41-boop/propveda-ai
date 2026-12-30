@@ -33,7 +33,7 @@ set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_actor public.narmada_x_reviewer_keys%rowtype;
-  v_now timestamptz := now();
+  v_now timestamptz;
 begin
   if p_reviewer_id is null or length(trim(p_reviewer_id)) = 0 or length(p_reviewer_id) > 120
      or p_key_id is null or length(trim(p_key_id)) = 0 or length(p_key_id) > 120
@@ -122,7 +122,7 @@ begin
      or p_new_public_key_pem not like '-----BEGIN PUBLIC KEY-----%'
      or position('PRIVATE KEY' in p_new_public_key_pem) > 0
      or p_valid_from is null or p_valid_until is null or p_valid_from >= p_valid_until
-     or p_valid_from > v_now or p_valid_until <= v_now
+     
      or p_rotated_by is null or length(trim(p_rotated_by)) = 0
      or p_actor_key_id is null or length(trim(p_actor_key_id)) = 0
      or p_reason is null or length(trim(p_reason)) = 0 or length(p_reason) > 500
@@ -214,6 +214,10 @@ begin
 
   -- Serialize concurrent bootstrap attempts; only one transaction may inspect/consume the empty registry.
   perform pg_advisory_xact_lock(741920281);
+  v_now := clock_timestamp();
+  if p_valid_from > v_now or p_valid_until <= v_now then
+    raise exception 'Initial reviewer validity window has elapsed';
+  end if;
 
   if exists (select 1 from public.narmada_x_reviewer_keys)
      or exists (select 1 from public.narmada_x_reviewer_key_events) then
