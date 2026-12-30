@@ -92,6 +92,7 @@ class SupabaseReviewerKeyStore {
 
   async registerReviewerKey({ reviewerId, keyId, publicKeyPem, canRevokeKeys = false, canRegisterKeys = false, validFrom, validUntil, registeredBy, actorKeyId, reason, eventId } = {}) {
     if (!this.configured) throw new Error('Reviewer key storage is not configured.');
+    if (canRegisterKeys === true) throw new Error('Registrar capability can only be granted by the database operator.');
     const clean = (value, max, field) => validateCanonicalReviewerText(value, max, field);
     const input = {
       p_reviewer_id: clean(reviewerId, 120, 'reviewerId'), p_key_id: clean(keyId, 120, 'keyId'),

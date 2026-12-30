@@ -182,4 +182,76 @@ begin
 end;
 $$;
 
+
+-- Owner-only capability RPC: exercise a real successful update and lifecycle event.
+do $operator_positive$
+declare v_result jsonb; v_event_count integer; v_register boolean; v_revoke boolean;
+begin
+  if current_user <> 'postgres' then
+    raise exception 'CI operator positive test must execute as postgres';
+  end if;
+
+  v_result := public.operator_set_narmada_x_reviewer_capabilities(
+    'nx-hmac-test-actor','nx-hmac-test-actor-key',false,false,
+    'CI owner-only capability demotion',
+    '123e4567-e89b-42d3-a456-426614174505'
+  );
+  if v_result->>'status' <> 'UPDATED' then
+    raise exception 'Owner-only capability update failed: %',v_result;
+  end if;
+
+  select can_revoke_keys,can_register_keys into v_revoke,v_register
+    from public.narmada_x_reviewer_keys
+   where reviewer_id='nx-hmac-test-actor' and key_id='nx-hmac-test-actor-key';
+  if v_revoke is distinct from false or v_register is distinct from false then
+    raise exception 'Owner-only capability values were not persisted';
+  end if;
+
+  select count(*) into v_event_count
+    from public.narmada_x_reviewer_key_events
+   where event_id='123e4567-e89b-42d3-a456-426614174505'
+     and event_type='KEY_CAPABILITIES_CHANGED'
+     and actor_id='DATABASE_OPERATOR'
+     and actor_key_id='POSTGRES_SQL_EDITOR';
+  if v_event_count <> 1 then
+    raise exception 'Expected exactly one operator capability lifecycle event, found %',v_event_count;
+  end if;
+  raise notice 'PASS: postgres operator changes capabilities and records lifecycle event';
+end;
+$operator_positive$;
+
+-- API roles must not be able to execute the operator-only capability function.
+do $operator_api_denial$
+begin
+  if has_function_privilege('service_role',
+       'public.operator_set_narmada_x_reviewer_capabilities(text,text,boolean,boolean,text,uuid)',
+       'EXECUTE')
+     or has_function_privilege('anon',
+       'public.operator_set_narmada_x_reviewer_capabilities(text,text,boolean,boolean,text,uuid)',
+       'EXECUTE')
+     or has_function_privilege('authenticated',
+       'public.operator_set_narmada_x_reviewer_capabilities(text,text,boolean,boolean,text,uuid)',
+       'EXECUTE') then
+    raise exception 'API role unexpectedly has operator capability EXECUTE';
+  end if;
+end;
+$operator_api_denial$;
+
+set local role service_role;
+do $operator_direct_call_denial$
+begin
+  begin
+    perform public.operator_set_narmada_x_reviewer_capabilities(
+      'nx-hmac-test-actor','nx-hmac-test-actor-key',true,true,
+      'unauthorized CI API attempt',
+      '123e4567-e89b-42d3-a456-426614174506'
+    );
+    raise exception 'SECURITY FAILURE: service_role executed owner-only capability function';
+  exception when insufficient_privilege then
+    raise notice 'PASS: service_role direct call to owner-only capability function denied';
+  end;
+end;
+$operator_direct_call_denial$;
+reset role;
+
 commit;

@@ -62,11 +62,11 @@ async function run() {
   };
   const auditEvents = [];
   let failAudit = false;
-  const appendAudit = async (...args) => {
+  const appendResolutionAudit = async (...args) => {
     if (failAudit) throw new Error('synthetic audit outage');
     auditEvents.push(args);
   };
-  const router = createNarmadaXReviewRouter({ env, keyStore, appendAudit });
+  const router = createNarmadaXReviewRouter({ env, keyStore, appendResolutionAudit });
   await withServer(router, async base => {
     const payload = { input: { villageName: 'Baitla' }, mappings: [{ ...mapping, evidence }] };
     const verifiedResponse = await fetch(base + '/village-identity/resolve', {
@@ -120,7 +120,7 @@ async function run() {
   const invalidConfig = createNarmadaXReviewRouter({
     env: { NARMADA_X_REVIEW_POLICY_VERSION: policyVersion },
     keyStore,
-    appendAudit
+    appendResolutionAudit
   });
   keyStatus = 'ACTIVE';
   await withServer(invalidConfig, async base => {

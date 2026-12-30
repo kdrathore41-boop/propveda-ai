@@ -41,6 +41,10 @@ function verifyReviewerKeyRegistration(input = {}, reviewerKeys = [], now = Date
       item.keyId === input.actorKeyId && item.status === 'ACTIVE' && item.enabled === true &&
       item.canRegisterKeys === true && Date.parse(item.validFrom) <= now && Date.parse(item.validUntil) >= now);
     if (!actor || !actor.publicKeyPem) return false;
+    // Registrar permission is owner-only; ordinary registrars cannot delegate it.
+    if (input.canRegisterKeys === true) return false;
+    // A registrar may grant revocation only when they hold that capability themselves.
+    if (input.canRevokeKeys === true && actor.canRevokeKeys !== true) return false;
     const newPublicKey = crypto.createPublicKey(input.publicKeyPem);
     if (newPublicKey.asymmetricKeyType !== 'ed25519' || newPublicKey.type !== 'public') return false;
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(input.signature)) return false;

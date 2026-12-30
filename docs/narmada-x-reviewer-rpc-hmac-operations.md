@@ -45,3 +45,41 @@ The same 32-byte HMAC key must be present in the trusted application runtime and
 - all RPC state and event writes roll back if proof verification fails.
 
 No key is bootstrapped by migrations. Do not apply the migration or provision a live key without separate approval.
+
+
+## Owner-only reviewer capability grants (2026-12-29)
+
+The ordinary signed reviewer-registration API must never grant `canRegisterKeys=true`. The Node verifier and store reject that request, and the database HMAC-protected registration RPC independently rejects it. A registrar may grant `canRevokeKeys=true` only when the active registering key already has `can_revoke_keys=true`.
+
+After migration 006 is applied and its live grants are verified, the only supported elevation path is the SQL-operator-only function:
+
+`public.operator_set_narmada_x_reviewer_capabilities(reviewer_id, key_id, can_revoke_keys, can_register_keys, reason, event_id)`
+
+It is SECURITY INVOKER, checks `current_user = 'postgres'`, and EXECUTE is granted only to `postgres`; it is explicitly revoked from PUBLIC, anon, authenticated, and service_role. It updates the active reviewer key and appends a `KEY_CAPABILITIES_CHANGED` lifecycle event in the same transaction. Use this only from the authenticated Supabase SQL Editor/operator session, never through PostgREST or the application API.
+
+The migration remains unapplied until separately authorized. The read-only preflight now reports `owner_only_operator_capability_rpc`; require that check to be true before relying on the owner-only boundary. CI/static assertions do not replace live role/grant verification.
+
+
+**Identity limitation:** this is an operator-role gate (`current_user = 'postgres'`), not a cryptographic binding to one named human ChatGPT/GitHub user. Anyone who has project-level SQL Editor/database-owner access may be able to act as the operator. Before using it, verify the Supabase project membership and restrict SQL Editor access to the intended owner/operator. The live role mapping has not yet been verified.
+
+
+## Atomic village-identity issuance (migration 008)
+
+Migration `202612300008_narmada_x_atomic_resolution_issuance.sql` introduces a dedicated `nx_resolution_owner` role. Before applying migrations 007 and 008 in a controlled database change window, provision this role through the trusted database operator:
+
+```sql
+create role nx_resolution_owner
+  nologin noinherit nocreatedb nocreaterole noreplication nobypassrls;
+```
+
+Do not grant this role to `service_role`, `anon`, `authenticated`, or any login role. Migration 008 grants it only:
+- SELECT on `public.narmada_x_reviewer_keys`, constrained by a role-specific SELECT RLS policy;
+- INSERT on `public.narmada_x_audit_events`, constrained by a role-specific INSERT RLS policy.
+
+The SECURITY DEFINER function `public.record_narmada_x_village_identity_resolution(...)` is owned by this role and executable only by `service_role`. It uses a transaction-scoped shared advisory lock derived from reviewer ID + key ID, checks the current ACTIVE/valid reviewer record, and inserts the audit row in the same transaction. The HMAC-protected revoke/rotate RPCs acquire the matching exclusive advisory lock before changing the target reviewer key. This avoids granting UPDATE solely to support row locks and serializes issuance against revocation/rotation.
+
+The application must call this RPC for all village-identity resolution outcomes. Do not fall back to direct audit-table INSERT for VERIFIED issuance. If the RPC fails, the API must return NOT_ISSUED and must not return VERIFIED.
+
+Migration 008 also replaces the one-time bootstrap RPC so its validity window is checked after the advisory bootstrap lock is acquired.
+
+CI tests run only against disposable PostgreSQL. Before any live application, separately verify the role, RLS policies, effective grants, function owner, and PostgREST execute exposure in the target Supabase project. No live migration or deployment is authorized by this document.

@@ -3,9 +3,9 @@ name: PropVeda Backend Smoke Test
 
 on:
   push:
-    branches: [main]
+    branches: [main, integration/narmada-x-owner-only-plus-audit]
   pull_request:
-    branches: [main, feature/village-identity-registry]
+    branches: [main, feature/village-identity-registry, security/narmada-x-reviewer-rpc-hmac-proof-ci, test/narmada-x-postgres-hmac-integration]
 
 jobs:
   smoke:
