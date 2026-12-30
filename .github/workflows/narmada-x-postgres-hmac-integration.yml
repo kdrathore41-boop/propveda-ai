@@ -3,12 +3,15 @@ name: Narmada X PostgreSQL HMAC Integration
 on:
   push:
     branches:
-      - test/narmada-x-postgres-hmac-integration\n      - security/narmada-x-atomic-review-issuance
-      - integration/narmada-x-audit-hardening-current-base\n      - security/narmada-x-atomic-review-issuance
+      - test/narmada-x-postgres-hmac-integration
+      - security/narmada-x-atomic-review-issuance
+      - integration/narmada-x-audit-hardening-current-base
+      - security/narmada-x-atomic-review-issuance
   pull_request:
     branches:
       - test/narmada-x-postgres-hmac-integration
       - integration/narmada-x-audit-hardening-current-base
+      - security/narmada-x-atomic-review-issuance
       - security/narmada-x-atomic-review-issuance
   workflow_dispatch:
 
