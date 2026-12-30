@@ -61,3 +61,25 @@ The migration remains unapplied until separately authorized. The read-only prefl
 
 
 **Identity limitation:** this is an operator-role gate (`current_user = 'postgres'`), not a cryptographic binding to one named human ChatGPT/GitHub user. Anyone who has project-level SQL Editor/database-owner access may be able to act as the operator. Before using it, verify the Supabase project membership and restrict SQL Editor access to the intended owner/operator. The live role mapping has not yet been verified.
+
+
+## Atomic village-identity issuance (migration 008)
+
+Migration `202612300008_narmada_x_atomic_resolution_issuance.sql` introduces a dedicated `nx_resolution_owner` role. Before applying migrations 007 and 008 in a controlled database change window, provision this role through the trusted database operator:
+
+```sql
+create role nx_resolution_owner
+  nologin noinherit nocreatedb nocreaterole noreplication nobypassrls;
+```
+
+Do not grant this role to `service_role`, `anon`, `authenticated`, or any login role. Migration 008 grants it only:
+- SELECT on `public.narmada_x_reviewer_keys`, constrained by a role-specific SELECT RLS policy;
+- INSERT on `public.narmada_x_audit_events`, constrained by a role-specific INSERT RLS policy.
+
+The SECURITY DEFINER function `public.record_narmada_x_village_identity_resolution(...)` is owned by this role and executable only by `service_role`. It uses a transaction-scoped shared advisory lock derived from reviewer ID + key ID, checks the current ACTIVE/valid reviewer record, and inserts the audit row in the same transaction. The HMAC-protected revoke/rotate RPCs acquire the matching exclusive advisory lock before changing the target reviewer key. This avoids granting UPDATE solely to support row locks and serializes issuance against revocation/rotation.
+
+The application must call this RPC for all village-identity resolution outcomes. Do not fall back to direct audit-table INSERT for VERIFIED issuance. If the RPC fails, the API must return NOT_ISSUED and must not return VERIFIED.
+
+Migration 008 also replaces the one-time bootstrap RPC so its validity window is checked after the advisory bootstrap lock is acquired.
+
+CI tests run only against disposable PostgreSQL. Before any live application, separately verify the role, RLS policies, effective grants, function owner, and PostgREST execute exposure in the target Supabase project. No live migration or deployment is authorized by this document.
