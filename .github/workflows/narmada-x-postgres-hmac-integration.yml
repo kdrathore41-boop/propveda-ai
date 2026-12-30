@@ -12,7 +12,6 @@ on:
       - test/narmada-x-postgres-hmac-integration
       - integration/narmada-x-audit-hardening-current-base
       - security/narmada-x-atomic-review-issuance
-      - security/narmada-x-atomic-review-issuance
   workflow_dispatch:
 
 permissions:
