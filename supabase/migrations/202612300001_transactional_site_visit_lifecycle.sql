@@ -24,7 +24,7 @@ alter table public.site_visit_events enable row level security;
 revoke all on public.site_visit_events from anon, authenticated;
 grant select, insert on public.site_visit_events to service_role;
 grant select, insert, update on public.site_visits to service_role;
-grant select, update on public.lead_submissions to service_role;
+grant select, insert, update on public.lead_submissions to service_role;
 
 create or replace function public.manage_site_visit(
   p_action text,
