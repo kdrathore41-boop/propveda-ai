@@ -1185,9 +1185,26 @@ app.patch('/api/lead-inbox/:leadId', async (req,res) => {
   if(!['NEW','CONTACTED','QUALIFIED','CLOSED_WON','CLOSED_LOST','NURTURE'].includes(status)) return res.status(400).json({error:status==='VISIT_SCHEDULED'?'Schedule a real site visit to set this status.':'Invalid lead status.'});
   const lead=await getLead(req.params.leadId);
   if(!lead) return res.status(404).json({error:'Lead not found.'});
-  lead.status=status; lead.updatedAt=new Date().toISOString(); await persistLead(lead);
-  crmEvent('LEAD_STATUS_UPDATED',lead.leadId,{status}); audit('LEAD_STATUS_UPDATED',lead.leadId,{status});
-  res.json({leadId:lead.leadId,status:lead.status,updatedAt:lead.updatedAt});
+  const updatedAt=new Date().toISOString();
+  if(supabaseLeadStore.configured) {
+    try {
+      const result=await supabaseLeadStore.manageSiteVisit({action:'SET_LEAD_STATUS',leadId:lead.leadId,patch:{status,updatedAt}});
+      crmEvent('LEAD_STATUS_UPDATED',lead.leadId,{status}); audit('LEAD_STATUS_UPDATED',lead.leadId,{status});
+      return res.json({leadId:lead.leadId,status:result.status,updatedAt:result.updatedAt});
+    } catch(error) { return siteVisitRpcError(res,error); }
+  }
+  try {
+    const result=await withSiteVisitLeadLock(lead.leadId,async()=>{
+      const current=await getLead(lead.leadId);
+      if(!current) throw new Error('Lead not found.');
+      const active=(await listVisits(current.leadId)).some(x=>['SCHEDULED','CONFIRMED'].includes(x.status));
+      if(active) throw new Error('Active site visits prevent independent lead status changes.');
+      current.status=status;current.updatedAt=updatedAt;await persistLead(current);
+      return current;
+    });
+    crmEvent('LEAD_STATUS_UPDATED',lead.leadId,{status}); audit('LEAD_STATUS_UPDATED',lead.leadId,{status});
+    return res.json({leadId:result.leadId,status:result.status,updatedAt:result.updatedAt});
+  } catch(error) { return siteVisitRpcError(res,error); }
 });
 
 // Admin-only site visit management linked to qualified buyer leads.
