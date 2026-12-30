@@ -16,6 +16,11 @@ assert.strictEqual(statusOf([{status:'VERIFIED'},{status:'UNKNOWN'}]),'UNKNOWN')
 const wt=buildWatchtower({property:{id:'p1'},evidence:partial,assessment:{decision:'HOLD',dimensions:Object.fromEntries(D.map(d=>[d,{status:'PARTIALLY_VERIFIED'}]))},propertyIntelligence:{verificationGaps:[]}});
 assert.strictEqual(wt.summary.openDimensions,8);
 assert(wt.alerts.some(x=>x.dimension==='TITLE'&&x.type==='OPEN_EVIDENCE'));
+const normalizedWatchtower=buildWatchtower({property:{id:'p2'},evidence:[
+ {id:'a',dimension:'TITLE',status:'VERIFIED',confidence:'HIGH',observation:'Registered   title deed',source:'registry',observedAt:'2026-01-01'},
+ {id:'b',dimension:'TITLE',status:'VERIFIED',confidence:'HIGH',observation:'Registered title deed',source:'registry',observedAt:'2026-01-02'}
+],assessment:{decision:'PROCEED',dimensions:{TITLE:{status:'VERIFIED'}}},propertyIntelligence:{verificationGaps:[]}});
+assert.strictEqual(normalizedWatchtower.changes.length,0);
 const portfolio=buildPortfolio({properties:[{id:'p1'}],evidenceByProperty:{p1:partial},assessments:{p1:{decision:'HOLD',dimensions:Object.fromEntries(D.map(d=>[d,{status:'PARTIALLY_VERIFIED'}]))}}});
 assert.strictEqual(portfolio.portfolio.properties[0].verificationState,'OPEN_GAPS');
 assert(portfolio.portfolio.properties[0].unresolved>0);
@@ -29,6 +34,12 @@ assert.strictEqual(verifySnapshot(snapshot).valid,true);
 const changed=JSON.parse(JSON.stringify(snapshot));
 changed.state.assessment.decision='PROCEED';
 assert.strictEqual(verifySnapshot(changed).valid,false);
+const tamperedMetadata=JSON.parse(JSON.stringify(snapshot));
+tamperedMetadata.decision='PROCEED';
+assert.strictEqual(verifySnapshot(tamperedMetadata).valid,false);
+const tamperedCount=JSON.parse(JSON.stringify(snapshot));
+tamperedCount.evidenceCount=99;
+assert.strictEqual(verifySnapshot(tamperedCount).valid,false);
 assert.strictEqual(compareSnapshots(snapshot,changed).integrityValid,false);
 const now=Date.now();
 assert.strictEqual(evidenceFreshness({observedAt:new Date(now-181*86400000).toISOString()},now).label,'STALE');
