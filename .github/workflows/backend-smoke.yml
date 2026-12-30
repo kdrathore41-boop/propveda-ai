@@ -3,7 +3,7 @@ name: PropVeda Backend Smoke Test
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/site-visit-transactional-lifecycle]
   pull_request:
     branches: [main, feature/village-identity-registry, security/narmada-x-reviewer-rpc-hmac-proof-ci]
 
