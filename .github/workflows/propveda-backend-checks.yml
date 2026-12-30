@@ -10,7 +10,8 @@ on:
       - main
       - feature/village-identity-registry
       - security/narmada-x-reviewer-rpc-hmac-proof-ci
-      - test/narmada-x-postgres-hmac-integration\n      - security/narmada-x-atomic-review-issuance
+      - test/narmada-x-postgres-hmac-integration
+      - security/narmada-x-atomic-review-issuance
     paths:
       - "backend/**"
       - ".github/workflows/propveda-backend-checks.yml"
