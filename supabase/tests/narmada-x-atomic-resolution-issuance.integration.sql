@@ -36,7 +36,7 @@ begin
   end if;
   if not exists(select 1 from pg_catalog.pg_policies
     where schemaname='public' and tablename='narmada_x_reviewer_keys'
-      and policyname='narmada_x_resolution_owner_read' and roles @> array['nx_resolution_owner']) then
+      and policyname='narmada_x_resolution_owner_read' and roles::text[] @> array['nx_resolution_owner']::text[]) then
     raise exception 'Reviewer registry RLS policy is missing';
   end if;
   if not exists(select 1 from pg_catalog.pg_policies
