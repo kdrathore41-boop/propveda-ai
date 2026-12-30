@@ -27,6 +27,7 @@ const { buildActionOrchestration } = require('./action-orchestration');
 const { buildPropertyTimeline } = require('./property-timeline');
 const { buildSnapshot, compareSnapshots } = require('./evidence-snapshot');
 const { buildProvenance, verifyProvenance } = require('./provenance');
+const { evidenceFreshness, blocksDecisionFreshness } = require('./evidence-freshness');
 const { buildVerificationCase, appendEvent, applyResult, applyEvidenceResult, buildWorkspace, STATUSES, RESULTS } = require('./verification-workflow');
 const { isUnattestedVerifiedWrite } = require('./verification-authorization');
 const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
@@ -277,7 +278,7 @@ function assessment(propertyId) {
         : statuses.has('PARTIALLY_VERIFIED') ? 'PARTIALLY_VERIFIED'
         : statuses.size > 0 && [...statuses].every(s => s === 'VERIFIED') ? 'VERIFIED'
         : 'NOT_CHECKED';
-      const freshnessBlocked = rows.some(r => ['STALE','FUTURE_DATED'].includes(evidenceFreshness(r).label));\n      risks[d] = { status: status === 'VERIFIED' && freshnessBlocked ? 'PARTIALLY_VERIFIED' : status, confidence, evidenceCount: rows.length, freshnessBlocked };
+      const freshnessBlocked = rows.some(r => blocksDecisionFreshness(r));\n      risks[d] = { status: status === 'VERIFIED' && freshnessBlocked ? 'PARTIALLY_VERIFIED' : status, confidence, evidenceCount: rows.length, freshnessBlocked };
     }
   }
   const { evaluateAssessmentDecision } = require('./decision-gate');
