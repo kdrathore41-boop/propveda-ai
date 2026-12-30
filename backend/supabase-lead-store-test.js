@@ -108,20 +108,30 @@ const fakeFetch = async (url, options = {}) => {
   const legacyDb = { leads: [], visits: [], visitInsertCount: 0, failOnVisitInsert: 2, importComplete: false };
   const legacyFetch = async (url, options = {}) => {
     let payload = [];
-    if (url.includes('legacy_import_state?select=source')) {\n      payload = legacyDb.importComplete ? [{ source: 'local_json_leads_visits' }] : [];\n    } else if (url.includes('/rpc/manage_site_visit')) {
+    if (url.includes('legacy_import_state?select=source')) {
+      payload = legacyDb.importComplete ? [{ source: 'local_json_leads_visits' }] : [];
+    } else if (url.includes('/rpc/manage_site_visit')) {
       const args = JSON.parse(options.body);
       const existing = legacyDb.visits.find(row => row.request_key === args.p_request_key);
       payload = existing
         ? { duplicate: true, visit: { visitId: existing.visit_id, requestKey: existing.request_key } }
         : { duplicate: false, visit: null };
     } else if (url.includes('lead_submissions?select=lead_id')) {
-      payload = legacyDb.leads.map(row => ({ lead_id: row.lead_id }));
+      const parsed = new URL(url);
+      const offset = Number(parsed.searchParams.get('offset') || 0);
+      const limit = Number(parsed.searchParams.get('limit') || 500);
+      payload = legacyDb.leads.slice(offset, offset + limit).map(row => ({ lead_id: row.lead_id }));
     } else if (url.includes('site_visits?select=visit_id,request_key')) {
-      payload = legacyDb.visits.map(row => ({ visit_id: row.visit_id, request_key: row.request_key }));
+      const parsed = new URL(url);
+      const offset = Number(parsed.searchParams.get('offset') || 0);
+      const limit = Number(parsed.searchParams.get('limit') || 500);
+      payload = legacyDb.visits.slice(offset, offset + limit).map(row => ({ visit_id: row.visit_id, request_key: row.request_key }));
     } else if (url.includes('lead_submissions?on_conflict=lead_id')) {
       const row = JSON.parse(options.body);
       if (!legacyDb.leads.some(item => item.lead_id === row.lead_id)) legacyDb.leads.push(row);
-    } else if (url.includes('legacy_import_state?on_conflict=source')) {\n      legacyDb.importComplete = true;\n    } else if (url.includes('site_visits?on_conflict=visit_id')) {
+    } else if (url.includes('legacy_import_state?on_conflict=source')) {
+      legacyDb.importComplete = true;
+    } else if (url.includes('site_visits?on_conflict=visit_id')) {
       legacyDb.visitInsertCount++;
       if (legacyDb.visitInsertCount === legacyDb.failOnVisitInsert) {
         throw new Error('simulated interruption during legacy import');
