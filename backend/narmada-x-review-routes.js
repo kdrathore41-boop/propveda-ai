@@ -13,6 +13,7 @@ function parseArray(raw) {
 }
 
 function cleanInput(input = {}) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   const allowed = ['villageName', 'village', 'districtLgdCode', 'tehsilLgdCode'];
   const result = {};
   for (const key of allowed) {
@@ -70,6 +71,7 @@ function createNarmadaXReviewRouter({ env = process.env, keyStore, appendAudit }
     }
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
     const input = cleanInput(body.input);
+    if (!input) return res.status(400).json({ error: 'Input must be an object.' });
     const mappings = body.mappings;
     if (!input.villageName && !input.village) return res.status(400).json({ error: 'A villageName is required.' });
     if (!Array.isArray(mappings) || mappings.length === 0 || mappings.length > 500) {
