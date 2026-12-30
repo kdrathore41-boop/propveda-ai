@@ -26,6 +26,16 @@ const cases = [
  ['authorized site visit history read allowed',run('GET','/api/lead-inbox/lead_1/site-visits',true).nextCalled],
  ['unauthorized delete blocked',!run('DELETE','/api/evidence/id',false).nextCalled],
  ['authorized mutation allowed',run('POST','/api/properties',true).nextCalled],
+ ...['POST','PUT','PATCH','DELETE'].map(method => [
+   'unauthorized '+method+' to an unlisted API path is blocked',
+   !run(method,'/api/security-test-write',false).nextCalled
+ ]),
+ ...['POST','PUT','PATCH','DELETE'].map(method => [
+   'authorized '+method+' to an unlisted API path is allowed',
+   run(method,'/api/security-test-write',true).nextCalled
+ ]),
+ ['public buyer intake exception is exact-path only',!run('POST','/api/public/buyer-leads/extra',false).nextCalled],
+ ['normalized public buyer intake path remains the only write exception',run('POST','/API/public/buyer-leads/',false).nextCalled],
  ['buyer PII read blocked',!run('GET','/api/buyers/buyer_1',false).nextCalled],
  ['buyer matches read blocked',!run('GET','/api/buyers/buyer_1/matches',false).nextCalled],
  ['CRM interests read blocked',!run('GET','/api/crm/users/user_1/interests',false).nextCalled],
