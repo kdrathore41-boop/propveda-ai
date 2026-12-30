@@ -102,6 +102,78 @@ jobs:
           done
       - name: Verify atomic reviewer-authorized resolution issuance
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-atomic-resolution-issuance.integration.sql
+      - name: Verify two-session revocation versus issuance serialization
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          insert into public.narmada_x_reviewer_keys
+            (reviewer_id,key_id,public_key_pem,can_revoke_keys,can_register_keys,status,valid_from,valid_until)
+          values ('nx-race-ci-reviewer','nx-race-ci-key',
+            '-----BEGIN PUBLIC KEY-----' || E'\\n' || 'ZmFrZQ==' || E'\\n' || '-----END PUBLIC KEY-----',
+            false,false,'ACTIVE',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour');
+          SQL
+
+          # Revocation obtains the row lock first; the later issuance must wait and reject.
+          rm -f /tmp/nx-revoke-lock-ready
+          (
+            psql -v ON_ERROR_STOP=1 <<'SQL'
+            begin;
+            update public.narmada_x_reviewer_keys
+               set status='REVOKED',revoked_at=clock_timestamp(),revoked_by='CI',
+                   revocation_reason='revocation-first concurrency fixture'
+             where reviewer_id='nx-race-ci-reviewer' and key_id='nx-race-ci-key';
+            \\! touch /tmp/nx-revoke-lock-ready
+            select pg_sleep(1);
+            commit;
+          SQL
+          ) &
+          revoke_pid=$!
+          for attempt in $(seq 1 100); do test -f /tmp/nx-revoke-lock-ready && break; sleep 0.05; done
+          test -f /tmp/nx-revoke-lock-ready
+          if psql -v ON_ERROR_STOP=1 <<'SQL'
+          begin;
+          set local role service_role;
+          select public.record_narmada_x_village_identity_resolution(
+            '123e4567-e89b-42d3-a456-426614174805',
+            'NARMADA_X_VILLAGE_IDENTITY_RESOLUTION','789',
+            '{"status":"VERIFIED","reviewer":{"reviewerId":"nx-race-ci-reviewer","keyId":"nx-race-ci-key"}}'::jsonb,
+            'VERIFIED','nx-race-ci-reviewer','nx-race-ci-key');
+          commit;
+          SQL
+          then
+            echo "SECURITY FAILURE: issuance succeeded after revocation committed first"
+            exit 1
+          else
+            echo "PASS: revocation-first serialization rejects issuance"
+          fi
+          wait "$revoke_pid"
+          test "$(psql -At -c "select count(*) from public.narmada_x_audit_events where event_id='123e4567-e89b-42d3-a456-426614174805'")" -eq 0
+
+          # Issuance obtains the shared reviewer lock first; revocation must wait until its audit commits.
+          psql -v ON_ERROR_STOP=1 -c "update public.narmada_x_reviewer_keys set status='ACTIVE',revoked_at=null,revoked_by=null,revocation_reason=null where reviewer_id='nx-race-ci-reviewer' and key_id='nx-race-ci-key'"
+          rm -f /tmp/nx-issuance-lock-ready
+          (
+            psql -v ON_ERROR_STOP=1 <<'SQL'
+            begin;
+            set local role service_role;
+            select public.record_narmada_x_village_identity_resolution(
+              '123e4567-e89b-42d3-a456-426614174806',
+              'NARMADA_X_VILLAGE_IDENTITY_RESOLUTION','789',
+              '{"status":"VERIFIED","reviewer":{"reviewerId":"nx-race-ci-reviewer","keyId":"nx-race-ci-key"}}'::jsonb,
+              'VERIFIED','nx-race-ci-reviewer','nx-race-ci-key');
+            \\! touch /tmp/nx-issuance-lock-ready
+            select pg_sleep(1);
+            commit;
+          SQL
+          ) &
+          issuance_pid=$!
+          for attempt in $(seq 1 100); do test -f /tmp/nx-issuance-lock-ready && break; sleep 0.05; done
+          test -f /tmp/nx-issuance-lock-ready
+          psql -v ON_ERROR_STOP=1 -c "update public.narmada_x_reviewer_keys set status='REVOKED',revoked_at=clock_timestamp(),revoked_by='CI',revocation_reason='issuance-first concurrency fixture' where reviewer_id='nx-race-ci-reviewer' and key_id='nx-race-ci-key'"
+          wait "$issuance_pid"
+          test "$(psql -At -c "select count(*) from public.narmada_x_audit_events where event_id='123e4567-e89b-42d3-a456-426614174806' and details->>'status'='VERIFIED'")" -eq 1
+          test "$(psql -At -c "select status from public.narmada_x_reviewer_keys where reviewer_id='nx-race-ci-reviewer' and key_id='nx-race-ci-key'")" = "REVOKED"
+          echo "PASS: issuance-first serialization commits audit before revocation"
       - name: Verify audit owner, insert-only API boundary, and RLS
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-audit-events.integration.sql
       - name: Verify audit validation and append-only failure paths
