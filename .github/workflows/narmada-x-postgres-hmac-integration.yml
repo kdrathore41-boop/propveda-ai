@@ -94,7 +94,7 @@ jobs:
             supabase/migrations/202612280004_narmada_x_reviewer_key_bootstrap.sql \
             supabase/migrations/202612280005_narmada_x_audit_events.sql \
             supabase/migrations/202612280006_narmada_x_reviewer_rpc_hmac_proof.sql \
-            supabase/migrations/202612290007_narmada_x_audit_events_hardening.sql \\
+            supabase/migrations/202612290007_narmada_x_audit_events_hardening.sql \
             supabase/migrations/202612300008_narmada_x_atomic_resolution_issuance.sql
           do
             echo "Applying disposable CI migration: $migration"
