@@ -1192,7 +1192,31 @@ app.patch('/api/lead-inbox/:leadId', async (req,res) => {
 
 // Admin-only site visit management linked to qualified buyer leads.
 const SITE_VISIT_STATUSES = new Set(['SCHEDULED','CONFIRMED','COMPLETED','CANCELLED','NO_SHOW']);
-const cleanVisitText = (value, max=160) => String(value || '').trim().replace(/\s+/g, ' ').slice(0, max);
+const cleanVisitText = (value, max=160) => String(value || '').trim().replace(/\\s+/g, ' ').slice(0, max);
+const siteVisitLeadQueues = new Map();
+
+// The JSON MVP fallback is serialized per lead within this Node process.
+// Supabase-backed deployments use the database RPC below for cross-process locking.
+async function withSiteVisitLeadLock(leadId, task) {
+  const prior = siteVisitLeadQueues.get(leadId) || Promise.resolve();
+  let release;
+  const current = new Promise(resolve => { release = resolve; });
+  siteVisitLeadQueues.set(leadId, current);
+  await prior;
+  try { return await task(); }
+  finally {
+    release();
+    if (siteVisitLeadQueues.get(leadId) === current) siteVisitLeadQueues.delete(leadId);
+  }
+}
+function siteVisitRpcError(res, error) {
+  const message = String(error?.message || '');
+  if (/P0002|not found/i.test(message)) return res.status(404).json({error:message.includes('Lead')?'Lead not found.':'Site visit not found.'});
+  if (/23514|closed site visit|already belongs/i.test(message)) return res.status(409).json({error:message.replace(/^.*?: /,'')});
+  if (/22023|invalid|required/i.test(message)) return res.status(400).json({error:message.replace(/^.*?: /,'')});
+  console.error('Site visit transaction failed:', message.slice(0,300));
+  return res.status(503).json({error:'Site visit could not be saved. Please retry.'});
+}
 app.get('/api/lead-inbox/:leadId/site-visits', async (req,res) => {
   const lead=await getLead(req.params.leadId);
   if(!lead) return res.status(404).json({error:'Lead not found.'});
@@ -1207,63 +1231,98 @@ app.post('/api/lead-inbox/:leadId/site-visits', async (req,res) => {
   const project=String(b.project||'').trim().toUpperCase();
   const scheduledAt=String(b.scheduledAt||'').trim();
   const parsedAt=new Date(scheduledAt);
+  const requestKey=String(req.get('Idempotency-Key')||b.requestKey||'').trim();
+  if(!/^[A-Za-z0-9._:-]{8,128}$/.test(requestKey)) return res.status(400).json({error:'A valid Idempotency-Key is required.'});
   if(!['BARELA','KATANGI'].includes(project)) return res.status(400).json({error:'Select Barela or Katangi for the visit.'});
   if(['BARELA','KATANGI'].includes(lead.preferredProject)&&lead.preferredProject!==project)
     return res.status(400).json({error:'Selected project does not match this lead preference.'});
-  if(!scheduledAt||Number.isNaN(parsedAt.getTime())||!/(Z|[+-]\d{2}:?\d{2})$/i.test(scheduledAt))
+  if(!scheduledAt||Number.isNaN(parsedAt.getTime())||!/(Z|[+-]\\d{2}:?\\d{2})$/i.test(scheduledAt))
     return res.status(400).json({error:'Provide a valid visit date and time with timezone.'});
   if(parsedAt.getTime()<Date.now()-60000) return res.status(400).json({error:'Visit time must be in the future.'});
   const now=new Date().toISOString();
-  const activeVisits=(await listVisits(lead.leadId)).filter(x=>['SCHEDULED','CONFIRMED'].includes(x.status));
-  const previousLeadStatus=activeVisits[0]?.previousLeadStatus||(lead.status==='VISIT_SCHEDULED'?'QUALIFIED':lead.status);
   const visit={
     visitId:id('visit'),leadId:lead.leadId,project,scheduledAt:parsedAt.toISOString(),
-    status:'SCHEDULED',previousLeadStatus,assignedTo:cleanVisitText(b.assignedTo,80),
-    notes:cleanVisitText(b.notes,500),feedback:'',
+    status:'SCHEDULED',previousLeadStatus:lead.status==='VISIT_SCHEDULED'?'QUALIFIED':lead.status,
+    assignedTo:cleanVisitText(b.assignedTo,80),notes:cleanVisitText(b.notes,500),feedback:'',
     createdAt:now,updatedAt:now
   };
-  await persistVisit(visit);
-  lead.status = 'VISIT_SCHEDULED'; lead.updatedAt=now; await persistLead(lead);
-  crmEvent('SITE_VISIT_SCHEDULED',lead.leadId,{visitId:visit.visitId,project,scheduledAt:visit.scheduledAt});
-  audit('SITE_VISIT_SCHEDULED',lead.leadId,{visitId:visit.visitId,project,scheduledAt:visit.scheduledAt});
-  res.status(201).json(visit);
+  if(supabaseLeadStore.configured) {
+    try {
+      const result=await supabaseLeadStore.manageSiteVisit({action:'SCHEDULE',leadId:lead.leadId,visit,requestKey});
+      return res.status(result?.duplicate?200:201).json(result.visit);
+    } catch(error) { return siteVisitRpcError(res,error); }
+  }
+  try {
+    const saved=await withSiteVisitLeadLock(lead.leadId,async()=>{
+      const currentLead=await getLead(lead.leadId);
+      if(!currentLead) throw new Error('Lead not found.');
+      const existing=(await listVisits(lead.leadId)).find(x=>x.requestKey===requestKey);
+      if(existing) return {visit:existing,duplicate:true};
+      const activeVisits=(await listVisits(lead.leadId)).filter(x=>['SCHEDULED','CONFIRMED'].includes(x.status));
+      visit.previousLeadStatus=activeVisits[0]?.previousLeadStatus||(currentLead.status==='VISIT_SCHEDULED'?'QUALIFIED':currentLead.status);
+      visit.requestKey=requestKey;
+      await persistVisit(visit);
+      currentLead.status='VISIT_SCHEDULED';currentLead.updatedAt=now;await persistLead(currentLead);
+      return {visit,duplicate:false};
+    });
+    if(!saved.duplicate) {
+      crmEvent('SITE_VISIT_SCHEDULED',lead.leadId,{visitId:saved.visit.visitId,project,scheduledAt:saved.visit.scheduledAt});
+      audit('SITE_VISIT_SCHEDULED',lead.leadId,{visitId:saved.visit.visitId,project,scheduledAt:saved.visit.scheduledAt});
+    }
+    return res.status(saved.duplicate?200:201).json(saved.visit);
+  } catch(error) { return siteVisitRpcError(res,error); }
 });
 app.patch('/api/site-visits/:visitId', async (req,res) => {
-  const visit=await getVisit(req.params.visitId);
-  if(!visit) return res.status(404).json({error:'Site visit not found.'});
+  const initial=await getVisit(req.params.visitId);
+  if(!initial) return res.status(404).json({error:'Site visit not found.'});
   const b=req.body||{};
-  if(b.status!==undefined) {
-    const status=String(b.status).trim().toUpperCase();
-    if(!SITE_VISIT_STATUSES.has(status)) return res.status(400).json({error:'Invalid site visit status.'});
-    const closedStatuses=new Set(['COMPLETED','CANCELLED','NO_SHOW']);
-    const activeStatuses=new Set(['SCHEDULED','CONFIRMED']);
-    if(closedStatuses.has(visit.status) && activeStatuses.has(status))
-      return res.status(409).json({error:'A closed site visit cannot be reopened. Schedule a new visit instead.'});
-    visit.status=status;
-  }
-  if(b.feedback!==undefined) visit.feedback = cleanVisitText(b.feedback,1000);
-  if(b.assignedTo!==undefined) visit.assignedTo = cleanVisitText(b.assignedTo,80);
-  if(b.notes!==undefined) visit.notes = cleanVisitText(b.notes,500);
+  if(b.status!==undefined&&!SITE_VISIT_STATUSES.has(String(b.status).trim().toUpperCase()))
+    return res.status(400).json({error:'Invalid site visit status.'});
   if(b.status===undefined&&b.feedback===undefined&&b.assignedTo===undefined&&b.notes===undefined)
     return res.status(400).json({error:'Provide at least one visit field to update.'});
-  visit.updatedAt=new Date().toISOString(); await persistVisit(visit);
-  if(['COMPLETED','CANCELLED','NO_SHOW'].includes(visit.status)) {
-    const visits=await listVisits(visit.leadId);
-    const hasActiveVisit=visits.some(x=>['SCHEDULED','CONFIRMED'].includes(x.status));
-    const lead=await getLead(visit.leadId);
-    if(!hasActiveVisit&&lead&&lead.status==='VISIT_SCHEDULED') {
-      const allowedRestoreStatuses=new Set(['NEW','CONTACTED','QUALIFIED','CLOSED_WON','CLOSED_LOST','NURTURE']);
-      const restoredStatus=allowedRestoreStatuses.has(visit.previousLeadStatus)?visit.previousLeadStatus:'QUALIFIED';
-      lead.status=restoredStatus; lead.updatedAt=visit.updatedAt; await persistLead(lead);
-      crmEvent('SITE_VISIT_LEAD_STATUS_RESTORED',lead.leadId,{visitId:visit.visitId,status:restoredStatus});
-      audit('SITE_VISIT_LEAD_STATUS_RESTORED',lead.leadId,{visitId:visit.visitId,status:restoredStatus});
-    }
+  const patch={
+    ...(b.status!==undefined?{status:String(b.status).trim().toUpperCase()}:{}),
+    ...(b.feedback!==undefined?{feedback:cleanVisitText(b.feedback,1000)}:{}),
+    ...(b.assignedTo!==undefined?{assignedTo:cleanVisitText(b.assignedTo,80)}:{}),
+    ...(b.notes!==undefined?{notes:cleanVisitText(b.notes,500)}:{})
+  };
+  if(supabaseLeadStore.configured) {
+    try {
+      const result=await supabaseLeadStore.manageSiteVisit({action:'UPDATE',leadId:initial.leadId,visitId:initial.visitId,patch});
+      return res.json(result.visit);
+    } catch(error) { return siteVisitRpcError(res,error); }
   }
-  crmEvent('SITE_VISIT_UPDATED',visit.leadId,{visitId:visit.visitId,status:visit.status});
-  audit('SITE_VISIT_UPDATED',visit.leadId,{visitId:visit.visitId,status:visit.status});
-  res.json(visit);
+  try {
+    const saved=await withSiteVisitLeadLock(initial.leadId,async()=>{
+      const visit=await getVisit(req.params.visitId);
+      if(!visit) throw new Error('Site visit not found.');
+      const closedStatuses=new Set(['COMPLETED','CANCELLED','NO_SHOW']);
+      const activeStatuses=new Set(['SCHEDULED','CONFIRMED']);
+      const nextStatus=patch.status||visit.status;
+      if(closedStatuses.has(visit.status)&&activeStatuses.has(nextStatus))
+        throw new Error('A closed site visit cannot be reopened. Schedule a new visit instead.');
+      Object.assign(visit,patch);
+      visit.updatedAt=new Date().toISOString();
+      await persistVisit(visit);
+      if(closedStatuses.has(visit.status)) {
+        const visits=await listVisits(visit.leadId);
+        const hasActiveVisit=visits.some(x=>activeStatuses.has(x.status));
+        const currentLead=await getLead(visit.leadId);
+        if(!hasActiveVisit&&currentLead&&currentLead.status==='VISIT_SCHEDULED') {
+          const allowedRestoreStatuses=new Set(['NEW','CONTACTED','QUALIFIED','CLOSED_WON','CLOSED_LOST','NURTURE']);
+          const restoredStatus=allowedRestoreStatuses.has(visit.previousLeadStatus)?visit.previousLeadStatus:'QUALIFIED';
+          currentLead.status=restoredStatus;currentLead.updatedAt=visit.updatedAt;await persistLead(currentLead);
+          crmEvent('SITE_VISIT_LEAD_STATUS_RESTORED',currentLead.leadId,{visitId:visit.visitId,status:restoredStatus});
+          audit('SITE_VISIT_LEAD_STATUS_RESTORED',currentLead.leadId,{visitId:visit.visitId,status:restoredStatus});
+        }
+      }
+      return visit;
+    });
+    crmEvent('SITE_VISIT_UPDATED',saved.leadId,{visitId:saved.visitId,status:saved.status});
+    audit('SITE_VISIT_UPDATED',saved.leadId,{visitId:saved.visitId,status:saved.status});
+    return res.json(saved);
+  } catch(error) { return siteVisitRpcError(res,error); }
 });
-
 
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'Internal server error' }); });
 app.get('*', (req, res) => res.sendFile(path.join(FRONTEND, 'index.html')));
