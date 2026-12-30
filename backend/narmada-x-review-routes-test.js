@@ -69,6 +69,23 @@ async function run() {
   const router = createNarmadaXReviewRouter({ env, keyStore, appendAudit });
   await withServer(router, async base => {
     const payload = { input: { villageName: 'Baitla' }, mappings: [{ ...mapping, evidence }] };
+    for (const invalidInput of [null, [], 'Baitla', 123]) {
+      const auditCountBefore = auditEvents.length;
+      const invalidResponse = await fetch(base + '/village-identity/resolve', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ input: invalidInput, mappings: payload.mappings })
+      });
+      assert.strictEqual(invalidResponse.status, 400);
+      assert.strictEqual((await invalidResponse.json()).error, 'Input must be an object.');
+      assert.strictEqual(auditEvents.length, auditCountBefore);
+    }
+    const emptyInputResponse = await fetch(base + '/village-identity/resolve', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ input: {}, mappings: payload.mappings })
+    });
+    assert.strictEqual(emptyInputResponse.status, 400);
+    assert.strictEqual((await emptyInputResponse.json()).error, 'A villageName is required.');
+
     const verifiedResponse = await fetch(base + '/village-identity/resolve', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload)
     });
