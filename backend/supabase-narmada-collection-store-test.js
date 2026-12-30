@@ -43,6 +43,8 @@ const fakeFetch = async (url, options = {}) => {
   assert.throws(() => store.validateCollection('unknown'), /Unsupported/);
   await assert.rejects(() => store.readCollections([]), /At least one/);
   await assert.rejects(() => store.commitCollections([{ collection: 'properties', records: [] }], { properties: -1 }), /valid expected version/);
+  await assert.rejects(() => store.commitCollections([{ collection: 'properties', records: [] }], { properties: null }), /valid expected version/);
+  await assert.rejects(() => store.commitCollections([{ collection: 'properties', records: [] }], { properties: '0' }), /valid expected version/);
   await assert.rejects(() => store.commitCollections([{ collection: 'properties', records: [] }, { collection: 'properties', records: [] }], { properties: 0 }), /Duplicate/);
   const empty = new SupabaseNarmadaCollectionStore({ url: '', serviceRoleKey: '', fetchImpl: fakeFetch });
   assert.strictEqual(empty.configured, false);
