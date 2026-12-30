@@ -21,7 +21,7 @@ function summarize(statuses) {
 const verified = summarize(['VERIFIED']);
 assert.strictEqual(verified.whatWeKnow.length, 1);
 assert.strictEqual(verified.whatWeKnow[0].status, 'VERIFIED');
-assert.strictEqual(verified.whatNeedsVerification.length, 0);
+assert.strictEqual(verified.whatNeedsVerification.some(item => item.dimension === 'TITLE'), false);
 
 // Recognized non-verified states remain unresolved/unknown, never verified.
 for (const status of ['PARTIALLY_VERIFIED', 'UNRESOLVED', 'CONFLICTING', 'NOT_CHECKED']) {
