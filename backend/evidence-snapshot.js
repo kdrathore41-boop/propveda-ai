@@ -14,6 +14,6 @@ function compareSnapshots(a,b){
  for(const d of CORE_DIMENSIONS){const x=JSON.stringify(da[d]||{}),y=JSON.stringify(db[d]||{});if(x!==y)dimensions.push({dimension:d,before:da[d]||null,after:db[d]||null});}
  const decisionChanged=a.decision!==b.decision;
  const evidenceDelta=(b.evidenceCount||0)-(a.evidenceCount||0);
- return {fromSnapshotId:a.snapshotId,toSnapshotId:b.snapshotId,createdAt:new Date().toISOString(),decisionChanged,fromDecision:a.decision,toDecision:b.decision,evidenceDelta,changedDimensions:dimensions,changedDimensionCount:dimensions.length,hashChanged:a.integrityHash!==b.integrityHash,principles:['Comparison describes differences between stored snapshots; it does not infer causality.','A changed snapshot hash means stored state changed, not that an external source necessarily changed.']};
+ return {fromSnapshotId:a.snapshotId,toSnapshotId:b.snapshotId,createdAt:new Date().toISOString(),integrity,integrityValid:integrity.from.valid&&integrity.to.valid,decisionChanged,fromDecision:a.decision,toDecision:b.decision,evidenceDelta,changedDimensions:dimensions,changedDimensionCount:dimensions.length,hashChanged:a.integrityHash!==b.integrityHash,principles:['Comparison describes differences between stored snapshots; it does not infer causality.','A changed snapshot hash means stored state changed, not that an external source necessarily changed.']};
 }
-module.exports={buildSnapshot,compareSnapshots,CORE_DIMENSIONS};
+module.exports={buildSnapshot,compareSnapshots,verifySnapshot,CORE_DIMENSIONS};
