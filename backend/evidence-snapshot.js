@@ -9,11 +9,20 @@ function buildSnapshot({property,evidence=[],assessment=null,decisionIntelligenc
  const integrityHash=hash(state);
  return {snapshotId:`snap_${Date.now()}_${integrityHash.slice(0,10)}`,propertyId:property.id,createdAt:new Date().toISOString(),reason,source,integrityHash,schemaVersion:'1.0',decision:assessment?.decision||null,evidenceCount:evidence.length,state,principles:['Snapshot is an immutable representation of stored system state at creation time.','Hash provides integrity checking of the stored snapshot payload; it is not proof of external truth.','Snapshots do not create evidence and do not convert missing evidence into negative evidence.','NO EVIDENCE ≠ NEGATIVE EVIDENCE']};
 }
+function verifySnapshot(snapshot){
+ if(!snapshot||!snapshot.state)return {valid:false,reason:'No snapshot state'};
+ const actual=hash(snapshot.state);
+ if(actual!==snapshot.integrityHash)return {valid:false,reason:'Snapshot state hash mismatch',expected:snapshot.integrityHash,actual};
+ if(snapshot.propertyId!==snapshot.state.property?.id)return {valid:false,reason:'Snapshot property identity mismatch'};
+ if(snapshot.evidenceCount!==(snapshot.state.evidence||[]).length)return {valid:false,reason:'Snapshot evidence count mismatch'};
+ if(snapshot.decision!==(snapshot.state.assessment?.decision||null))return {valid:false,reason:'Snapshot decision metadata mismatch'};
+ return {valid:true,integrityHash:actual};
+}
 function compareSnapshots(a,b){
- if(!a||!b)return null; const da=a.state?.dimensions||{},db=b.state?.dimensions||{}; const dimensions=[];
+ if(!a||!b)return null; const integrity={from:verifySnapshot(a),to:verifySnapshot(b)}; const da=a.state?.dimensions||{},db=b.state?.dimensions||{}; const dimensions=[];
  for(const d of CORE_DIMENSIONS){const x=JSON.stringify(da[d]||{}),y=JSON.stringify(db[d]||{});if(x!==y)dimensions.push({dimension:d,before:da[d]||null,after:db[d]||null});}
  const decisionChanged=a.decision!==b.decision;
  const evidenceDelta=(b.evidenceCount||0)-(a.evidenceCount||0);
- return {fromSnapshotId:a.snapshotId,toSnapshotId:b.snapshotId,createdAt:new Date().toISOString(),decisionChanged,fromDecision:a.decision,toDecision:b.decision,evidenceDelta,changedDimensions:dimensions,changedDimensionCount:dimensions.length,hashChanged:a.integrityHash!==b.integrityHash,principles:['Comparison describes differences between stored snapshots; it does not infer causality.','A changed snapshot hash means stored state changed, not that an external source necessarily changed.']};
+ return {fromSnapshotId:a.snapshotId,toSnapshotId:b.snapshotId,createdAt:new Date().toISOString(),integrity,integrityValid:integrity.from.valid&&integrity.to.valid,decisionChanged,fromDecision:a.decision,toDecision:b.decision,evidenceDelta,changedDimensions:dimensions,changedDimensionCount:dimensions.length,hashChanged:a.integrityHash!==b.integrityHash,principles:['Comparison describes differences between stored snapshots; it does not infer causality.','A changed snapshot hash means stored state changed, not that an external source necessarily changed.']};
 }
-module.exports={buildSnapshot,compareSnapshots,CORE_DIMENSIONS};
+module.exports={buildSnapshot,compareSnapshots,verifySnapshot,CORE_DIMENSIONS};

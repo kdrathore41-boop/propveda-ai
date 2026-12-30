@@ -27,6 +27,8 @@ const { buildActionOrchestration } = require('./action-orchestration');
 const { buildPropertyTimeline } = require('./property-timeline');
 const { buildSnapshot, compareSnapshots } = require('./evidence-snapshot');
 const { buildProvenance, verifyProvenance } = require('./provenance');
+const { evidenceFreshness, blocksDecisionFreshness } = require('./evidence-freshness');
+const { latestSnapshot, nextReportVersion, sourceReferenceDetails } = require('./report-integrity');
 const { buildVerificationCase, appendEvent, applyResult, applyEvidenceResult, buildWorkspace, STATUSES, RESULTS } = require('./verification-workflow');
 const { isUnattestedVerifiedWrite } = require('./verification-authorization');
 const { SupabaseReviewerKeyStore } = require('./supabase-reviewer-key-store');
@@ -167,12 +169,7 @@ function haversineKm(a,b) {
   const h=Math.sin(dLat/2)**2+Math.cos(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.sin(dLng/2)**2;
   return r*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
 }
-function parseDate(value) { const d = new Date(value); return Number.isNaN(d.getTime()) ? null : d; }
-function evidenceFreshness(e) {
-  const d=parseDate(e.observedAt); if(!d) return {label:'UNKNOWN', ageDays:null};
-  const age=Math.max(0, Math.floor((Date.now()-d.getTime())/86400000));
-  return { label: age<=30?'FRESH':age<=180?'AGING':'STALE', ageDays:age };
-}
+
 function normalizeObservation(value) { return String(value||'').trim().toLowerCase().replace(/\s+/g,' '); }
 function crossCheckEvidence(propertyId) {
   const rows=read('evidence').filter(e=>e.propertyId===propertyId);
@@ -203,7 +200,7 @@ function propertyIntelligence(propertyId) {
   const byDim = {};
   const findings = [];
   const gaps = [];
-  const freshnessSummary = { FRESH: 0, AGING: 0, STALE: 0, UNKNOWN: 0 };
+  const freshnessSummary = { FRESH: 0, AGING: 0, STALE: 0, FUTURE_DATED: 0, UNKNOWN: 0 };
   for (const d of dimensions) {
     const items = rows.filter(e => String(e.dimension || '').toUpperCase() === d);
     const fresh = items.map(e => evidenceFreshness(e));
@@ -217,6 +214,7 @@ function propertyIntelligence(propertyId) {
       evidenceIds: items.map(e => e.id), freshness: fresh };
     if (!items.length) gaps.push({ dimension: d, reason: 'NO_EVIDENCE', action: 'Collect and verify authoritative evidence for this dimension.' });
     else if (conflicts || statuses.some(x => ['UNRESOLVED','CONFLICTING'].includes(x))) gaps.push({ dimension: d, reason: conflicts ? 'CONFLICTING_OBSERVATIONS' : 'UNRESOLVED_EVIDENCE', action: 'Resolve the conflicting or unresolved records before relying on this dimension.' });
+    else if (items.some((e, i) => fresh[i].label === 'FUTURE_DATED')) gaps.push({ dimension: d, reason: 'FUTURE_DATED_EVIDENCE', action: 'Confirm the observation date; future-dated evidence cannot support a decision.' });
     else if (items.some((e, i) => fresh[i].label === 'STALE')) gaps.push({ dimension: d, reason: 'STALE_EVIDENCE', action: 'Refresh the relevant source record before decision use.' });
     if (verifiedCount) findings.push({ dimension: d, type: 'VERIFIED_EVIDENCE_PRESENT', evidenceCount: verifiedCount, confidence: confidences.includes('HIGH') ? 'HIGH' : confidences.includes('MEDIUM') ? 'MEDIUM' : 'LOW_OR_UNKNOWN' });
   }
@@ -252,7 +250,7 @@ function report(propertyId) {
   const props=read('properties'); const p=props.find(x=>x.id===propertyId || x.propertyId===propertyId); if(!p) return null;
   const ev=read('evidence').filter(x=>x.propertyId===p.id); const docs=read('documents').filter(x=>x.propertyId===p.id);
   const layers=read('gis').filter(x=>x.propertyId===p.id); const a=assessment(p.id);
-  const intelligence=evidenceIntelligence(p.id); const propertyIntel=propertyIntelligence(p.id); const decisionIntel=buildDecisionIntelligence(p.id); const buyerAssistant=buyerDecisionAssistant({property:p,buyer:{},evidence:ev,decisionIntelligence:decisionIntel}); const transactionReadiness=buildTransactionReadiness({property:p,evidence:ev,documents:docs,gis:layers,buyerAssistant,decisionIntelligence:decisionIntel}); const watchtower=buildWatchtower({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}); const scenarioIntelligence=buildScenarioIntelligence({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}); const decisionReassessment=buildDecisionReassessment({property:p,evidence:ev,assessment:a,watchtower,scenarioIntelligence}); const actionOrchestration=buildActionOrchestration({property:p,watchtower,decisionReassessment,existingActions:read('actions').filter(x=>x.propertyId===p.id)}); const propertyTimeline=buildPropertyTimeline({property:p,evidence:ev,reports:read('reports').filter(x=>x.property?.id===p.id),audit:read('audit').filter(x=>x.entityId===p.id || x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),documents:docs,gis:layers}); const snapshots=read('snapshots').filter(x=>x.propertyId===p.id); const verificationWorkspace=buildWorkspace({property:p,cases:read('verification_cases').filter(x=>x.propertyId===p.id),evidence:ev}); return { reportId:id('rpt'), version:3, generatedAt:new Date().toISOString(), property:p, executiveSnapshot:{ decision:a.decision, evidenceCount:ev.length, documentCount:docs.length, gisLayerCount:layers.length, conflictCount:intelligence.conflicts.conflictCount, coverage:propertyIntel.evidenceCoverage, principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE' }, assessment:a, evidenceIntelligence:intelligence, propertyIntelligence:propertyIntel, decisionIntelligence:decisionIntel, buyerDecisionAssistant:buyerAssistant, transactionReadiness, evidenceGraph:buildEvidenceGraph({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}), evidenceWatchtower:watchtower, scenarioIntelligence, decisionReassessment, actionOrchestration, propertyTimeline, snapshotSummary:{count:snapshots.length,latest:snapshots[0]||null}, verificationWorkspace, provenanceSummary:buildProvenance({property:p,evidence:ev,documents:docs,gis:layers,audit:read('audit').filter(x=>x.entityId===p.id||x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),verificationCases:read('verification_cases')?.filter(x=>x.propertyId===p.id)||[]}), documents:docs, gis:layers, evidence:ev, evidenceIds:ev.map(x=>x.id), sourceReferences:[...new Set(ev.map(x=>x.sourceKey||x.source).filter(Boolean))], unresolved:ev.filter(x=>['UNRESOLVED','CONFLICTING','NOT_CHECKED'].includes(x.status)), disclaimer:'This report organizes available evidence. It is not a legal opinion, title certificate, valuation guarantee, or prediction of future returns.' };
+  const intelligence=evidenceIntelligence(p.id); const propertyIntel=propertyIntelligence(p.id); const decisionIntel=buildDecisionIntelligence(p.id); const buyerAssistant=buyerDecisionAssistant({property:p,buyer:{},evidence:ev,decisionIntelligence:decisionIntel}); const transactionReadiness=buildTransactionReadiness({property:p,evidence:ev,documents:docs,gis:layers,buyerAssistant,decisionIntelligence:decisionIntel}); const watchtower=buildWatchtower({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}); const scenarioIntelligence=buildScenarioIntelligence({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}); const decisionReassessment=buildDecisionReassessment({property:p,evidence:ev,assessment:a,watchtower,scenarioIntelligence}); const actionOrchestration=buildActionOrchestration({property:p,watchtower,decisionReassessment,existingActions:read('actions').filter(x=>x.propertyId===p.id)}); const propertyTimeline=buildPropertyTimeline({property:p,evidence:ev,reports:read('reports').filter(x=>x.property?.id===p.id),audit:read('audit').filter(x=>x.entityId===p.id || x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),documents:docs,gis:layers}); const snapshots=read('snapshots').filter(x=>x.propertyId===p.id); const verificationWorkspace=buildWorkspace({property:p,cases:read('verification_cases').filter(x=>x.propertyId===p.id),evidence:ev}); return { reportId:id('rpt'), version:3, generatedAt:new Date().toISOString(), property:p, executiveSnapshot:{ decision:a.decision, evidenceCount:ev.length, documentCount:docs.length, gisLayerCount:layers.length, conflictCount:intelligence.conflicts.conflictCount, coverage:propertyIntel.evidenceCoverage, principle:'NO EVIDENCE ≠ NEGATIVE EVIDENCE' }, assessment:a, evidenceIntelligence:intelligence, propertyIntelligence:propertyIntel, decisionIntelligence:decisionIntel, buyerDecisionAssistant:buyerAssistant, transactionReadiness, evidenceGraph:buildEvidenceGraph({property:p,evidence:ev,assessment:a,propertyIntelligence:propertyIntel}), evidenceWatchtower:watchtower, scenarioIntelligence, decisionReassessment, actionOrchestration, propertyTimeline, snapshotSummary:{count:snapshots.length,latest:latestSnapshot(snapshots)}, verificationWorkspace, provenanceSummary:buildProvenance({property:p,evidence:ev,documents:docs,gis:layers,audit:read('audit').filter(x=>x.entityId===p.id||x.details?.propertyId===p.id),actions:read('actions').filter(x=>x.propertyId===p.id),verificationCases:read('verification_cases')?.filter(x=>x.propertyId===p.id)||[]}), documents:docs, gis:layers, evidence:ev, evidenceIds:ev.map(x=>x.id), sourceReferences:[...new Set(ev.map(x=>x.sourceKey||x.source).filter(Boolean))], sourceReferenceDetails:sourceReferenceDetails(ev), unresolved:ev.filter(x=>['UNRESOLVED','CONFLICTING','NOT_CHECKED','PARTIALLY_VERIFIED','UNKNOWN','CLEAR'].includes(x.status)||blocksDecisionFreshness(x)), disclaimer:'This report organizes available evidence. It is not a legal opinion, title certificate, valuation guarantee, or prediction of future returns.' };
 }
 
 function assessment(propertyId) {
@@ -277,7 +275,8 @@ function assessment(propertyId) {
         : statuses.has('PARTIALLY_VERIFIED') ? 'PARTIALLY_VERIFIED'
         : statuses.size > 0 && [...statuses].every(s => s === 'VERIFIED') ? 'VERIFIED'
         : 'NOT_CHECKED';
-      risks[d] = { status, confidence, evidenceCount: rows.length };
+      const freshnessBlocked = rows.some(r => blocksDecisionFreshness(r));
+      risks[d] = { status: status === 'VERIFIED' && freshnessBlocked ? 'PARTIALLY_VERIFIED' : status, confidence, evidenceCount: rows.length, freshnessBlocked };
     }
   }
   const { evaluateAssessmentDecision } = require('./decision-gate');
@@ -954,7 +953,7 @@ app.post('/api/consents/:id/withdraw', (req,res) => {
 
 app.post('/api/properties/:id/report/save', (req,res) => {
   const r=report(req.params.id); if(!r) return res.status(404).json({error:'Property not found'});
-  const prior=read('reports').filter(x=>x.property?.id===req.params.id); const row={...r,version:prior.length+1,status:'GENERATED',delivery:'IN_APP',createdAt:new Date().toISOString()};
+  const version=nextReportVersion(read('reports'),r.property.id); const row={...r,version,status:'GENERATED',delivery:'IN_APP',createdAt:new Date().toISOString()};
   const rows=read('reports'); rows.push(row); write('reports',rows); audit('REPORT_GENERATED',req.params.id,{reportId:row.reportId}); crmEvent('REPORT_GENERATED',req.params.id,{reportId:row.reportId}); res.status(201).json(row);
 });
 app.get('/api/reports/:reportId', (req,res) => { const row=read('reports').find(x=>x.reportId===req.params.reportId || x.id===req.params.reportId); if(!row) return res.status(404).json({error:'Report not found'}); res.json(row); });

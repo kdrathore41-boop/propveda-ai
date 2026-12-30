@@ -15,5 +15,18 @@ function buildProvenance({property,evidence=[],documents=[],gis=[],audit=[],acti
  for(const e of events){const link=fingerprint({previousHash,eventFingerprint:e.fingerprint,type:e.type,ref:e.ref,at:e.at});chain.push({...e,previousHash,chainHash:link});previousHash=link;}
  return {propertyId:property.id,eventCount:chain.length,events:chain,chainHead:previousHash,integrityHash:fingerprint(chain),principles:['Provenance records how information entered or changed within PropVeda; it does not certify external truth.','Chain hashes make the stored event sequence tamper-evident within the application state.','Source attribution is preserved when available; missing attribution remains missing.','NO EVIDENCE ≠ NEGATIVE EVIDENCE']};
 }
-function verifyProvenance(provenance){if(!provenance?.events)return {valid:false,reason:'No provenance events'};let prev='GENESIS';for(const e of provenance.events){const expected=fingerprint({previousHash:prev,eventFingerprint:e.fingerprint,type:e.type,ref:e.ref,at:e.at});if(e.previousHash!==prev||e.chainHash!==expected)return {valid:false,brokenEvent:e.ref};prev=e.chainHash;}return {valid:true,chainHead:prev,eventCount:provenance.events.length};}
+function verifyProvenance(provenance){
+ if(!provenance||!Array.isArray(provenance.events))return {valid:false,reason:'No provenance events'};
+ if(provenance.eventCount!==provenance.events.length)return {valid:false,reason:'Event count mismatch'};
+ let prev='GENESIS';
+ for(const e of provenance.events){
+  if(e.fingerprint!==fingerprint(e.payload||{}))return {valid:false,reason:'Event payload fingerprint mismatch',brokenEvent:e.ref};
+  const expected=fingerprint({previousHash:prev,eventFingerprint:e.fingerprint,type:e.type,ref:e.ref,at:e.at});
+  if(e.previousHash!==prev||e.chainHash!==expected)return {valid:false,reason:'Chain link mismatch',brokenEvent:e.ref};
+  prev=e.chainHash;
+ }
+ if(provenance.chainHead!==prev)return {valid:false,reason:'Chain head mismatch'};
+ if(provenance.integrityHash!==fingerprint(provenance.events))return {valid:false,reason:'Integrity hash mismatch'};
+ return {valid:true,chainHead:prev,eventCount:provenance.events.length};
+}
 module.exports={buildProvenance,verifyProvenance,fingerprint};
