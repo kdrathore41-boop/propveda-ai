@@ -29,6 +29,7 @@ assert.strictEqual(extractedEvents[1].dedupeKey, 'status:wamid.outbound1:deliver
 const fakeFetch = async (url, options = {}) => {
   calls.push({ url, options });
   let payload = [];
+  if (url.includes('/rpc/manage_site_visit')) payload = { duplicate: false, visit: { visitId: 'visit_1' } };
   if (url.includes('whatsapp_webhook_events?on_conflict=dedupe_key')) payload = JSON.parse(options.body).map(row => ({ dedupe_key: row.dedupe_key }));
   if (url.includes('lead_submissions?select=payload')) payload = [{ payload: { leadId: 'lead_1', name: 'Test' } }];
   if (url.includes('site_visits?select=*')) payload = [{
@@ -52,6 +53,14 @@ const fakeFetch = async (url, options = {}) => {
   assert.strictEqual((await store.getVisit('visit_1')).project, 'BARELA');
   const visit = { visitId: 'visit_2', leadId: 'lead_1', project: 'KATANGI', scheduledAt: '2026-12-21T10:00:00.000Z', status: 'SCHEDULED', previousLeadStatus: 'QUALIFIED', createdAt: '2026-12-16T10:00:00.000Z', updatedAt: '2026-12-16T10:00:00.000Z' };
   await store.saveVisit(visit);
+  const rpcResult = await store.manageSiteVisit({ action: 'SCHEDULE', leadId: 'lead_1', visit, requestKey: 'request-key-123' });
+  assert.strictEqual(rpcResult.visit.visitId, 'visit_1');
+  const rpcCall = calls[calls.length - 1];
+  assert(rpcCall.url.endsWith('/rest/v1/rpc/manage_site_visit'));
+  const rpcBody = JSON.parse(rpcCall.options.body);
+  assert.strictEqual(rpcBody.p_action, 'SCHEDULE');
+  assert.strictEqual(rpcBody.p_lead_id, 'lead_1');
+  assert.strictEqual(rpcBody.p_request_key, 'request-key-123');
   assert(calls.every(x => x.options.headers.apikey === 'server-only-secret'));
   assert(calls.every(x => x.options.headers.Authorization === 'Bearer server-only-secret'));
   assert.strictEqual(calls[2].options.method, 'POST');
