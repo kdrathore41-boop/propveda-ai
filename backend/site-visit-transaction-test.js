@@ -17,6 +17,7 @@ const checks = [
   ['RPC client sends exact named function arguments', /p_action: action/i.test(store) && /p_request_key: requestKey/i.test(store)],
   ['frontend retains same idempotency key for retry of unchanged form', /requestFingerprint!==fingerprint/i.test(inbox) && /Idempotency-Key/i.test(inbox)),
   ['SQL rechecks closed visit state under row lock', /for update;[\s\S]*?closed site visit cannot be reopened/i.test(migration)],
+  ['lead status changes share the lead lock and reject active visits', /SET_LEAD_STATUS/i.test(migration) && /active site visits prevent independent lead status changes/i.test(migration)],
   ['closing last active visit restores lead status transactionally', /not v_has_active[\s\S]*?update public\.lead_submissions/i.test(migration)]
 ];
 let passed = 0;
