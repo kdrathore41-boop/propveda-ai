@@ -17,9 +17,11 @@ const checks = [
   ['RPC client sends exact named function arguments', /p_action: action/i.test(store) && /p_request_key: requestKey/i.test(store)],
   ['unique-key races are returned as HTTP conflict', /23505/.test(server) && /siteVisitRpcError/.test(server)],
   ['Supabase visit reads and writes preserve the idempotency key', /requestKey: row\.request_key/i.test(store) && /request_key: visit\.requestKey/i.test(store)],
-  ['legacy import resumes missing records with paginated identity scans', /existingLeadIds/i.test(store) && /existingVisitIds/i.test(store) && /listAllRows\(/i.test(store) && /limit=.*offset=/i.test(store)],\n  ['legacy import has a durable completion checkpoint', /legacy_import_state/i.test(store) && /completed_at/i.test(store) && /legacy_import_state/i.test(read('supabase/migrations/202612300002_legacy_import_checkpoint.sql'))],
+  ['legacy import resumes missing records with paginated identity scans', /existingLeadIds/i.test(store) && /existingVisitIds/i.test(store) && /listAllRows\(/i.test(store) && /limit=.*offset=/i.test(store)],
+  ['legacy import has a durable completion checkpoint', /legacy_import_state/i.test(store) && /completed_at/i.test(store) && /legacy_import_state/i.test(read('supabase/migrations/202612300002_legacy_import_checkpoint.sql'))],
   ['legacy import preserves request keys and rejects conflicting key ownership', /request_key: requestKey/i.test(store) && /already assigned to a different visit/i.test(store)],
-  ['frontend retains same idempotency key for retry of unchanged form', /getVisitRetry\(leadId,fingerprint\)/i.test(inbox) && /sessionStorage\.setItem/i.test(inbox) && /Idempotency-Key/i.test(inbox)],\n  ['frontend clears persisted retry key only after successful scheduling', /clearVisitRetry\(leadId\)/i.test(inbox) && inbox.indexOf('clearVisitRetry(leadId)') > inbox.indexOf('await call(')],
+  ['frontend retains same idempotency key for retry of unchanged form', /getVisitRetry\(leadId,fingerprint\)/i.test(inbox) && /sessionStorage\.setItem/i.test(inbox) && /Idempotency-Key/i.test(inbox)],
+  ['frontend clears persisted retry key only after successful scheduling', /clearVisitRetry\(leadId\)/i.test(inbox) && inbox.indexOf('clearVisitRetry(leadId)') > inbox.indexOf('await call(')],
   ['SQL rechecks closed visit state under row lock', /for update;[\s\S]*?closed site visit cannot be reopened/i.test(migration)],
   ['lead status changes share the lead lock and reject active visits', /SET_LEAD_STATUS/i.test(migration) && /active site visits prevent independent lead status changes/i.test(migration)],
   ['closing last active visit restores lead status transactionally', /not v_has_active[\s\S]*?update public\.lead_submissions/i.test(migration)]
