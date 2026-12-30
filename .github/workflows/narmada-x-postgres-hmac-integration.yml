@@ -9,6 +9,7 @@ on:
     branches:
       - test/narmada-x-postgres-hmac-integration
       - integration/narmada-x-audit-hardening-current-base
+      - security/narmada-x-atomic-review-issuance
   workflow_dispatch:
 
 permissions:
@@ -109,7 +110,9 @@ jobs:
           insert into public.narmada_x_reviewer_keys
             (reviewer_id,key_id,public_key_pem,can_revoke_keys,can_register_keys,status,valid_from,valid_until)
           values ('nx-race-ci-reviewer','nx-race-ci-key',
-            '-----BEGIN PUBLIC KEY-----' || E'\\n' || 'ZmFrZQ==' || E'\\n' || '-----END PUBLIC KEY-----',
+            '-----BEGIN PUBLIC KEY-----' || E'
+' || 'ZmFrZQ==' || E'
+' || '-----END PUBLIC KEY-----',
             false,false,'ACTIVE',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour');
           SQL
 
@@ -183,7 +186,9 @@ jobs:
           insert into public.narmada_x_reviewer_keys
             (reviewer_id,key_id,public_key_pem,can_revoke_keys,can_register_keys,status,valid_from,valid_until)
           values ('nx-expiry-ci-reviewer','nx-expiry-ci-key',
-            '-----BEGIN PUBLIC KEY-----' || E'\\n' || 'ZmFrZQ==' || E'\\n' || '-----END PUBLIC KEY-----',
+            '-----BEGIN PUBLIC KEY-----' || E'
+' || 'ZmFrZQ==' || E'
+' || '-----END PUBLIC KEY-----',
             false,false,'ACTIVE',clock_timestamp()-interval '1 minute',clock_timestamp()+interval '3 seconds');
           insert into private.narmada_x_rpc_proof_keys
             (key_id,secret_hex,status,valid_from,valid_until)
