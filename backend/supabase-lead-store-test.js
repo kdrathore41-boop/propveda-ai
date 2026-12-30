@@ -108,7 +108,13 @@ const fakeFetch = async (url, options = {}) => {
   const legacyDb = { leads: [], visits: [], visitInsertCount: 0, failOnVisitInsert: 2 };
   const legacyFetch = async (url, options = {}) => {
     let payload = [];
-    if (url.includes('lead_submissions?select=lead_id')) {
+    if (url.includes('/rpc/manage_site_visit')) {
+      const args = JSON.parse(options.body);
+      const existing = legacyDb.visits.find(row => row.request_key === args.p_request_key);
+      payload = existing
+        ? { duplicate: true, visit: { visitId: existing.visit_id, requestKey: existing.request_key } }
+        : { duplicate: false, visit: null };
+    } else if (url.includes('lead_submissions?select=lead_id')) {
       payload = legacyDb.leads.map(row => ({ lead_id: row.lead_id }));
     } else if (url.includes('site_visits?select=visit_id,request_key')) {
       payload = legacyDb.visits.map(row => ({ visit_id: row.visit_id, request_key: row.request_key }));
@@ -145,6 +151,14 @@ const fakeFetch = async (url, options = {}) => {
   assert.strictEqual(legacyDb.visits.length, 2);
   assert.strictEqual(legacyDb.visits[0].request_key, 'legacy-key-0001');
   assert.strictEqual(legacyDb.visits[1].request_key, 'legacy-key-0002');
+  const retry = await importStore.manageSiteVisit({
+    action: 'SCHEDULE',
+    leadId: 'legacy_lead_1',
+    visit: { visitId: 'new-retry-visit', leadId: 'legacy_lead_1' },
+    requestKey: 'legacy-key-0001'
+  });
+  assert.strictEqual(retry.duplicate, true);
+  assert.strictEqual(retry.visit.visitId, 'legacy_visit_1');
   const alreadyImported = await importStore.importLegacyIfEmpty(legacyLeads, legacyVisits);
   assert.deepStrictEqual(alreadyImported, { imported: false, leads: 0, visits: 0, reason: 'already_imported' });
 
