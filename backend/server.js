@@ -1230,7 +1230,7 @@ async function withSiteVisitLeadLock(leadId, task) {
 function siteVisitRpcError(res, error) {
   const message = String(error?.message || '');
   if (/P0002|not found/i.test(message)) return res.status(404).json({error:message.includes('Lead')?'Lead not found.':'Site visit not found.'});
-  if (/23514|closed site visit|already belongs/i.test(message)) return res.status(409).json({error:message.replace(/^.*?: /,'')});
+  if (/23505|23514|closed site visit|already belongs/i.test(message)) return res.status(409).json({error:message.replace(/^.*?: /,'')});
   if (/22023|invalid|required/i.test(message)) return res.status(400).json({error:message.replace(/^.*?: /,'')});
   console.error('Site visit transaction failed:', message.slice(0,300));
   return res.status(503).json({error:'Site visit could not be saved. Please retry.'});
