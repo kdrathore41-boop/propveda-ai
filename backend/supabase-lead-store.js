@@ -74,7 +74,7 @@ class SupabaseLeadStore {
       visitId: row.visit_id, leadId: row.lead_id, project: row.project,
       scheduledAt: row.scheduled_at, status: row.status,
       previousLeadStatus: row.previous_lead_status, assignedTo: row.assigned_to,
-      notes: row.notes, feedback: row.feedback,
+      notes: row.notes, feedback: row.feedback, requestKey: row.request_key || null,
       createdAt: row.created_at, updatedAt: row.updated_at
     }));
   }
@@ -87,7 +87,7 @@ class SupabaseLeadStore {
       visitId: row.visit_id, leadId: row.lead_id, project: row.project,
       scheduledAt: row.scheduled_at, status: row.status,
       previousLeadStatus: row.previous_lead_status, assignedTo: row.assigned_to,
-      notes: row.notes, feedback: row.feedback,
+      notes: row.notes, feedback: row.feedback, requestKey: row.request_key || null,
       createdAt: row.created_at, updatedAt: row.updated_at
     };
   }
@@ -101,7 +101,8 @@ class SupabaseLeadStore {
         scheduled_at: visit.scheduledAt, status: visit.status,
         previous_lead_status: visit.previousLeadStatus || 'QUALIFIED',
         assigned_to: visit.assignedTo || '', notes: visit.notes || '',
-        feedback: visit.feedback || '', created_at: visit.createdAt,
+        feedback: visit.feedback || '', request_key: visit.requestKey || null,
+        created_at: visit.createdAt,
         updated_at: visit.updatedAt || new Date().toISOString()
       })
     });
@@ -186,11 +187,66 @@ class SupabaseLeadStore {
   }
 
   async importLegacyIfEmpty(leads, visits) {
-    const existing = await this.request('lead_submissions?select=lead_id&limit=1');
-    if (existing.length) return { imported: false, reason: 'database_not_empty' };
-    for (const lead of leads) await this.saveLead(lead);
-    for (const visit of visits) await this.saveVisit(visit);
-    return { imported: Boolean(leads.length || visits.length), leads: leads.length, visits: visits.length };
+    // Import missing records individually. This makes startup retries recover
+    // an interrupted import without overwriting newer database records.
+    const [existingLeadRows, existingVisitRows] = await Promise.all([
+      this.request('lead_submissions?select=lead_id'),
+      this.request('site_visits?select=visit_id,request_key')
+    ]);
+    const existingLeadIds = new Set(existingLeadRows.map(row => row.lead_id));
+    const existingVisitIds = new Set(existingVisitRows.map(row => row.visit_id));
+    const existingRequestKeys = new Map(
+      existingVisitRows.filter(row => row.request_key).map(row => [row.request_key, row.visit_id])
+    );
+    let importedLeads = 0;
+    let importedVisits = 0;
+
+    for (const lead of leads || []) {
+      if (!lead || !lead.leadId || existingLeadIds.has(lead.leadId)) continue;
+      await this.request('lead_submissions?on_conflict=lead_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: JSON.stringify({
+          lead_id: lead.leadId,
+          payload: lead,
+          created_at: lead.createdAt,
+          updated_at: lead.updatedAt || new Date().toISOString()
+        })
+      });
+      existingLeadIds.add(lead.leadId);
+      importedLeads++;
+    }
+
+    for (const visit of visits || []) {
+      if (!visit || !visit.visitId || existingVisitIds.has(visit.visitId)) continue;
+      const requestKey = visit.requestKey || null;
+      if (requestKey && existingRequestKeys.has(requestKey)) {
+        throw new Error('Legacy site visit request key is already assigned to a different visit; resolve the duplicate before import.');
+      }
+      await this.request('site_visits?on_conflict=visit_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: JSON.stringify({
+          visit_id: visit.visitId, lead_id: visit.leadId, project: visit.project,
+          scheduled_at: visit.scheduledAt, status: visit.status,
+          previous_lead_status: visit.previousLeadStatus || 'QUALIFIED',
+          assigned_to: visit.assignedTo || '', notes: visit.notes || '',
+          feedback: visit.feedback || '', request_key: requestKey,
+          created_at: visit.createdAt,
+          updated_at: visit.updatedAt || new Date().toISOString()
+        })
+      });
+      existingVisitIds.add(visit.visitId);
+      if (requestKey) existingRequestKeys.set(requestKey, visit.visitId);
+      importedVisits++;
+    }
+
+    return {
+      imported: Boolean(importedLeads || importedVisits),
+      leads: importedLeads,
+      visits: importedVisits,
+      reason: importedLeads || importedVisits ? 'missing_records_imported' : 'already_imported'
+    };
   }
 }
 
