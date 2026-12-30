@@ -168,7 +168,6 @@ begin
     insert into public.site_visit_events(event_id,lead_id,visit_id,event_type,payload,created_at)
     values (v_event_id,p_lead_id,v_visit.visit_id,v_event_type,
       jsonb_build_object('status',v_visit.status),v_visit.updated_at);
-  end if;
 
   else
     if coalesce(p_patch->>'status','') not in ('NEW','CONTACTED','QUALIFIED','CLOSED_WON','CLOSED_LOST','NURTURE') then
