@@ -31,7 +31,7 @@ function publicMapping(mapping) {
   };
 }
 
-function createNarmadaXReviewRouter({ env = process.env, keyStore, appendAudit } = {}) {
+function createNarmadaXReviewRouter({ env = process.env, keyStore, appendResolutionAudit } = {}) {
   if (!keyStore || typeof keyStore.listReviewerKeys !== 'function') throw new TypeError('A durable reviewer key store is required.');
   const router = express.Router();
   const sourceRegistry = parseArray(env.NARMADA_X_TRUSTED_SOURCE_REGISTRY_JSON);
@@ -65,7 +65,7 @@ function createNarmadaXReviewRouter({ env = process.env, keyStore, appendAudit }
   });
 
   router.post('/village-identity/resolve', async (req, res) => {
-    if (typeof appendAudit !== 'function') {
+    if (typeof appendResolutionAudit !== 'function') {
       return res.status(503).json({ error: 'Durable audit storage is unavailable; review is disabled.' });
     }
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
@@ -97,7 +97,7 @@ function createNarmadaXReviewRouter({ env = process.env, keyStore, appendAudit }
     const auditEntityId = mapping?.villageLgdCode || 'UNRESOLVED_VILLAGE_IDENTITY';
 
     try {
-      await appendAudit('NARMADA_X_VILLAGE_IDENTITY_RESOLUTION', auditEntityId, {
+      const auditDetails = {
         status: result.status,
         reason: result.reason || null,
         matchCount: result.matchCount,
@@ -106,7 +106,8 @@ function createNarmadaXReviewRouter({ env = process.env, keyStore, appendAudit }
         villageLgdCode: mapping?.villageLgdCode || null,
         policyVersion: policyVersion || null,
         reviewer
-      });
+      };
+      await appendResolutionAudit('NARMADA_X_VILLAGE_IDENTITY_RESOLUTION', auditEntityId, auditDetails, result.status, reviewer);
     } catch (_) {
       return res.status(503).json({ error: 'Audit write failed; no verification result can be issued.', status: 'NOT_ISSUED' });
     }
