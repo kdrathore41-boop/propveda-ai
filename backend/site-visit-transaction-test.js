@@ -13,7 +13,7 @@ const checks = [
   ['visit and lead status writes are inside one PostgreSQL function', /insert into public\.site_visits/i.test(migration) && /update public\.lead_submissions/i.test(migration)],
   ['site visit events are durable and append-only for service role', /create table if not exists public\.site_visit_events/i.test(migration) && /revoke all on public\.site_visit_events from anon, authenticated/i.test(migration) && /grant select, insert on public\.site_visit_events to service_role/i.test(migration)],
   ['RPC is invoker-rights and executable only by service role', /security invoker/i.test(migration) && /revoke all on function public\.manage_site_visit[^;]+from public, anon, authenticated/i.test(migration) && /grant execute on function public\.manage_site_visit[^;]+to service_role/i.test(migration)],
-  ['server uses RPC for both scheduling and updates', /manageSiteVisit\(\{action:'SCHEDULE'/i.test(server) && /manageSiteVisit\(\{action:'UPDATE'/i.test(server)],
+  ['server uses RPC for scheduling, visit updates, and lead-status serialization', /manageSiteVisit\(\{action:'SCHEDULE'/i.test(server) && /manageSiteVisit\(\{action:'UPDATE'/i.test(server) && /manageSiteVisit\(\{action:'SET_LEAD_STATUS'/i.test(server)],
   ['RPC client sends exact named function arguments', /p_action: action/i.test(store) && /p_request_key: requestKey/i.test(store)],
   ['frontend retains same idempotency key for retry of unchanged form', /requestFingerprint!==fingerprint/i.test(inbox) && /Idempotency-Key/i.test(inbox)),
   ['SQL rechecks closed visit state under row lock', /for update;[\s\S]*?closed site visit cannot be reopened/i.test(migration)],
