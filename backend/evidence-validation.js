@@ -34,7 +34,7 @@ function isValidObservedAt(value) {
   const text = value.trim();
   const parsed = new Date(text);
   if (Number.isNaN(parsed.getTime())) return false;
-  const datePart = text.match(/^(\\d{4}-\\d{2}-\\d{2})/);
+  const datePart = text.match(/^(\d{4}-\d{2}-\d{2})/);
   if (datePart && parsed.toISOString().slice(0, 10) !== datePart[1]) {
     const utcDate = new Date(Date.UTC(
       Number(datePart[1].slice(0, 4)),
