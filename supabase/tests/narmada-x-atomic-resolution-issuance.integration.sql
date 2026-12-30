@@ -41,7 +41,7 @@ begin
   end if;
   if not exists(select 1 from pg_catalog.pg_policies
     where schemaname='public' and tablename='narmada_x_audit_events'
-      and policyname='narmada_x_resolution_owner_insert' and roles @> array['nx_resolution_owner']) then
+      and policyname='narmada_x_resolution_owner_insert' and roles::text[] @> array['nx_resolution_owner']::text[]) then
     raise exception 'Audit insert RLS policy is missing';
   end if;
   raise notice 'PASS: dedicated owner, narrow ACL/RLS, and service-role-only RPC execution';
