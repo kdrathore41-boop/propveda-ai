@@ -14,7 +14,7 @@ function assertLeadStorageConfig({
   const isProduction = environment === 'production' || String(render || '').toLowerCase() === 'true';
   const explicitlyAllowedLocal = environment === 'test'
     || (environment === 'development' && String(allowLocalJsonLeadStorage || '').toLowerCase() === 'true');
-  if (!configured && !explicitlyAllowedLocal) {
+  if (!configured && (isProduction || !explicitlyAllowedLocal)) {
     throw new Error(isProduction
       ? 'Supabase durable lead storage is required in production; refusing to start with local JSON lead storage.'
       : 'Local JSON lead storage requires NODE_ENV=test or NODE_ENV=development with ALLOW_LOCAL_JSON_LEAD_STORAGE=true.');
