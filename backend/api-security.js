@@ -25,9 +25,15 @@ function createApiSecurityGuard({ isAuthorized, publicWritePaths = ['/api/public
     const method = String(req.method || '').toUpperCase();
     const isWrite = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
     const isPrivateRead = ['GET', 'HEAD'].includes(method) && (privateReadPaths.some(pattern => pattern.test(normalizedPath)) || (normalizedPath === '/api/discovery' && Boolean(req.query?.buyerId)));
-    if (isWrite && publicPaths.has(normalizedPath)) return next();
-    if (!isWrite && !isPrivateRead) return next();
-    if (isAuthorized(req)) return next();
+    // All API writes are denied by default unless the exact normalized path is
+    // explicitly public. Every other write requires the configured admin guard.
+    if (isWrite) {
+      if (publicPaths.has(normalizedPath)) return next();
+      if (isAuthorized(req)) return next();
+    } else {
+      if (!isPrivateRead) return next();
+      if (isAuthorized(req)) return next();
+    }
     const configured = Boolean(String(process.env.LEAD_ADMIN_TOKEN || '').trim());
     return res.status(configured ? 401 : 503).json({
       error: configured ? 'Admin authorization required.' : 'Protected API access is disabled until LEAD_ADMIN_TOKEN is configured.'
