@@ -105,10 +105,10 @@ const fakeFetch = async (url, options = {}) => {
 
   // A partially completed legacy import must resume without overwriting
   // already-imported records or losing visit idempotency keys.
-  const legacyDb = { leads: [], visits: [], visitInsertCount: 0, failOnVisitInsert: 2 };
+  const legacyDb = { leads: [], visits: [], visitInsertCount: 0, failOnVisitInsert: 2, importComplete: false };
   const legacyFetch = async (url, options = {}) => {
     let payload = [];
-    if (url.includes('/rpc/manage_site_visit')) {
+    if (url.includes('legacy_import_state?select=source')) {\n      payload = legacyDb.importComplete ? [{ source: 'local_json_leads_visits' }] : [];\n    } else if (url.includes('/rpc/manage_site_visit')) {
       const args = JSON.parse(options.body);
       const existing = legacyDb.visits.find(row => row.request_key === args.p_request_key);
       payload = existing
@@ -121,7 +121,7 @@ const fakeFetch = async (url, options = {}) => {
     } else if (url.includes('lead_submissions?on_conflict=lead_id')) {
       const row = JSON.parse(options.body);
       if (!legacyDb.leads.some(item => item.lead_id === row.lead_id)) legacyDb.leads.push(row);
-    } else if (url.includes('site_visits?on_conflict=visit_id')) {
+    } else if (url.includes('legacy_import_state?on_conflict=source')) {\n      legacyDb.importComplete = true;\n    } else if (url.includes('site_visits?on_conflict=visit_id')) {
       legacyDb.visitInsertCount++;
       if (legacyDb.visitInsertCount === legacyDb.failOnVisitInsert) {
         throw new Error('simulated interruption during legacy import');
@@ -161,6 +161,12 @@ const fakeFetch = async (url, options = {}) => {
   assert.strictEqual(retry.visit.visitId, 'legacy_visit_1');
   const alreadyImported = await importStore.importLegacyIfEmpty(legacyLeads, legacyVisits);
   assert.deepStrictEqual(alreadyImported, { imported: false, leads: 0, visits: 0, reason: 'already_imported' });
+  assert.strictEqual(legacyDb.importComplete, true);
+  const noReimportStore = new SupabaseLeadStore({ url: 'https://example.supabase.co', serviceRoleKey: 'server-only-secret', fetchImpl: async url => ({ ok: true, status: 200, text: async () => JSON.stringify(url.includes('legacy_import_state?select=source') ? [{ source: 'local_json_leads_visits' }] : []) }) });
+  assert.deepStrictEqual(await noReimportStore.importLegacyIfEmpty(legacyLeads, legacyVisits), { imported: false, leads: 0, visits: 0, reason: 'already_imported' });
+  const pagedRows = Array.from({ length: 5 }, (_, i) => ({ id: i + 1 }));
+  const pagedStore = new SupabaseLeadStore({ url: 'https://example.supabase.co', serviceRoleKey: 'server-only-secret', fetchImpl: async url => { const parsed = new URL(url); const offset = Number(parsed.searchParams.get('offset') || 0); const limit = Number(parsed.searchParams.get('limit') || 500); return { ok: true, status: 200, text: async () => JSON.stringify(pagedRows.slice(offset, offset + limit)) }; } });
+  assert.deepStrictEqual(await pagedStore.listAllRows('test_table?select=id', 2), pagedRows);
 
   const emptyStore = new SupabaseLeadStore({ url: '', serviceRoleKey: '', fetchImpl: fakeFetch });
   assert.strictEqual(emptyStore.configured, false);
