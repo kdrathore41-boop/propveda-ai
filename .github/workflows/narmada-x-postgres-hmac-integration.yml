@@ -83,6 +83,7 @@ jobs:
           # Provision the dedicated owner with least-privilege role attributes,
           # then create the isolated BYPASSRLS actor used only by mutation tests.
           psql -v ON_ERROR_STOP=1 -c "ALTER ROLE nx_audit_owner NOLOGIN NOINHERIT NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+          createuser --no-login --no-superuser --no-createdb --no-createrole --no-replication --no-bypassrls --no-inherit nx_resolution_owner
           createuser --no-login --no-superuser --no-createdb --no-createrole --no-replication --bypassrls --no-inherit nx_audit_mutation_test
 
           for migration in \
@@ -93,10 +94,13 @@ jobs:
             supabase/migrations/202612280005_narmada_x_audit_events.sql \
             supabase/migrations/202612280006_narmada_x_reviewer_rpc_hmac_proof.sql \
             supabase/migrations/202612290007_narmada_x_audit_events_hardening.sql
+            supabase/migrations/202612300008_narmada_x_atomic_resolution_issuance.sql
           do
             echo "Applying disposable CI migration: $migration"
             psql -v ON_ERROR_STOP=1 -f "$migration"
           done
+      - name: Verify atomic reviewer-authorized resolution issuance
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-atomic-resolution-issuance.integration.sql
       - name: Verify audit owner, insert-only API boundary, and RLS
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-audit-events.integration.sql
       - name: Verify audit validation and append-only failure paths
