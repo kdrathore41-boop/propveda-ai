@@ -80,14 +80,18 @@ cases.push(
 const priorAdminToken = process.env.LEAD_ADMIN_TOKEN;
 delete process.env.LEAD_ADMIN_TOKEN;
 const missingAdminToken = run('GET','/api/reports/report_1',false);
+const missingAdminWriteToken = run('POST','/api/properties',false);
 process.env.LEAD_ADMIN_TOKEN = 'configured-test-secret';
 const invalidAdminToken = run('GET','/api/reports/report_1',false);
+const invalidAdminWriteToken = run('DELETE','/api/properties/p1',false);
 if (priorAdminToken === undefined) delete process.env.LEAD_ADMIN_TOKEN;
 else process.env.LEAD_ADMIN_TOKEN = priorAdminToken;
 cases.push(
   ['non-API requests bypass API security guard',run('POST','/contact',false).nextCalled],
   ['missing admin token fails closed with 503',missingAdminToken.statusCode===503],
-  ['invalid admin token rejected with 401',invalidAdminToken.statusCode===401]
+  ['missing admin token blocks API writes with 503',missingAdminWriteToken.statusCode===503],
+  ['invalid admin token rejected with 401',invalidAdminToken.statusCode===401],
+  ['invalid admin token blocks API writes with 401',invalidAdminWriteToken.statusCode===401]
 );
 const serverSource = fs.readFileSync(path.join(__dirname,'server.js'),'utf8');
 cases.push(['API security guard mounted at root to preserve full request path',
