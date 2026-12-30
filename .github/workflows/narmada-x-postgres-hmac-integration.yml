@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - test/narmada-x-postgres-hmac-integration
-      - security/narmada-x-atomic-review-issuance
       - integration/narmada-x-audit-hardening-current-base
       - security/narmada-x-atomic-review-issuance
   pull_request:
