@@ -122,7 +122,7 @@ jobs:
                set status='REVOKED',revoked_at=clock_timestamp(),revoked_by='CI',
                    revocation_reason='revocation-first concurrency fixture'
              where reviewer_id='nx-race-ci-reviewer' and key_id='nx-race-ci-key';
-            \\! touch /tmp/nx-revoke-lock-ready
+            \! touch /tmp/nx-revoke-lock-ready
             select pg_sleep(1);
             commit;
           SQL
@@ -161,7 +161,7 @@ jobs:
               'NARMADA_X_VILLAGE_IDENTITY_RESOLUTION','789',
               '{"status":"VERIFIED","reviewer":{"reviewerId":"nx-race-ci-reviewer","keyId":"nx-race-ci-key"}}'::jsonb,
               'VERIFIED','nx-race-ci-reviewer','nx-race-ci-key');
-            \\! touch /tmp/nx-issuance-lock-ready
+            \! touch /tmp/nx-issuance-lock-ready
             select pg_sleep(1);
             commit;
           SQL
