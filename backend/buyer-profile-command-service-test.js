@@ -41,11 +41,13 @@ function makeStore() {
   });
 
   await service.createBuyerProfile({
-    buyer: { buyerId: 'b1', name: 'A Buyer', purpose: 'INVESTMENT' },
+    buyer: { buyerId: 'b1', name: 'A Buyer', purpose: 'INVESTMENT', createdAt: 'forged', updatedAt: 'forged' },
     auditRecord: { id: 'a1', action: 'BUYER_PROFILE_CREATED', entityId: 'b1', createdAt: '2026-12-31T00:00:00.000Z' }
   });
   assert.deepStrictEqual(store.commits[0].map(x => x.collection), ['audit', 'buyers']);
   assert.strictEqual(store.data.buyers.records.at(-1).buyerId, 'b1');
+  assert.strictEqual(store.data.buyers.records.at(-1).createdAt, '2026-12-31T00:00:00.000Z');
+  assert.strictEqual(store.data.buyers.records.at(-1).updatedAt, '2026-12-31T00:00:00.000Z');
   assert.strictEqual(store.data.audit.records.at(-1).entityId, 'b1');
   assert.strictEqual(store.data.buyers.records.length, 2);
 
