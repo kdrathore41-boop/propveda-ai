@@ -13,6 +13,8 @@ function createBuyerProfileCommandService({ transactionRunner }) {
         auditRecord.action !== 'BUYER_PROFILE_CREATED' || auditRecord.entityId !== buyer.buyerId) {
       throw new TypeError('A matching BUYER_PROFILE_CREATED audit record is required.');
     }
+    const createdAt = auditRecord.createdAt || new Date().toISOString();
+    const normalizedBuyer = { ...buyer, createdAt, updatedAt: createdAt };
     return transactionRunner.run(['buyers', 'audit'], snapshot => {
       if (snapshot.buyers.some(row => row && row.buyerId === buyer.buyerId)) {
         const error = new Error('Buyer profile already exists.');
@@ -21,7 +23,7 @@ function createBuyerProfileCommandService({ transactionRunner }) {
         throw error;
       }
       return {
-        buyers: [...snapshot.buyers, buyer].slice(-500),
+        buyers: [...snapshot.buyers, normalizedBuyer].slice(-500),
         audit: [...snapshot.audit, auditRecord].slice(-500)
       };
     });
