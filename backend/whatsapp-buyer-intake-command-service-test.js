@@ -62,6 +62,8 @@ function input(overrides = {}) {
   assert.equal(store.data.lead_submissions.records[0].crmUserId, 'u1');
   assert.equal(store.data.consents.records[0].evidence.senderId, '919876543210');
   assert.equal(store.commits.length, 1);
+  await assert.rejects(() => service.persistCompletedIntake(input()), error => error.status === 409);
+  assert.equal(store.commits.length, 1, 'duplicate intake does not commit');
 
   const existing = makeStore();
   existing.data.users.records.push({ id: 'existing-user', contact: '+91 9876543210', name: 'Old' });
@@ -83,6 +85,13 @@ function input(overrides = {}) {
   await assert.rejects(() => service.persistCompletedIntake(input({
     senderId: '123'
   })), /valid WhatsApp sender/);
+  assert.equal(store.commits.length, before);
+  await assert.rejects(() => service.persistCompletedIntake(input({
+    crmEvent: { ...input().crmEvent, id: '' }
+  })), /matching CRM and audit records/);
+  await assert.rejects(() => service.persistCompletedIntake(input({
+    consent: { ...input().consent, id: '' }
+  })), /Explicit, sender-linked WhatsApp consent/);
   assert.equal(store.commits.length, before);
 
   const failed = makeStore();
