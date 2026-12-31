@@ -6,6 +6,8 @@ function createSourceEvidenceIngestHandler({
   createId,
   createAuditRecord,
   isUnattestedVerifiedWrite,
+  validStatuses = ['VERIFIED', 'PARTIALLY_VERIFIED', 'UNRESOLVED', 'CONFLICTING', 'NOT_CHECKED'],
+  validConfidences = ['HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'],
   now = () => new Date().toISOString()
 }) {
   if (typeof getSource !== 'function' || !propertyEvidenceCommandService ||
@@ -42,11 +44,8 @@ function createSourceEvidenceIngestHandler({
         sourceKey: source.key,
         reference: body.reference || '',
         observedAt: body.observedAt || timestamp,
-        status: ['VERIFIED'].includes(body.status) ? 'NOT_CHECKED' :
-          (Array.isArray(source.allowedStatuses) && source.allowedStatuses.includes(body.status)
-            ? body.status : 'NOT_CHECKED'),
-        confidence: ['LOW', 'MEDIUM', 'HIGH', 'UNKNOWN'].includes(body.confidence)
-          ? body.confidence : 'UNKNOWN',
+        status: validStatuses.includes(body.status) ? body.status : 'NOT_CHECKED',
+        confidence: validConfidences.includes(body.confidence) ? body.confidence : 'UNKNOWN',
         verificationMethod: body.verificationMethod || source.accessMethod,
         rawEvidenceRef: body.rawEvidenceRef || '',
         notes: body.notes || '',
