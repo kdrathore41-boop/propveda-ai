@@ -38,7 +38,7 @@ function normalizePropertyPatch(body) {
     if (!Object.prototype.hasOwnProperty.call(input, canonical) &&
         !Object.prototype.hasOwnProperty.call(input, alias)) continue;
     const raw = input[canonical] ?? input[alias];
-    if (raw === null || raw === '') {
+    if (raw === '') {
       output[canonical] = undefined; // JSON persistence omits cleared numeric fields.
       continue;
     }
@@ -68,4 +68,54 @@ function normalizePropertyPatch(body) {
   return output;
 }
 
-module.exports = { normalizePropertyPatch, ALLOWED_FIELDS };
+
+function normalizePropertyCreate(body) {
+  const input = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  const name = String(input.name || '').trim();
+  const location = String(input.location || '').trim();
+  if (!name || !location) invalid('name and location are required');
+
+  const propertyType = String(input.propertyType || input.type || '').trim().toUpperCase();
+  if (propertyType && !PROPERTY_TYPES.has(propertyType)) {
+    invalid('propertyType must be one of PLOT, HOUSE, DUPLEX, FARMLAND, FLAT, COMMERCIAL');
+  }
+  const numberField = (value, label) => {
+    if (value === undefined || value === null || value === '') return undefined;
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || parsed < 0) invalid(label + ' must be a non-negative number');
+    return parsed;
+  };
+  const price = numberField(input.price ?? input.askingPrice, 'price');
+  const size = numberField(input.size ?? input.area, 'size');
+  const purpose = String(input.purpose || '').trim().toUpperCase();
+  if (purpose && !PURPOSES.has(purpose)) {
+    invalid('purpose must be one of SELF_USE, INVESTMENT, COMMERCIAL, FARMHOUSE, GENERAL');
+  }
+  let coordinates = null;
+  if (input.coordinates != null) {
+    const lat = Number(input.coordinates.lat);
+    const lng = Number(input.coordinates.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+        lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      invalid('coordinates must contain valid latitude and longitude');
+    }
+    coordinates = { lat, lng };
+  }
+  return {
+    ...input,
+    name,
+    location,
+    district: String(input.district || 'Jabalpur').trim(),
+    tehsil: String(input.tehsil || '').trim(),
+    khasra: String(input.khasra || '').trim(),
+    project: String(input.project || '').trim(),
+    developer: String(input.developer || '').trim(),
+    coordinates,
+    ...(propertyType ? { propertyType } : {}),
+    ...(price !== undefined ? { price } : {}),
+    ...(size !== undefined ? { size } : {}),
+    ...(purpose ? { purpose } : {})
+  };
+}
+
+module.exports = { normalizePropertyPatch, normalizePropertyCreate, ALLOWED_FIELDS };
