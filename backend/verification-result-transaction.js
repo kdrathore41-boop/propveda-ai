@@ -28,9 +28,10 @@ function createVerificationResultTransaction({ transactionRunner, applyResult, a
     }
     let evidenceUpdateResult = null;
     return transactionRunner.run(['verification_cases', 'evidence', 'audit'], snapshot => {
-      const cases = snapshot.verification_cases.map(row => ({ ...row }));
-      const evidence = snapshot.evidence.map(row => ({ ...row }));
-      const audit = snapshot.audit.map(row => ({ ...row }));
+      const cloneRows = rows => JSON.parse(JSON.stringify(rows));
+      const cases = cloneRows(snapshot.verification_cases);
+      const evidence = cloneRows(snapshot.evidence);
+      const audit = cloneRows(snapshot.audit);
       const row = cases.find(item => item && item.propertyId === propertyId && item.caseId === caseId);
       if (!row) {
         const error = new Error('Verification case not found.');
