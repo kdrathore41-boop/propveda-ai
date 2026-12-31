@@ -46,7 +46,7 @@ function makeStore() {
   assert.deepStrictEqual(store.calls[0].updates.map(x => x.collection), ['audit', 'evidence', 'properties']);
   assert.deepStrictEqual(store.calls[0].expected, { properties: 3, evidence: 7, audit: 1 });
 
-  assert.throws(() => runner.run(['properties'], snapshot => { snapshot.properties[0].id = 'tampered'; return { properties: [] }; }), TypeError);
+  await assert.rejects(() => runner.run(['properties'], snapshot => { snapshot.properties[0].id = 'tampered'; return { properties: [] }; }), TypeError);
   await assert.rejects(() => runner.run(['properties'], () => ({ audit: [] })), /only requested/);
   await assert.rejects(() => runner.run(['properties'], () => ({ properties: {} })), /must be arrays/);
   await assert.rejects(() => runner.run(['properties', 'properties'], () => ({ properties: [] })), /Unique/);
