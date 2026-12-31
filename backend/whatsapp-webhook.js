@@ -1,6 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const { initialIntake, advanceWhatsAppLeadIntake } = require('./whatsapp-lead-intake');
+const { createWhatsAppWebhookEventWorker } = require('./whatsapp-webhook-event-worker');
 
 function safeEqual(a, b) {
   const left = Buffer.from(String(a || ''));
@@ -123,18 +124,16 @@ function createWhatsAppWebhookRouter({ eventStore, onLeadReady, onOptOut } = {})
     try {
       const events = extractWhatsAppEvents(payload);
       const saved = await eventStore.saveWhatsAppEvents(events);
-      // Process only events newly inserted by the database unique constraint.
-      // This prevents Meta retries or concurrent webhook deliveries from repeating intake side effects.
-      const processableEvents = Array.isArray(saved)
-        ? events.filter(event => saved.includes(event.dedupeKey))
-        : (Number(saved) > 0 ? events : []); // compatibility with older event-store adapters
-      let intakeMessages = 0;
-      for (const event of processableEvents) {
-        if (event.eventType !== 'INBOUND_MESSAGE' || !event.from) continue;
-        intakeMessages += 1;
+      if (typeof eventStore.claimWhatsAppWebhookEvents !== 'function' ||
+          typeof eventStore.finishWhatsAppWebhookEvent !== 'function') {
+        throw new Error('Durable WhatsApp event lifecycle RPC methods are unavailable.');
+      }
+
+      const processEvent = async row => {
+        const event = row && row.payload;
+        if (!event || event.eventType !== 'INBOUND_MESSAGE' || !event.from) return;
         if (typeof eventStore.getWhatsAppLeadIntake !== 'function' || typeof eventStore.saveWhatsAppLeadIntake !== 'function') {
-          console.error('[WhatsApp webhook] Intake storage methods are unavailable.');
-          continue;
+          throw new Error('WhatsApp intake storage methods are unavailable.');
         }
         let intake = await eventStore.getWhatsAppLeadIntake(event.from);
         if (!intake) {
@@ -152,7 +151,7 @@ function createWhatsAppWebhookRouter({ eventStore, onLeadReady, onOptOut } = {})
             console.log('[WhatsApp webhook] Automatic consent prompt skipped; WHATSAPP_AUTO_CONSENT_PROMPT is not true.');
           }
           await eventStore.saveWhatsAppLeadIntake(intake);
-          continue;
+          return;
         }
         const duplicate = Boolean(event.messageId && intake.lastMessageId === event.messageId);
         let result;
@@ -188,9 +187,18 @@ function createWhatsAppWebhookRouter({ eventStore, onLeadReady, onOptOut } = {})
           const delivery = await sendWhatsAppText(event.from, 'कृपया अपनी enquiry के लिए टेक्स्ट में जवाब दें।');
           if (delivery.status !== 'SENT') console.warn('[WhatsApp webhook] Text-only prompt not sent:', delivery.status, delivery.code || '');
         }
-      }
-      console.log('[WhatsApp webhook] Processed', { entryCount: Array.isArray(payload.entry) ? payload.entry.length : 0, eventCount: events.length, savedEvents: Array.isArray(saved) ? saved.length : Number(saved || 0), intakeMessages });
-      return res.status(200).json({ received: true, eventCount: events.length, savedEvents: Array.isArray(saved) ? saved.length : Number(saved || 0), intakeMessages });
+      };
+
+      const worker = createWhatsAppWebhookEventWorker({ eventStore, processEvent, batchSize: 50, leaseSeconds: 90 });
+      const workerResult = await worker.runBatch();
+      const intakeMessages = workerResult.processed + workerResult.retryableFailed;
+      console.log('[WhatsApp webhook] Durable processing batch', {
+        entryCount: Array.isArray(payload.entry) ? payload.entry.length : 0,
+        receivedEvents: events.length,
+        insertedEvents: Array.isArray(saved) ? saved.length : Number(saved || 0),
+        ...workerResult
+      });
+      return res.status(200).json({ received: true, eventCount: events.length, savedEvents: Array.isArray(saved) ? saved.length : Number(saved || 0), ...workerResult });
     } catch (error) {
       console.error('WhatsApp webhook event persistence failed:', error?.message || 'unknown error');
       return res.sendStatus(500);
