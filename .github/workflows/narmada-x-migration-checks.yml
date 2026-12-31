@@ -51,3 +51,8 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-core-collection-storage.test.sql
+
+      - name: Test WhatsApp webhook processing lifecycle and sender ordering
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/tests/whatsapp-webhook-processing-lifecycle.test.sql
