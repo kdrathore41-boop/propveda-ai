@@ -88,7 +88,7 @@ function input(overrides = {}) {
   assert.equal(store.commits.length, before);
   await assert.rejects(() => service.persistCompletedIntake(input({
     crmEvent: { ...input().crmEvent, id: '' }
-  })), /matching CRM and audit records/);
+  })), /Matching CRM and audit records/);
   await assert.rejects(() => service.persistCompletedIntake(input({
     consent: { ...input().consent, id: '' }
   })), /Explicit, sender-linked WhatsApp consent/);
