@@ -100,7 +100,7 @@ const handlers = createPropertyMutationHandlers({
     isUnattestedVerifiedWrite: () => false
   });
   res = response();
-  await failing.create({ body: {} }, res);
+  await failing.create({ body: { name: 'Plot A', location: 'Barela' } }, res);
   assert.strictEqual(res.statusCode, 409);
   assert.deepStrictEqual(res.body, { error: 'duplicate', existingPropertyId: 'PV-2' });
 
