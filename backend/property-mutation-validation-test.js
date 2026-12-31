@@ -3,7 +3,7 @@
 const assert = require('assert');
 const { normalizePropertyPatch, normalizePropertyCreate, buildLegacyEvidenceRecord } = require('./property-mutation-validation');
 
-assert.deepStrictEqual(normalizePropertyCreate({ name: '  New Plot ', location: ' Barela ', price: null, size: '1000' }), {
+assert.deepStrictEqual(normalizePropertyCreate({ name: '  New Plot ', location: ' Barela ', price: null, size: '1000', id: 'client-forged', inventoryStatus: 'INACTIVE' }), {
   name: 'New Plot', location: 'Barela', district: 'Jabalpur', tehsil: '', khasra: '', project: '', developer: '', coordinates: null, size: 1000
 });
 assert.throws(() => normalizePropertyCreate({ location: 'Barela' }), /name and location are required/);
@@ -31,7 +31,7 @@ for (const body of [
 
 const evidence = buildLegacyEvidenceRecord({
   propertyId: 'p1',
-  body: { dimension: 'planning', observation: 'Layout available', source: 'PUBLIC_RECORD', status: 'BOGUS', confidence: 'BOGUS', closureStage: '', documentDate: '2026-12-30' },
+  body: { id: 'client-forged', dimension: 'planning', observation: 'Layout available', source: 'PUBLIC_RECORD', status: 'BOGUS', confidence: 'BOGUS', closureStage: '', documentDate: '2026-12-30' },
   createId: prefix => prefix + '_server',
   now: () => '2026-12-31T00:00:00.000Z'
 });
