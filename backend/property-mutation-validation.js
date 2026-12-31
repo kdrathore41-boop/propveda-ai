@@ -117,4 +117,42 @@ function normalizePropertyCreate(body) {
   };
 }
 
-module.exports = { normalizePropertyPatch, normalizePropertyCreate, ALLOWED_FIELDS };
+
+const EVIDENCE_STATUSES = new Set(['VERIFIED', 'PARTIALLY_VERIFIED', 'UNRESOLVED', 'CONFLICTING', 'NOT_CHECKED']);
+const CONFIDENCE_LEVELS = new Set(['HIGH', 'MEDIUM', 'LOW', 'UNKNOWN']);
+const CLOSURE_STAGES = new Set(['LOAN_REPAYMENT', 'RECONVEYANCE', 'LENDER_TRANSMISSION', 'REGISTRATION_FILING']);
+
+function buildLegacyEvidenceRecord({ propertyId, body, createId, now = () => new Date().toISOString() }) {
+  const input = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  if (!input.dimension || !input.observation || !input.source) {
+    invalid('dimension, observation and source are required');
+  }
+  const status = EVIDENCE_STATUSES.has(input.status) ? input.status : 'NOT_CHECKED';
+  const confidence = CONFIDENCE_LEVELS.has(input.confidence) ? input.confidence : 'UNKNOWN';
+  const closureStage = String(input.closureStage || '').toUpperCase();
+  if (closureStage && (String(input.dimension).toUpperCase() !== 'MORTGAGE_CLOSURE' ||
+      !CLOSURE_STAGES.has(closureStage))) invalid('Invalid mortgage closure stage');
+  const documentDate = String(input.documentDate || '').trim();
+  if (documentDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(documentDate)) {
+    invalid('documentDate must use YYYY-MM-DD format');
+  }
+  if (typeof createId !== 'function') invalid('A server-side evidence ID generator is required');
+  const createdAt = now();
+  return {
+    id: createId('ev'),
+    propertyId,
+    dimension: String(input.dimension).toUpperCase(),
+    observation: String(input.observation),
+    source: String(input.source),
+    reference: input.reference || '',
+    observedAt: input.observedAt || createdAt,
+    status,
+    confidence,
+    notes: input.notes || '',
+    ...(closureStage ? { closureStage } : {}),
+    ...(documentDate ? { documentDate } : {}),
+    createdAt
+  };
+}
+
+module.exports = { normalizePropertyPatch, normalizePropertyCreate, buildLegacyEvidenceRecord, ALLOWED_FIELDS };
