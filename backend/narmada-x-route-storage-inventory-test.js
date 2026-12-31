@@ -29,7 +29,7 @@ const expected = {
 };
 
 const actual = Object.fromEntries(Object.keys(expected).map(name => [name, [0, 0]]));
-const pattern = /\\b(read|write)\\(['"]([^'"]+)['"]/g;
+const pattern = /\b(read|write)\(['"]([^'"]+)['"]/g;
 let match;
 while ((match = pattern.exec(source))) {
   const collection = match[2];
