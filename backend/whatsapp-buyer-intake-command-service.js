@@ -13,22 +13,23 @@ function createWhatsAppBuyerIntakeCommandService({ transactionRunner }) {
         typeof user.name !== 'string' || !user.name.trim()) {
       throw new TypeError('A valid WhatsApp sender and matching buyer user are required.');
     }
-    if (!buyer || typeof buyer.buyerId !== 'string' || !buyer.buyerId.trim()) {
+    if (!buyer || typeof buyer.buyerId !== 'string' || !buyer.buyerId.trim() || buyer.name !== user.name) {
       throw new TypeError('A valid buyer profile is required.');
     }
-    if (!consent || consent.userId !== user.id || consent.channel !== 'WHATSAPP' ||
+    if (!consent || typeof consent.id !== 'string' || !consent.id.trim() || consent.userId !== user.id || consent.channel !== 'WHATSAPP' ||
         consent.granted !== true || consent.withdrawnAt ||
         consent.evidence?.senderId !== senderId ||
         consent.purpose !== 'PROPERTY_MATCHING_AND_CALLBACK') {
       throw new TypeError('Explicit, sender-linked WhatsApp consent is required.');
     }
-    if (!lead || lead.leadId !== crmEvent?.entityId || lead.crmUserId !== user.id ||
+    if (!lead || typeof lead.leadId !== 'string' || !lead.leadId.trim() || lead.leadId !== crmEvent?.entityId || lead.crmUserId !== user.id ||
         lead.buyerId !== buyer.buyerId || lead.consentId !== consent.id ||
         lead.source !== 'PROPVEDA_WHATSAPP' || lead.status !== 'NEW' ||
         lead.phone !== phone || lead.consentGrantedAt !== consent.grantedAt) {
       throw new TypeError('A matching WhatsApp lead record is required.');
     }
-    if (crmEvent.type !== 'QUALIFIED_BUYER_LEAD_RECEIVED' ||
+    if (typeof crmEvent.id !== 'string' || !crmEvent.id.trim() || typeof auditRecord?.id !== 'string' || !auditRecord.id.trim() ||
+        crmEvent.type !== 'QUALIFIED_BUYER_LEAD_RECEIVED' ||
         crmEvent.payload?.crmUserId !== user.id || crmEvent.payload?.buyerId !== buyer.buyerId ||
         auditRecord?.action !== 'WHATSAPP_BUYER_LEAD_RECEIVED' ||
         auditRecord.entityId !== lead.leadId ||
