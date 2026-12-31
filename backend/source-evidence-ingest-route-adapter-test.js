@@ -23,11 +23,11 @@ function response() {
   });
 
   let res = response();
-  await handler({ params: { id: 'p1' }, body: { sourceKey: 'mp_abpas_arcgis', dimension: 'planning', observation: 'Public record', status: 'REVIEW_REQUIRED', confidence: 'MEDIUM', rawEvidenceRef: '{"id":1}' } }, res);
+  await handler({ params: { id: 'p1' }, body: { sourceKey: 'mp_abpas_arcgis', dimension: 'planning', observation: 'Public record', status: 'PARTIALLY_VERIFIED', confidence: 'MEDIUM', rawEvidenceRef: '{"id":1}' } }, res);
   assert.strictEqual(res.statusCode, 201);
   assert.strictEqual(res.body.source, 'MP ABPAS');
   assert.strictEqual(res.body.sourceKey, 'MP_ABPAS_ARCGIS');
-  assert.strictEqual(res.body.status, 'REVIEW_REQUIRED');
+  assert.strictEqual(res.body.status, 'PARTIALLY_VERIFIED');
   assert.strictEqual(res.body.verificationMethod, 'READ_ONLY_QUERY');
   assert.strictEqual(calls.length, 1);
   assert.strictEqual(calls[0].auditRecord.action, 'EVIDENCE_INGESTED');
