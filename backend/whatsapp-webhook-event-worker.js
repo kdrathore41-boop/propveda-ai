@@ -11,7 +11,9 @@ function createWhatsAppWebhookEventWorker({ eventStore, processEvent, batchSize 
     const events = await eventStore.claimWhatsAppWebhookEvents({ limit: batchSize, leaseSeconds });
     const result = { claimed: events.length, processed: 0, retryableFailed: 0, acknowledgementFailed: 0 };
     for (const event of events) {
-      if (!event || typeof event.dedupe_key !== 'string' || !event.dedupe_key.trim()) {
+      if (!event || typeof event.dedupe_key !== 'string' || !event.dedupe_key.trim() ||
+          typeof event.processing_claim_token !== 'string' || !event.processing_claim_token.trim()) {
+        // Never run side effects for a claim that cannot be safely fenced.
         result.acknowledgementFailed += 1;
         continue;
       }
