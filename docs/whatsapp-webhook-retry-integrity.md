@@ -47,8 +47,11 @@ Important deployment order and remaining blockers:
 1. Apply and verify the lifecycle migration before deploying this webhook code. The migration has not been applied to the live Supabase project.
 2. The current onLeadReady callback still uses legacy multi-file JSON writes for users, buyers, consents, CRM events and audit, while the lead itself may use Supabase. This mixed persistence is not an acceptable production transaction boundary.
 3. The onOptOut callback also uses legacy JSON storage. It must be moved to the consent transaction service and durable repositories before production use.
-4. Per-sender ordering across simultaneous webhook requests is not yet serialized. The event-row lease prevents two workers claiming the same event, but does not by itself prevent different messages from one sender being processed concurrently.
+4. Per-sender ordering is now enforced in the draft claim RPC: a later event is not claimable while an earlier event from that sender is pending, processing, or retryable. A partial index supports the ordering lookup. PostgreSQL integration coverage has been added but has not yet run.
 5. WhatsApp outbound replies are not yet in a durable outbox. A crash after intake state persistence but before reply delivery can lose a reply; retrying blindly could duplicate a reply.
 6. PostgreSQL integration tests, live migration, full webhook E2E, and CI confirmation remain outstanding.
 
 No production migration, merge, or deployment was performed. Keep this PR draft until the above persistence, ordering, and delivery blockers are resolved.
+
+
+The migration workflow now includes a disposable PostgreSQL test for historical-row preservation, PENDING defaults, per-sender sequencing, retryable failure, and RPC execute privileges. CI has not yet reported a run for the latest head.
