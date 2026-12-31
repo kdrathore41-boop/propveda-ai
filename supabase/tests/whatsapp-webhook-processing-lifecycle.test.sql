@@ -1,12 +1,7 @@
 -- Integration checks for 202612310001_whatsapp_webhook_processing_lifecycle.sql.
 -- Run only against disposable PostgreSQL with Supabase-compatible roles.
 BEGIN;
-CREATE TABLE public.whatsapp_webhook_events (
-  dedupe_key text primary key,
-  sender_id text,
-  received_at timestamptz not null default now(),
-  payload jsonb not null default '{}'::jsonb
-);
+-- The workflow creates the legacy base table and applies its migration before this test.
 INSERT INTO public.whatsapp_webhook_events (dedupe_key, sender_id, received_at)
 VALUES ('legacy-1', '919000000000', now() - interval '1 day');
 
