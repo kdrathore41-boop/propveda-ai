@@ -75,6 +75,12 @@ function createPropertyRecordCommandService({ transactionRunner }) {
       }
       const current = snapshot.properties[index];
       const updated = { ...current, ...changes, updatedAt: new Date().toISOString() };
+      if (Object.prototype.hasOwnProperty.call(changes, 'propertyType')) delete updated.type;
+      if (Object.prototype.hasOwnProperty.call(changes, 'price')) delete updated.askingPrice;
+      if (Object.prototype.hasOwnProperty.call(changes, 'size')) delete updated.area;
+      for (const key of Object.keys(updated)) {
+        if (updated[key] === undefined) delete updated[key];
+      }
       if (!String(updated.name || '').trim() || !String(updated.location || '').trim()) {
         throw new TypeError('Property name and location cannot be empty.');
       }
