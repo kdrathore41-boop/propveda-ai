@@ -17,12 +17,13 @@ function createWhatsAppWebhookEventWorker({ eventStore, processEvent, batchSize 
       }
       try {
         await processEvent(event);
-        const acknowledged = await eventStore.finishWhatsAppWebhookEvent(event.dedupe_key, { success: true });
+        const acknowledged = await eventStore.finishWhatsAppWebhookEvent(event.dedupe_key, { claimToken: event.processing_claim_token, success: true });
         if (acknowledged) result.processed += 1;
         else result.acknowledgementFailed += 1;
       } catch (error) {
         try {
           const acknowledged = await eventStore.finishWhatsAppWebhookEvent(event.dedupe_key, {
+            claimToken: event.processing_claim_token,
             success: false,
             error: error?.message || 'event processing failed'
           });
