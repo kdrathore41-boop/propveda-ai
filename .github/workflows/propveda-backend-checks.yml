@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - security/narmada-x-decision-evidence-integrity
       - feature/village-identity-registry
       - security/narmada-x-reviewer-rpc-hmac-proof-ci
       - test/narmada-x-postgres-hmac-integration
