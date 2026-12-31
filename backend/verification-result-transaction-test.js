@@ -6,7 +6,7 @@ const { applyResult, applyEvidenceResult } = require('./verification-workflow');
 
 (async () => {
   const snapshot = {
-    verification_cases: [{ propertyId: 'p1', caseId: 'c1', status: 'IN_REVIEW', evidenceIds: ['e1'] }],
+    verification_cases: [{ propertyId: 'p1', caseId: 'c1', status: 'IN_REVIEW', evidenceIds: ['e1'], events: [{ type: 'CASE_CREATED', metadata: { source: 'test' } }] }],
     evidence: [{ id: 'e1', propertyId: 'p1', status: 'NOT_CHECKED' }],
     audit: []
   };
@@ -38,6 +38,8 @@ const { applyResult, applyEvidenceResult } = require('./verification-workflow');
   assert.strictEqual(committed.records.audit[0].action, 'VERIFICATION_RESULT_RECORDED');
   assert.strictEqual(committed.records.audit[0].details.evidenceUpdated, 1);
   assert.strictEqual(snapshot.verification_cases[0].status, 'IN_REVIEW');
+  assert.strictEqual(snapshot.verification_cases[0].events.length, 1);
+  assert.strictEqual(snapshot.verification_cases[0].events[0].type, 'CASE_CREATED');
   assert.strictEqual(snapshot.evidence[0].status, 'NOT_CHECKED');
   assert.strictEqual(output.status, 'PARTIALLY_VERIFIED');
   assert.deepStrictEqual(output.evidenceUpdate.evidenceIds, ['e1']);
