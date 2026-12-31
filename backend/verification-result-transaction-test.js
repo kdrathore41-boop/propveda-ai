@@ -2,10 +2,11 @@
 
 const assert = require('assert');
 const { createVerificationResultTransaction } = require('./verification-result-transaction');
+const { applyResult, applyEvidenceResult } = require('./verification-workflow');
 
 (async () => {
   const snapshot = {
-    verification_cases: [{ propertyId: 'p1', caseId: 'c1', status: 'IN_REVIEW' }],
+    verification_cases: [{ propertyId: 'p1', caseId: 'c1', status: 'IN_REVIEW', evidenceIds: ['e1'] }],
     evidence: [{ id: 'e1', propertyId: 'p1', status: 'NOT_CHECKED' }],
     audit: []
   };
@@ -20,34 +21,30 @@ const { createVerificationResultTransaction } = require('./verification-result-t
   };
   const service = createVerificationResultTransaction({
     transactionRunner,
-    applyResult(row, result, notes, impact, actor) {
-      row.status = result;
-      row.notes = notes;
-      row.confidenceImpact = impact;
-      row.actor = actor;
-    },
-    applyEvidenceResult(evidence, row, result) {
-      const target = evidence.find(item => item.id === 'e1');
-      target.status = result;
-      return { evidenceIds: ['e1'], updatedCount: 1 };
-    },
+    applyResult,
+    applyEvidenceResult,
     createAuditId: () => 'audit-1',
     now: () => '2026-12-31T00:00:00.000Z'
   });
 
   const output = await service.record({
     propertyId: 'p1', caseId: 'c1', result: 'PARTIALLY_VERIFIED',
-    notes: 'Source checked', confidenceImpact: 'LOWER', actor: 'REVIEWER'
+    notes: 'Source checked', confidenceImpact: 'LOW', actor: 'REVIEWER'
   });
   assert.strictEqual(committed.records.verification_cases[0].status, 'PARTIALLY_VERIFIED');
+  assert.strictEqual(committed.records.verification_cases[0].resultNotes, 'Source checked');
   assert.strictEqual(committed.records.evidence[0].status, 'PARTIALLY_VERIFIED');
+  assert.strictEqual(committed.records.evidence[0].verificationMethod, 'HUMAN_REVIEW');
   assert.strictEqual(committed.records.audit[0].action, 'VERIFICATION_RESULT_RECORDED');
   assert.strictEqual(committed.records.audit[0].details.evidenceUpdated, 1);
   assert.strictEqual(snapshot.verification_cases[0].status, 'IN_REVIEW');
   assert.strictEqual(snapshot.evidence[0].status, 'NOT_CHECKED');
   assert.strictEqual(output.status, 'PARTIALLY_VERIFIED');
+  assert.deepStrictEqual(output.evidenceUpdate.evidenceIds, ['e1']);
 
-  await assert.rejects(() => service.record({ propertyId: 'missing', caseId: 'c1', result: 'UNRESOLVED' }), /not found/);
+  await assert.rejects(() => service.record({ propertyId: 'missing', caseId: 'c1', result: 'UNVERIFIED' }), /not found/);
+  await assert.rejects(() => service.record({ propertyId: 'p1', caseId: 'c1', result: 'UNKNOWN' }), error => error.status === 400);
+  await assert.rejects(() => service.record({ propertyId: 'p1', caseId: 'c1', result: 'VERIFIED' }), error => error.status === 403 && error.code === 'REVIEWER_ATTESTATION_REQUIRED');
   assert.throws(() => createVerificationResultTransaction({}), /required/);
   console.log('Verification result transaction tests: PASS');
 })().catch(error => { console.error(error); process.exit(1); });
