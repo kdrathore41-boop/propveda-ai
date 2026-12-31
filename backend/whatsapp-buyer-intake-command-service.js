@@ -6,9 +6,9 @@ function createWhatsAppBuyerIntakeCommandService({ transactionRunner }) {
   }
 
   async function persistCompletedIntake({ senderId, user, buyer, consent, lead, crmEvent, auditRecord }) {
-    const digits = String(senderId || '').replace(/\\D/g, '');
+    const digits = String(senderId || '').replace(/\D/g, '');
     const phone = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
-    if (!/^\\d{10}$/.test(phone) || !user || user.contact !== phone ||
+    if (!/^\d{10}$/.test(phone) || !user || user.contact !== phone ||
         typeof user.id !== 'string' || !user.id.trim() ||
         typeof user.name !== 'string' || !user.name.trim()) {
       throw new TypeError('A valid WhatsApp sender and matching buyer user are required.');
@@ -42,7 +42,7 @@ function createWhatsAppBuyerIntakeCommandService({ transactionRunner }) {
       ['users', 'buyers', 'consents', 'lead_submissions', 'crm_events', 'audit'],
       snapshot => {
         const existing = snapshot.users.find(row =>
-          row && String(row.contact || '').replace(/\\D/g, '').slice(-10) === phone);
+          row && String(row.contact || '').replace(/\D/g, '').slice(-10) === phone);
         const savedUser = existing
           ? { ...existing, name: user.name, purpose: user.purpose, budget: user.budget,
               areas: user.areas, updatedAt: user.updatedAt }
