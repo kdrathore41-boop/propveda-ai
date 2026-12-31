@@ -45,6 +45,8 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612300009_narmada_x_core_collection_storage.sql
+      - name: Test async property and evidence repository
+        run: node backend/property-evidence-repository-test.js
       - name: Test versioning, validation, duplicates and atomic rollback
         env:
           PGPASSWORD: postgres
