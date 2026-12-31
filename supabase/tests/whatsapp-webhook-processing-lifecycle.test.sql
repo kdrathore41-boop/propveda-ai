@@ -49,7 +49,7 @@ BEGIN
   IF (SELECT processing_status FROM public.whatsapp_webhook_events WHERE dedupe_key='sender-a-2') <> 'RETRYABLE_FAILED' THEN
     RAISE EXCEPTION 'failed event must become retryable';
   END IF;
-  IF NOT has_function_privilege('anon','public.claim_whatsapp_webhook_events(integer,integer)','EXECUTE') = false THEN
+  IF has_function_privilege('anon','public.claim_whatsapp_webhook_events(integer,integer)','EXECUTE') THEN
     RAISE EXCEPTION 'anon must not execute claim RPC';
   END IF;
 END;
