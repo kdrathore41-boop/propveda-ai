@@ -14,6 +14,8 @@ for (const column of ['processing_status', 'processing_attempts', 'processing_le
 assert.match(sql, /default 'PROCESSED'/, 'legacy events must not be replayed automatically');
 assert.match(sql, /alter column processing_status set default 'PENDING'/, 'new events must enter the retry queue');
 assert.match(sql, /for update skip locked/i, 'claims must be concurrency safe');
+assert.match(sql, /earlier\.sender_id = e\.sender_id/, 'claims must preserve per-sender ordering');
+assert.match(sql, /earlier\.processing_status in \('PENDING','PROCESSING','RETRYABLE_FAILED'\)/, 'later messages must wait for earlier non-terminal messages');
 assert.match(sql, /processing_lease_expires_at < pg_catalog\.now\(\)/,
   'expired processing leases must be reclaimable');
 assert.match(sql, /processing_attempts >= 10[\s\S]*'DEAD_LETTER'/,
