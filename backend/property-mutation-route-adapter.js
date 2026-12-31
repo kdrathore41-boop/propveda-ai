@@ -76,10 +76,17 @@ function createPropertyMutationHandlers({
     changeInventoryStatus: (req, res) => respond(res, async () => {
       const status = String(req.body && req.body.status || '').trim().toUpperCase();
       const auditRecord = createAuditRecord('PROPERTY_INVENTORY_STATUS_CHANGED', req.params.id, {});
-      await propertyCommandService.changeInventoryStatus({
+      const result = await propertyCommandService.changeInventoryStatus({
         propertyId: req.params.id, status, auditRecord
       });
-      return res.json({ propertyId: req.params.id, inventoryStatus: status });
+      const updated = result.records.properties.find(row =>
+        row.id === req.params.id || row.propertyId === req.params.id
+      );
+      if (!updated) throw new Error('Committed inventory update was not returned.');
+      return res.json({
+        propertyId: updated.propertyId || updated.id,
+        inventoryStatus: updated.inventoryStatus
+      });
     }),
 
     appendEvidence: (req, res) => respond(res, async () => {
