@@ -64,3 +64,16 @@ The server also reads a scheme research JSON file directly with `fs.existsSync` 
 ## Verification status
 
 This document records source inspection only. It is not a test result and does not imply that the server has been converted to asynchronous Supabase storage.
+
+## API contract parity audit — property mutation adapter
+
+Source comparison of the existing Express handlers with the draft command adapter found:
+
+- Property Create's legacy handler returns HTTP 201 with the created property record. The adapter also returns 201 with the result of `buildProperty`; production parity still depends on injecting the same builder and ID/default generation behavior.
+- Property Update returns `{ property: publicPropertyView(updated), updatedAt }` with HTTP 200. The adapter preserves this response envelope and uses the existing public projection dependency.
+- Inventory status returns `{ propertyId, inventoryStatus }`; the command service normalizes ACTIVE/INACTIVE and rejects other values.
+- Duplicate Create/Update conflicts retain HTTP 409 and `existingPropertyId`; missing properties map to 404. Unexpected command failures intentionally return a generic 500 without leaking internal error details.
+- The current server exposes `POST /api/properties/:id/evidence/ingest`, not a generic `POST /api/properties/:id/evidence`. The ingest contract requires `sourceKey`, resolves source metadata server-side, and records `sourceKey` / `verificationMethod` / `rawEvidenceRef`. The draft `appendEvidence` adapter uses a different generic evidence-record builder and is not a drop-in replacement for that endpoint. Do not wire it to the ingest route without a dedicated sourceKey-aware adapter and parity tests.
+- The mutation adapter is not mounted in `backend/server.js`. These tests exercise isolated handlers only; they do not prove production routes use the transaction services.
+
+This audit is static source comparison. It does not claim runtime end-to-end parity or authorize route mounting.
