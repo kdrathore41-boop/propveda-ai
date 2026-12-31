@@ -170,6 +170,32 @@ class SupabaseLeadStore {
     return Array.isArray(inserted) ? inserted.map(row => row.dedupe_key).filter(Boolean) : [];
   }
 
+  async claimWhatsAppWebhookEvents({ limit = 20, leaseSeconds = 90 } = {}) {
+    const rows = await this.request('rpc/claim_whatsapp_webhook_events', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_limit: Math.max(1, Math.min(100, Number(limit) || 20)),
+        p_lease_seconds: Math.max(15, Math.min(900, Number(leaseSeconds) || 90))
+      })
+    });
+    return Array.isArray(rows) ? rows : [];
+  }
+
+  async finishWhatsAppWebhookEvent(dedupeKey, { success, error } = {}) {
+    if (typeof dedupeKey !== 'string' || !dedupeKey.trim()) {
+      throw new TypeError('A webhook event dedupe key is required.');
+    }
+    const result = await this.request('rpc/finish_whatsapp_webhook_event', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_dedupe_key: dedupeKey,
+        p_success: success === true,
+        p_error: success === true ? null : String(error || 'processing failed').slice(0, 1000)
+      })
+    });
+    return result === true;
+  }
+
   async importLegacyIfEmpty(leads, visits) {
     const existing = await this.request('lead_submissions?select=lead_id&limit=1');
     if (existing.length) return { imported: false, reason: 'database_not_empty' };
