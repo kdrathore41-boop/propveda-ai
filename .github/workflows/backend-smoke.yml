@@ -1,4 +1,4 @@
-
+ 
 name: PropVeda Backend Smoke Test
 
 on:
@@ -31,3 +31,35 @@ jobs:
         run: node legal-intelligence-test.js
       - name: Run Legal Intelligence API tests
         run: node legal-intelligence-routes-test.js
+
+  postgres-site-visit-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: propveda_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d propveda_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Create Supabase-compatible roles
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          SQL
+      - name: Apply migration and test rollback and action validation
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/tests/site-visit-transactional-lifecycle.test.sql
