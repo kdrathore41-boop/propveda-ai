@@ -79,3 +79,36 @@ Source comparison of the existing Express handlers with the draft command adapte
 - The mutation adapter is not mounted in `backend/server.js`. These tests exercise isolated handlers only; they do not prove production routes use the transaction services.
 
 This audit is static source comparison. It does not claim runtime end-to-end parity or authorize route mounting.
+
+## Second-pass route transaction dependency audit (2026-12-31)
+
+A source read of the current Express handlers confirms additional write groups beyond
+the first four command routes. These remain synchronous JSON operations and are not
+covered by the isolated transactional adapters.
+
+| Existing flow | Current sequential write set | Required atomic command boundary |
+| --- | --- | --- |
+| Property snapshot creation | `snapshots` then `audit` | `snapshots + audit` |
+| Buyer profile create/update | `buyers` then `audit` | `buyers + audit` |
+| Buyer activity | `buyer_activity` then `audit` | `buyer_activity + audit` |
+| CRM contact create | `users`, then `crm_events`, then `audit` | `users + crm_events + audit` |
+| CRM contact update | `users` then `crm_events` | `users + crm_events` |
+| CRM property interest | `user_property_interest` then `crm_events` | `user_property_interest + crm_events` |
+| Consent grant/withdraw | `consents`, then `crm_events`, then `audit` | `consents + crm_events + audit` |
+| Document record creation | `documents` then `audit` | `documents + audit` |
+| GIS evidence creation | `gis` then `audit` | `gis + audit` |
+| Saved report generation | `reports`, then `audit`, then `crm_events` | `reports + audit + crm_events` |
+| Consultation request | `consultations`, then `crm_events`, then `audit` | `consultations + crm_events + audit` |
+
+The table describes source-code order, not a successful transaction. A process failure
+between writes can leave a record without its matching audit/CRM event or vice versa.
+Some flows intentionally omit one of the side collections (for example, CRM contact
+update does not currently append an audit row); the cutover must preserve that behavior
+unless a separately reviewed product decision changes it.
+
+### Cutover consequence
+
+Do not mount the property-only adapters and then leave these flows on JSON. The
+transactional conversion must include every write group above, plus read dependencies
+and existing retention caps, before switching a collection to Supabase. Add route-level
+failure-injection tests proving that a failed commit leaves every collection unchanged.
