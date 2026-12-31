@@ -54,9 +54,9 @@ function input(overrides = {}) {
     transactionRunner: createNarmadaTransactionRunner({ store })
   });
   const saved = await service.saveReport(input());
-  assert.strictEqual(saved.reports[0].version, 2);
-  assert.strictEqual(saved.reports[0].status, 'GENERATED');
-  assert.strictEqual(saved.reports[0].delivery, 'IN_APP');
+  assert.strictEqual(saved.records.reports[1].version, 2);
+  assert.strictEqual(saved.records.reports[1].status, 'GENERATED');
+  assert.strictEqual(saved.records.reports[1].delivery, 'IN_APP');
   assert.deepStrictEqual(store.commits[0].map(x => x.collection),
     ['audit', 'crm_events', 'reports']);
   assert.strictEqual(store.data.audit.records[0].details.reportId, 'rpt-new');
