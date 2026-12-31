@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('assert');
-const { normalizePropertyPatch, normalizePropertyCreate } = require('./property-mutation-validation');
+const { normalizePropertyPatch, normalizePropertyCreate, buildLegacyEvidenceRecord } = require('./property-mutation-validation');
 
 assert.deepStrictEqual(normalizePropertyCreate({ name: '  New Plot ', location: ' Barela ', price: null, size: '1000' }), {
   name: 'New Plot', location: 'Barela', district: 'Jabalpur', tehsil: '', khasra: '', project: '', developer: '', coordinates: null, price: undefined, size: 1000
@@ -28,4 +28,23 @@ for (const body of [
   { purpose: 'UNKNOWN' }, { coordinates: { lat: 91, lng: 0 } },
   { coordinates: { lat: 0, lng: 181 } }, { coordinates: {} }
 ]) assert.throws(() => normalizePropertyPatch(body), TypeError);
+
+const evidence = buildLegacyEvidenceRecord({
+  propertyId: 'p1',
+  body: { dimension: 'planning', observation: 'Layout available', source: 'PUBLIC_RECORD', status: 'BOGUS', confidence: 'BOGUS', closureStage: '', documentDate: '2026-12-30' },
+  createId: prefix => prefix + '_server',
+  now: () => '2026-12-31T00:00:00.000Z'
+});
+assert.deepStrictEqual(evidence, {
+  id: 'ev_server', propertyId: 'p1', dimension: 'PLANNING',
+  observation: 'Layout available', source: 'PUBLIC_RECORD', reference: '',
+  observedAt: '2026-12-31T00:00:00.000Z', status: 'NOT_CHECKED',
+  confidence: 'UNKNOWN', notes: '', documentDate: '2026-12-30',
+  createdAt: '2026-12-31T00:00:00.000Z'
+});
+assert.throws(() => buildLegacyEvidenceRecord({ propertyId: 'p1', body: {}, createId: () => 'e1' }), /dimension, observation and source are required/);
+assert.throws(() => buildLegacyEvidenceRecord({ propertyId: 'p1', body: { dimension: 'PLANNING', observation: 'x', source: 'y', closureStage: 'LOAN_REPAYMENT' }, createId: () => 'e1' }), /Invalid mortgage closure stage/);
+assert.throws(() => buildLegacyEvidenceRecord({ propertyId: 'p1', body: { dimension: 'MORTGAGE_CLOSURE', observation: 'x', source: 'y', closureStage: 'BAD' }, createId: () => 'e1' }), /Invalid mortgage closure stage/);
+assert.throws(() => buildLegacyEvidenceRecord({ propertyId: 'p1', body: { dimension: 'PLANNING', observation: 'x', source: 'y', documentDate: '30-12-2026' }, createId: () => 'e1' }), /YYYY-MM-DD/);
+
 console.log('Property mutation validation tests: PASS');
