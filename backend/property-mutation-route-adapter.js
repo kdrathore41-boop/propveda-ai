@@ -2,18 +2,7 @@
 
 const { mapPropertyCommandError } = require('./property-command-http-contract');
 
-function normalizePropertyPatch(body) {
-  const input = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
-  const aliases = { type: 'propertyType', askingPrice: 'price', area: 'size' };
-  const output = {};
-  for (const [key, value] of Object.entries(input)) {
-    const normalized = aliases[key] || key;
-    if (Object.prototype.hasOwnProperty.call(output, normalized) &&
-        key !== normalized) continue; // Canonical field wins, matching the existing route.
-    output[normalized] = value;
-  }
-  return output;
-}
+const { normalizePropertyPatch } = require('./property-mutation-validation');
 
 // These handlers must be mounted behind the existing API authorization guard.
 // This adapter deliberately does not make authorization decisions itself.
