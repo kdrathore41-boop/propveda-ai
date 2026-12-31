@@ -2,7 +2,7 @@
 
 const { mapPropertyCommandError } = require('./property-command-http-contract');
 
-const { normalizePropertyPatch } = require('./property-mutation-validation');
+const { normalizePropertyPatch, normalizePropertyCreate } = require('./property-mutation-validation');
 
 // These handlers must be mounted behind the existing API authorization guard.
 // This adapter deliberately does not make authorization decisions itself.
@@ -39,7 +39,7 @@ function createPropertyMutationHandlers({
 
   return Object.freeze({
     create: (req, res) => respond(res, async () => {
-      const property = buildProperty(req.body || {});
+      const property = buildProperty(normalizePropertyCreate(req.body || {}));
       const auditRecord = createAuditRecord('PROPERTY_CREATED', property.id, {
         propertyId: property.propertyId || property.id
       });
