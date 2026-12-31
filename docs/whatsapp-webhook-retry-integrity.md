@@ -34,3 +34,21 @@ A second failure window exists between creating a completed intake's CRM records
 - The service is not wired into the webhook route.
 - CI for the latest commit has not yet reported a run/status in the available GitHub results.
 - No production database migration, route cutover, merge, or deployment was performed.
+
+## Draft implementation update — 2026-12-31
+
+The current draft branch now includes:
+- Supabase RPC adapter methods for claiming and finishing webhook events.
+- A lease-based worker that processes claimed rows and marks failures retryable (or dead-letter after ten attempts in SQL).
+- Webhook POST integration that persists incoming events, then claims from the durable queue. Previously stored events can therefore be retried even when Meta's duplicate insert returns no new row.
+- The lifecycle migration preserves historical rows as PROCESSED and changes the default for newly inserted rows to PENDING.
+
+Important deployment order and remaining blockers:
+1. Apply and verify the lifecycle migration before deploying this webhook code. The migration has not been applied to the live Supabase project.
+2. The current onLeadReady callback still uses legacy multi-file JSON writes for users, buyers, consents, CRM events and audit, while the lead itself may use Supabase. This mixed persistence is not an acceptable production transaction boundary.
+3. The onOptOut callback also uses legacy JSON storage. It must be moved to the consent transaction service and durable repositories before production use.
+4. Per-sender ordering across simultaneous webhook requests is not yet serialized. The event-row lease prevents two workers claiming the same event, but does not by itself prevent different messages from one sender being processed concurrently.
+5. WhatsApp outbound replies are not yet in a durable outbox. A crash after intake state persistence but before reply delivery can lose a reply; retrying blindly could duplicate a reply.
+6. PostgreSQL integration tests, live migration, full webhook E2E, and CI confirmation remain outstanding.
+
+No production migration, merge, or deployment was performed. Keep this PR draft until the above persistence, ordering, and delivery blockers are resolved.
