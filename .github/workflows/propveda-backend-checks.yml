@@ -3,11 +3,13 @@ name: PropVeda Backend Checks
 on:
   push:
     branches:
+      - security/narmada-x-durable-core-storage-ci
       - fix/verification-result-evidence-sync
       - integration/narmada-x-owner-only-plus-audit
   pull_request:
     branches:
       - main
+      - security/narmada-x-decision-evidence-integrity
       - feature/village-identity-registry
       - security/narmada-x-reviewer-rpc-hmac-proof-ci
       - test/narmada-x-postgres-hmac-integration

@@ -1,0 +1,75 @@
+name: Narmada X Collection Migration Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+      - security/narmada-x-decision-evidence-integrity
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/narmada-x-migration-checks.yml"
+  push:
+    branches: ["security/narmada-x-durable-core-storage-ci"]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/narmada-x-migration-checks.yml"
+
+jobs:
+  postgres-migration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: propveda_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d propveda_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create Supabase-compatible roles
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          SQL
+      - name: Apply core collection migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612300009_narmada_x_core_collection_storage.sql
+      - name: Test async property and evidence repository
+        run: node backend/property-evidence-repository-test.js
+      - name: Test versioning, validation, duplicates and atomic rollback
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-core-collection-storage.test.sql
+      - name: Create base WhatsApp webhook events table
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE public.whatsapp_webhook_events (
+            dedupe_key text PRIMARY KEY,
+            sender_id text,
+            received_at timestamptz NOT NULL DEFAULT now(),
+            payload jsonb NOT NULL DEFAULT '{}'::jsonb
+          );
+          SQL
+      - name: Apply WhatsApp webhook processing migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612310001_whatsapp_webhook_processing_lifecycle.sql
+      - name: Test WhatsApp claim tokens, sender ordering, leases and dead letters
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/tests/whatsapp-webhook-processing-lifecycle.test.sql
