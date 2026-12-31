@@ -185,8 +185,9 @@ function createWhatsAppWebhookRouter({ eventStore, onLeadReady, onOptOut } = {})
           }
           await eventStore.saveWhatsAppLeadIntake(intake);
         } else if (event.messageType !== 'text') {
-          const delivery = await sendWhatsAppText(event.from, 'कृपया अपनी enquiry के लिए टेक्स्ट में जवाब दें।');
-          if (delivery.status !== 'SENT') console.warn('[WhatsApp webhook] Text-only prompt not sent:', delivery.status, delivery.code || '');
+          // Non-text media (including videos) is stored as an inbound event, but
+          // never triggers an unsolicited customer-facing auto-reply.
+          console.log('[WhatsApp webhook] Non-text message stored; automatic reply skipped.', { messageType: event.messageType });
         }
       }
       console.log('[WhatsApp webhook] Processed', { entryCount: Array.isArray(payload.entry) ? payload.entry.length : 0, eventCount: events.length, savedEvents: Array.isArray(saved) ? saved.length : Number(saved || 0), intakeMessages });
