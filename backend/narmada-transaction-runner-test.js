@@ -53,9 +53,12 @@ function makeStore() {
 
   const stale = makeStore();
   const staleRunner = createNarmadaTransactionRunner({ store: stale });
-  stale.commitCollections = async (...args) => {
+  stale.commitCollections = async (updates, expected) => {
     stale.data.properties.version++;
-    return makeStore().commitCollections(...args);
+    if (stale.data.properties.version !== expected.properties) {
+      const error = new Error('version conflict'); error.status = 409; throw error;
+    }
+    return {};
   };
   await assert.rejects(() => staleRunner.run(['properties'], () => ({ properties: [] })), /version conflict/);
 
