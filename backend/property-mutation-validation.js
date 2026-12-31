@@ -133,7 +133,7 @@ function buildLegacyEvidenceRecord({ propertyId, body, createId, now = () => new
   if (closureStage && (String(input.dimension).toUpperCase() !== 'MORTGAGE_CLOSURE' ||
       !CLOSURE_STAGES.has(closureStage))) invalid('Invalid mortgage closure stage');
   const documentDate = String(input.documentDate || '').trim();
-  if (documentDate && !/^\\d{4}-\\d{2}-\\d{2}$/.test(documentDate)) {
+  if (documentDate && !/^\d{4}-\d{2}-\d{2}$/.test(documentDate)) {
     invalid('documentDate must use YYYY-MM-DD format');
   }
   if (typeof createId !== 'function') invalid('A server-side evidence ID generator is required');
