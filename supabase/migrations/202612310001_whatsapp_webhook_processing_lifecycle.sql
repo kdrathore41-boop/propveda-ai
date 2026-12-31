@@ -9,6 +9,11 @@ alter table public.whatsapp_webhook_events
   add column if not exists processed_at timestamptz,
   add column if not exists processing_last_error text;
 
+-- Existing rows predate the processing worker; preserve them as historical, already handled events.
+-- New webhook inserts must enter the durable queue.
+alter table public.whatsapp_webhook_events
+  alter column processing_status set default 'PENDING';
+
 create index if not exists whatsapp_webhook_events_pending_idx
   on public.whatsapp_webhook_events (received_at, dedupe_key)
   where processing_status in ('PENDING','RETRYABLE_FAILED','PROCESSING');
