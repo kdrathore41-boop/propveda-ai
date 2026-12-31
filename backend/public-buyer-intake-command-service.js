@@ -8,7 +8,7 @@ function createPublicBuyerIntakeCommandService({ transactionRunner }) {
   async function submitIntake({ user, buyer, consent, lead, crmEvent, auditRecord }) {
     if (!user || typeof user.id !== 'string' || !user.id.trim() ||
         typeof user.name !== 'string' || !user.name.trim() ||
-        typeof user.contact !== 'string' || !/^\\d{10}$/.test(user.contact)) {
+        typeof user.contact !== 'string' || !/^\d{10}$/.test(user.contact)) {
       throw new TypeError('A valid buyer user record is required.');
     }
     if (!buyer || typeof buyer.buyerId !== 'string' || !buyer.buyerId.trim()) {
@@ -42,9 +42,9 @@ function createPublicBuyerIntakeCommandService({ transactionRunner }) {
     return transactionRunner.run(
       ['users', 'buyers', 'consents', 'lead_submissions', 'crm_events', 'audit'],
       snapshot => {
-        const phone = user.contact.replace(/\\D/g, '').slice(-10);
+        const phone = user.contact.replace(/\D/g, '').slice(-10);
         const existing = snapshot.users.find(row =>
-          row && String(row.contact || '').replace(/\\D/g, '').slice(-10) === phone);
+          row && String(row.contact || '').replace(/\D/g, '').slice(-10) === phone);
         const savedUser = existing
           ? { ...existing, name: user.name, email: user.email || existing.email || '',
               purpose: user.purpose, budget: user.budget, areas: user.areas,
