@@ -1,5 +1,5 @@
 // Source-level regression checks for transactional site visit lifecycle.
-// Live locking/rollback behavior must still be exercised against an isolated staging database.
+// Live locking/rollback behavior is exercised by the disposable PostgreSQL integration test.
 const fs = require('fs');
 const path = require('path');
 const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
@@ -9,6 +9,7 @@ const server = read('backend/server.js');
 const inbox = read('frontend/lead-inbox.html');
 const checks = [
   ['database RPC locks the lead row before lifecycle mutation', /for update/i.test(migration) && migration.indexOf('for update') < migration.indexOf("if p_action = 'SCHEDULE'")],
+  ['NULL and unsupported actions fail closed before database mutation', /if p_action is null or p_action not in \('SCHEDULE','UPDATE','SET_LEAD_STATUS'\)/i.test(migration)],
   ['schedule retry key has a unique database constraint', /unique index[^;]+request_key/is.test(migration)],
   ['visit and lead status writes are inside one PostgreSQL function', /insert into public\.site_visits/i.test(migration) && /update public\.lead_submissions/i.test(migration)],
   ['site visit events are durable and append-only for service role', /create table if not exists public\.site_visit_events/i.test(migration) && /revoke all on public\.site_visit_events from anon, authenticated/i.test(migration) && /grant select, insert on public\.site_visit_events to service_role/i.test(migration)],
