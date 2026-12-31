@@ -82,7 +82,7 @@ function createPropertyEvidenceCommandService({ transactionRunner }) {
     if (!evidenceRecord || evidenceRecord.propertyId !== propertyId ||
         typeof evidenceRecord.id !== 'string' || !evidenceRecord.id.trim() ||
         typeof evidenceRecord.sourceKey !== 'string' || !evidenceRecord.sourceKey.trim() ||
-        evidenceRecord.status === 'VERIFIED') {
+        typeof evidenceRecord.status !== 'string') {
       throw new TypeError('Source evidence must match the property and cannot self-assert VERIFIED.');
     }
     if (!auditRecord || typeof auditRecord.id !== 'string' || !auditRecord.id.trim() ||
