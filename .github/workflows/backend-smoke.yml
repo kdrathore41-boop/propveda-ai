@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, integration/narmada-x-owner-only-plus-audit]
   pull_request:
-    branches: [main, feature/village-identity-registry, security/narmada-x-reviewer-rpc-hmac-proof-ci, test/narmada-x-postgres-hmac-integration, security/narmada-x-atomic-review-issuance]
+    branches: [main, security/narmada-x-decision-evidence-integrity, feature/village-identity-registry, security/narmada-x-reviewer-rpc-hmac-proof-ci, test/narmada-x-postgres-hmac-integration, security/narmada-x-atomic-review-issuance]
 
 jobs:
   smoke:
