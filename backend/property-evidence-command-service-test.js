@@ -91,6 +91,79 @@ function makeStore() {
   assert.strictEqual(fullStore.data.audit.records.length, 500);
   assert.strictEqual(fullStore.data.audit.records.at(-1).id, 'a5');
 
+  // ABPAS import commits profile + planning evidence + audit as one unit.
+  const abpasStore = makeStore();
+  const abpasService = createPropertyEvidenceCommandService({
+    transactionRunner: createNarmadaTransactionRunner({ store: abpasStore })
+  });
+  const property = {
+    id: 'abpas-p1', propertyId: 'NX-ABPAS-42',
+    sourceKey: 'MP_ABPAS_ARCGIS', sourceRecordId: '42',
+    recordType: 'PUBLIC_RECORD_REFERENCE', inventoryStatus: 'INACTIVE'
+  };
+  const planningEvidence = {
+    id: 'abpas-e1', propertyId: 'abpas-p1',
+    sourceKey: 'MP_ABPAS_ARCGIS', status: 'NOT_CHECKED',
+    verificationMethod: 'READ_ONLY_PUBLIC_ARCGIS_QUERY'
+  };
+  const importAudit = {
+    id: 'abpas-a1', action: 'ABPAS_PUBLIC_RECORD_IMPORTED',
+    entityId: 'abpas-p1', details: { sourceRecordId: '42' }
+  };
+  const imported = await abpasService.importAbpasProfile({
+    property, evidenceRecord: planningEvidence, auditRecord: importAudit
+  });
+  assert.deepStrictEqual(imported.versions, { audit: 9, evidence: 4, properties: 3 });
+  assert.strictEqual(abpasStore.data.properties.records[0].id, 'abpas-p1');
+  assert.strictEqual(abpasStore.data.evidence.records.at(-1).status, 'NOT_CHECKED');
+  assert.strictEqual(abpasStore.data.audit.records.at(-1).action, 'ABPAS_PUBLIC_RECORD_IMPORTED');
+  assert.deepStrictEqual(
+    abpasStore.commits[0].updates.map(item => item.collection),
+    ['audit', 'evidence', 'properties']
+  );
+
+  const importCommitCount = abpasStore.commits.length;
+  await assert.rejects(
+    () => abpasService.importAbpasProfile({
+      property: { ...property, id: 'abpas-p2', propertyId: 'NX-ABPAS-43' },
+      evidenceRecord: { ...planningEvidence, id: 'abpas-e2', propertyId: 'abpas-p2' },
+      auditRecord: { ...importAudit, id: 'abpas-a2', entityId: 'abpas-p2' }
+    }),
+    error => error.status === 409 && error.existingPropertyId === 'abpas-p1'
+  );
+  assert.strictEqual(abpasStore.commits.length, importCommitCount, 'duplicate source ID must not commit');
+
+  await assert.rejects(
+    () => abpasService.importAbpasProfile({
+      property: { ...property, sourceRecordId: '../bad' },
+      evidenceRecord: planningEvidence, auditRecord: importAudit
+    }),
+    /valid server-built ABPAS/
+  );
+  await assert.rejects(
+    () => abpasService.importAbpasProfile({
+      property,
+      evidenceRecord: { ...planningEvidence, status: 'VERIFIED' },
+      auditRecord: importAudit
+    }),
+    /remain NOT_CHECKED/
+  );
+
+  const failingStore = makeStore();
+  failingStore.commitCollections = async () => { throw new Error('simulated durable commit failure'); };
+  const failingService = createPropertyEvidenceCommandService({
+    transactionRunner: createNarmadaTransactionRunner({ store: failingStore })
+  });
+  await assert.rejects(
+    () => failingService.importAbpasProfile({
+      property, evidenceRecord: planningEvidence, auditRecord: importAudit
+    }),
+    /simulated durable commit failure/
+  );
+  assert.deepStrictEqual(failingStore.data.properties.records.map(row => row.id), ['p1']);
+  assert.deepStrictEqual(failingStore.data.evidence.records.map(row => row.id), ['e0']);
+  assert.strictEqual(failingStore.data.audit.records.length, 0);
+
   assert.throws(() => createPropertyEvidenceCommandService({ transactionRunner: {} }), /required/);
   console.log('Property/evidence command service tests: PASS');
 })().catch(error => { console.error(error); process.exit(1); });
