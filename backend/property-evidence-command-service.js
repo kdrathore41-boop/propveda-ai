@@ -73,7 +73,39 @@ function createPropertyEvidenceCommandService({ transactionRunner }) {
     });
   }
 
-  return Object.freeze({ appendEvidence, importAbpasProfile });
+  // Source-key ingestion persists the source registry identity and evidence audit
+  // event in one commit, without allowing clients to choose the source display name.
+  async function ingestSourceEvidence({ propertyId, evidenceRecord, auditRecord }) {
+    if (typeof propertyId !== 'string' || !propertyId.trim()) {
+      throw new TypeError('A property ID is required.');
+    }
+    if (!evidenceRecord || evidenceRecord.propertyId !== propertyId ||
+        typeof evidenceRecord.id !== 'string' || !evidenceRecord.id.trim() ||
+        typeof evidenceRecord.sourceKey !== 'string' || !evidenceRecord.sourceKey.trim() ||
+        evidenceRecord.status === 'VERIFIED') {
+      throw new TypeError('Source evidence must match the property and cannot self-assert VERIFIED.');
+    }
+    if (!auditRecord || typeof auditRecord.id !== 'string' || !auditRecord.id.trim() ||
+        auditRecord.action !== 'EVIDENCE_INGESTED' || auditRecord.entityId !== evidenceRecord.id) {
+      throw new TypeError('A matching EVIDENCE_INGESTED audit record is required.');
+    }
+    return transactionRunner.run(['properties', 'evidence', 'audit'], snapshot => {
+      const propertyExists = snapshot.properties.some(property =>
+        property && (property.id === propertyId || property.propertyId === propertyId)
+      );
+      if (!propertyExists) {
+        const error = new Error('Property not found.');
+        error.status = 404;
+        throw error;
+      }
+      return {
+        evidence: [...snapshot.evidence, evidenceRecord],
+        audit: [...snapshot.audit, auditRecord].slice(-500)
+      };
+    });
+  }
+
+  return Object.freeze({ appendEvidence, importAbpasProfile, ingestSourceEvidence });
 }
 
 module.exports = { createPropertyEvidenceCommandService };
