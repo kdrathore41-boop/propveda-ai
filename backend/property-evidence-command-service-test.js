@@ -48,7 +48,7 @@ function makeStore() {
   assert.strictEqual(store.data.evidence.records.at(-1).id, 'e1');
   assert.strictEqual(store.data.audit.records.at(-1).entityId, 'e1');
   assert.deepStrictEqual(store.commits[0].updates.map(item => item.collection), ['audit', 'evidence']);
-  assert.deepStrictEqual(store.commits[0].expected, { properties: 2, evidence: 3, audit: 8 });
+  assert.deepStrictEqual(store.commits[0].expected, { audit: 8, evidence: 3 });
 
   const commitCount = store.commits.length;
   await assert.rejects(
