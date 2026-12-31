@@ -39,7 +39,7 @@ jobs:
           psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE anon NOLOGIN;
           CREATE ROLE authenticated NOLOGIN;
-          CREATE ROLE service_role NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
           SQL
       - name: Apply migration to disposable PostgreSQL
         env:
