@@ -49,7 +49,7 @@ declare
   v_event_type text;
   v_event_id text;
 begin
-  if p_action not in ('SCHEDULE','UPDATE','SET_LEAD_STATUS') then
+  if p_action is null or p_action not in ('SCHEDULE','UPDATE','SET_LEAD_STATUS') then
     raise exception 'Unsupported site visit action' using errcode = '22023';
   end if;
 
