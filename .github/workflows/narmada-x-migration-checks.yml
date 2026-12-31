@@ -53,18 +53,6 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-core-collection-storage.test.sql
-      - name: Create base WhatsApp webhook events table
-        env:
-          PGPASSWORD: postgres
-        run: |
-          psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 <<'SQL'
-          CREATE TABLE public.whatsapp_webhook_events (
-            dedupe_key text PRIMARY KEY,
-            sender_id text,
-            received_at timestamptz NOT NULL DEFAULT now(),
-            payload jsonb NOT NULL DEFAULT '{}'::jsonb
-          );
-          SQL
       - name: Apply WhatsApp webhook processing migration
         env:
           PGPASSWORD: postgres
