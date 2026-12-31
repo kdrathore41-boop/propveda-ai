@@ -1,0 +1,51 @@
+name: Narmada X Collection Migration Checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/narmada-x-migration-checks.yml"
+  push:
+    branches: ["security/narmada-x-durable-core-storage-ci"]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/narmada-x-migration-checks.yml"
+
+jobs:
+  postgres-migration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: propveda_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d propveda_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create Supabase-compatible roles
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+          SQL
+      - name: Apply migration to disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612300009_narmada_x_core_collection_storage.sql
+      - name: Test versioning, validation, duplicates and atomic rollback
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-core-collection-storage.test.sql
