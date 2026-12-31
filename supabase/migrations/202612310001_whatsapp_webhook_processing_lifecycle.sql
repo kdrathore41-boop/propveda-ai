@@ -18,6 +18,11 @@ create index if not exists whatsapp_webhook_events_pending_idx
   on public.whatsapp_webhook_events (received_at, dedupe_key)
   where processing_status in ('PENDING','RETRYABLE_FAILED','PROCESSING');
 
+create index if not exists whatsapp_webhook_events_sender_order_idx
+  on public.whatsapp_webhook_events (sender_id, received_at, dedupe_key)
+  where sender_id is not null
+    and processing_status in ('PENDING','RETRYABLE_FAILED','PROCESSING');
+
 -- Only the trusted backend worker may claim events. Expired leases are reclaimable.
 create or replace function public.claim_whatsapp_webhook_events(
   p_limit integer default 20,
