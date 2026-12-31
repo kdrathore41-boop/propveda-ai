@@ -3,6 +3,13 @@
 // Shared optimistic transaction boundary for route services.
 // The mutator is pure: it receives a snapshot and must return complete arrays
 // for every collection it intends to update. The SQL RPC commits them atomically.
+function deepFreeze(value, seen = new WeakSet()) {
+  if (!value || typeof value !== 'object' || seen.has(value)) return value;
+  seen.add(value);
+  Object.values(value).forEach(item => deepFreeze(item, seen));
+  return Object.freeze(value);
+}
+
 function createNarmadaTransactionRunner({ store }) {
   if (!store || typeof store.readCollections !== 'function' || typeof store.commitCollections !== 'function') {
     throw new TypeError('A configured Narmada X collection store is required.');
@@ -25,7 +32,7 @@ function createNarmadaTransactionRunner({ store }) {
           !Number.isSafeInteger(entry.version) || entry.version < 0) {
         throw new Error('Malformed transaction snapshot: ' + name);
       }
-      records[name] = entry.records;
+      records[name] = deepFreeze(entry.records);
       expectedVersions[name] = entry.version;
     }
 
