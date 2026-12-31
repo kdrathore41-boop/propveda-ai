@@ -2,7 +2,9 @@ name: Narmada X Collection Migration Checks
 
 on:
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - security/narmada-x-decision-evidence-integrity
     paths:
       - "supabase/migrations/**"
       - "supabase/tests/**"
@@ -41,7 +43,7 @@ jobs:
           CREATE ROLE authenticated NOLOGIN;
           CREATE ROLE service_role NOLOGIN BYPASSRLS;
           SQL
-      - name: Apply migration to disposable PostgreSQL
+      - name: Apply core collection migration
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612300009_narmada_x_core_collection_storage.sql
@@ -51,8 +53,11 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-core-collection-storage.test.sql
-
-      - name: Test WhatsApp webhook processing lifecycle and sender ordering
+      - name: Apply WhatsApp webhook processing migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/migrations/202612310001_whatsapp_webhook_processing_lifecycle.sql
+      - name: Test WhatsApp claim tokens, sender ordering, leases and dead letters
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d propveda_test -v ON_ERROR_STOP=1 -f supabase/tests/whatsapp-webhook-processing-lifecycle.test.sql
