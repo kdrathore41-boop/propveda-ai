@@ -21,7 +21,10 @@ const handlers = createPropertyMutationHandlers({
     }
   },
   propertyCommandService: {
-    async changeInventoryStatus(args) { calls.push(['status', args]); }
+    async changeInventoryStatus(args) {
+      calls.push(['status', args]);
+      return { records: { properties: [{ ...property, inventoryStatus: args.status }] } };
+    }
   },
   propertyEvidenceCommandService: {
     async appendEvidence(args) { calls.push(['evidence', args]); }
