@@ -34,7 +34,46 @@ function createPropertyEvidenceCommandService({ transactionRunner }) {
     });
   }
 
-  return Object.freeze({ appendEvidence });
+  // Atomic ABPAS profile import: the profile, source evidence and audit event
+  // are committed together. This service does not perform network lookups.
+  async function importAbpasProfile({ property, evidenceRecord, auditRecord }) {
+    if (!property || typeof property.id !== 'string' || !property.id.trim() ||
+        property.sourceKey !== 'MP_ABPAS_ARCGIS' ||
+        typeof property.sourceRecordId !== 'string' || !/^\d+$/.test(property.sourceRecordId)) {
+      throw new TypeError('A valid server-built ABPAS property identity is required.');
+    }
+    if (!evidenceRecord || evidenceRecord.propertyId !== property.id ||
+        evidenceRecord.sourceKey !== 'MP_ABPAS_ARCGIS' ||
+        typeof evidenceRecord.id !== 'string' || !evidenceRecord.id.trim() ||
+        evidenceRecord.status !== 'NOT_CHECKED') {
+      throw new TypeError('ABPAS source evidence must match the profile and remain NOT_CHECKED.');
+    }
+    if (!auditRecord || typeof auditRecord.id !== 'string' || !auditRecord.id.trim() ||
+        auditRecord.action !== 'ABPAS_PUBLIC_RECORD_IMPORTED' ||
+        auditRecord.entityId !== property.id) {
+      throw new TypeError('A matching ABPAS import audit record is required.');
+    }
+
+    return transactionRunner.run(['properties', 'evidence', 'audit'], snapshot => {
+      const duplicate = snapshot.properties.find(row =>
+        row && row.sourceKey === 'MP_ABPAS_ARCGIS' &&
+        String(row.sourceRecordId) === property.sourceRecordId
+      );
+      if (duplicate) {
+        const error = new Error('This ABPAS record is already imported.');
+        error.status = 409;
+        error.existingPropertyId = duplicate.id;
+        throw error;
+      }
+      return {
+        properties: [property, ...snapshot.properties],
+        evidence: [...snapshot.evidence, evidenceRecord],
+        audit: [...snapshot.audit, auditRecord].slice(-500)
+      };
+    });
+  }
+
+  return Object.freeze({ appendEvidence, importAbpasProfile });
 }
 
 module.exports = { createPropertyEvidenceCommandService };
