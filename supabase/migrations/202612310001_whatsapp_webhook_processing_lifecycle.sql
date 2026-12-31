@@ -7,7 +7,8 @@ alter table public.whatsapp_webhook_events
     check (processing_attempts >= 0),
   add column if not exists processing_lease_expires_at timestamptz,
   add column if not exists processed_at timestamptz,
-  add column if not exists processing_last_error text;
+  add column if not exists processing_last_error text,
+  add column if not exists processing_claim_token uuid;
 
 -- Existing rows predate the processing worker; preserve them as historical, already handled events.
 -- New webhook inserts must enter the durable queue.
@@ -65,6 +66,7 @@ begin
          processing_attempts = e.processing_attempts + 1,
          processing_lease_expires_at = pg_catalog.now()
            + pg_catalog.make_interval(secs => greatest(15, least(coalesce(p_lease_seconds, 90), 900))),
+         processing_claim_token = pg_catalog.gen_random_uuid(),
          processing_last_error = null
     from candidates c
    where e.dedupe_key = c.dedupe_key
@@ -74,6 +76,7 @@ $$;
 
 create or replace function public.finish_whatsapp_webhook_event(
   p_dedupe_key text,
+  p_claim_token uuid,
   p_success boolean,
   p_error text default null
 )
@@ -92,17 +95,19 @@ begin
            else 'RETRYABLE_FAILED'
          end,
          processing_lease_expires_at = null,
+         processing_claim_token = null,
          processed_at = case when coalesce(p_success, false) then pg_catalog.now() else null end,
          processing_last_error = case when coalesce(p_success, false) then null
                                       else left(coalesce(p_error, 'processing failed'), 1000) end
    where dedupe_key = p_dedupe_key
-     and processing_status = 'PROCESSING';
+     and processing_status = 'PROCESSING'
+     and processing_claim_token = p_claim_token;
   get diagnostics changed = row_count;
   return changed = 1;
 end;
 $$;
 
 revoke all on function public.claim_whatsapp_webhook_events(integer, integer) from public, anon, authenticated;
-revoke all on function public.finish_whatsapp_webhook_event(text, boolean, text) from public, anon, authenticated;
+revoke all on function public.finish_whatsapp_webhook_event(text, uuid, boolean, text) from public, anon, authenticated;
 grant execute on function public.claim_whatsapp_webhook_events(integer, integer) to service_role;
-grant execute on function public.finish_whatsapp_webhook_event(text, boolean, text) to service_role;
+grant execute on function public.finish_whatsapp_webhook_event(text, uuid, boolean, text) to service_role;
