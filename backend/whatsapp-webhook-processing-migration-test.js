@@ -12,6 +12,7 @@ for (const column of ['processing_status', 'processing_attempts', 'processing_le
   assert.match(sql, new RegExp('add column if not exists ' + column));
 }
 assert.match(sql, /default 'PROCESSED'/, 'legacy events must not be replayed automatically');
+assert.match(sql, /alter column processing_status set default 'PENDING'/, 'new events must enter the retry queue');
 assert.match(sql, /for update skip locked/i, 'claims must be concurrency safe');
 assert.match(sql, /processing_lease_expires_at < pg_catalog\.now\(\)/,
   'expired processing leases must be reclaimable');
