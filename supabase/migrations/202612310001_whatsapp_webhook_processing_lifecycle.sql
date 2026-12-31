@@ -33,9 +33,24 @@ begin
   with candidates as (
     select e.dedupe_key
     from public.whatsapp_webhook_events e
-    where e.processing_status in ('PENDING','RETRYABLE_FAILED')
-       or (e.processing_status = 'PROCESSING'
-           and e.processing_lease_expires_at < pg_catalog.now())
+    where (
+      e.processing_status in ('PENDING','RETRYABLE_FAILED')
+      or (e.processing_status = 'PROCESSING'
+          and e.processing_lease_expires_at < pg_catalog.now())
+    )
+      -- Preserve per-sender message order across concurrent webhook requests.
+      -- A later message cannot be claimed while an earlier message for that
+      -- sender remains pending, processing, or retryable.
+      and (
+        e.sender_id is null
+        or not exists (
+          select 1
+          from public.whatsapp_webhook_events earlier
+          where earlier.sender_id = e.sender_id
+            and (earlier.received_at, earlier.dedupe_key) < (e.received_at, e.dedupe_key)
+            and earlier.processing_status in ('PENDING','PROCESSING','RETRYABLE_FAILED')
+        )
+      )
     order by e.received_at, e.dedupe_key
     for update skip locked
     limit greatest(1, least(coalesce(p_limit, 20), 100))
