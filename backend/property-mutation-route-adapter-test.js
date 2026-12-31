@@ -2,6 +2,7 @@
 
 const assert = require('assert');
 const { createPropertyMutationHandlers, normalizePropertyPatch } = require('./property-mutation-route-adapter');
+const { buildLegacyEvidenceRecord } = require('./property-mutation-validation');
 
 function response() {
   return {
@@ -34,7 +35,7 @@ const handlers = createPropertyMutationHandlers({
     return { id: 'audit-' + calls.length, action, entityId, details, actor: 'server' };
   },
   publicPropertyView(row) { return { id: row.id, propertyId: row.propertyId, name: row.name }; },
-  buildEvidence(propertyId, body) { return { id: 'server-evidence-id', propertyId, dimension: String(body.dimension).toUpperCase(), observation: body.observation, source: body.source }; },
+  buildEvidence(propertyId, body) { return buildLegacyEvidenceRecord({ propertyId, body, createId: () => 'server-evidence-id', now: () => '2026-12-31T00:00:00.000Z' }); },
   isUnattestedVerifiedWrite(status) { return status === 'VERIFIED'; }
 });
 
@@ -96,7 +97,7 @@ const handlers = createPropertyMutationHandlers({
     buildProperty: () => property,
     createAuditRecord: (action, entityId, details) => ({ id: 'x', action, entityId, details }),
     publicPropertyView: row => row,
-    buildEvidence: (propertyId, body) => ({ id: 'e', propertyId, ...body }),
+    buildEvidence: (propertyId, body) => buildLegacyEvidenceRecord({ propertyId, body, createId: () => 'e' }),
     isUnattestedVerifiedWrite: () => false
   });
   res = response();
