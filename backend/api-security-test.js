@@ -64,6 +64,14 @@ cases.push(
   ['evidence conflicts read blocked',!run('GET','/api/properties/p1/evidence/conflicts',false).nextCalled],
   ['source check read blocked',!run('GET','/api/properties/p1/source-check/MP_BHULEKH',false).nextCalled]
 );
+cases.push(
+ ['unauthorized source-check POST blocked',!run('POST','/api/properties/p1/source-check/MP_BHULEKH',false).nextCalled],
+ ['authorized source-check POST reaches route',run('POST','/api/properties/p1/source-check/MP_BHULEKH',true).nextCalled],
+ ['unauthorized source-evidence ingest POST blocked',!run('POST','/api/properties/p1/source-check/MP_ABPAS/ingest',false).nextCalled],
+ ['authorized source-evidence ingest POST reaches route',run('POST','/api/properties/p1/source-check/MP_ABPAS/ingest',true).nextCalled],
+ ['unauthorized HEAD source-check blocked by private-read guard',!run('HEAD','/api/properties/p1/source-check/MP_BHULEKH',false).nextCalled],
+ ['authorized HEAD source-check reaches method-rejection handler',run('HEAD','/api/properties/p1/source-check/MP_BHULEKH',true).nextCalled]
+);
 const priorAdminToken = process.env.LEAD_ADMIN_TOKEN;
 delete process.env.LEAD_ADMIN_TOKEN;
 const missingAdminToken = run('GET','/api/reports/report_1',false);
