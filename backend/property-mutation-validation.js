@@ -102,7 +102,6 @@ function normalizePropertyCreate(body) {
     coordinates = { lat, lng };
   }
   return {
-    ...input,
     name,
     location,
     district: String(input.district || 'Jabalpur').trim(),
