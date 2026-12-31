@@ -80,9 +80,9 @@ const { createNarmadaTransactionRunner } = require('./narmada-transaction-runner
     createAuditId: () => 'audit-2', now: () => '2026-12-31T00:00:00.000Z'
   });
   const durableOutput = await durableService.record({
-    propertyId: 'p2', caseId: 'c2', result: 'UNRESOLVED', notes: 'Need more evidence'
+    propertyId: 'p2', caseId: 'c2', result: 'UNVERIFIED', notes: 'Need more evidence'
   });
-  assert.strictEqual(durableOutput.status, 'UNRESOLVED');
+  assert.strictEqual(durableOutput.status, 'UNVERIFIED');
   assert.strictEqual(durableData.verification_cases.version, 5);
   assert.strictEqual(durableData.evidence.version, 9);
   assert.strictEqual(durableData.audit.version, 2);
