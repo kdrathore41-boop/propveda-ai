@@ -31,7 +31,7 @@ Counts are call-site occurrences found by static scan, not request volume or uni
 | user_property_interest | 2 | 1 | 3 |
 | timeline | 1 | 1 | 2 |
 | provenance | 1 | 1 | 2 |
-| **Total** | **178** | **39** | **217** |
+| **Total** | **176** | **41** | **217** |
 
 ## Critical multi-collection write groups
 
