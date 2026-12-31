@@ -68,7 +68,7 @@ function makeStore() {
   });
   const updated = store.data.buyers.records.find(x => x.buyerId === 'b1');
   assert.strictEqual(updated.name, 'Updated Buyer');
-  assert.strictEqual(updated.createdAt, undefined);
+  assert.strictEqual(updated.createdAt, '2026-12-31T00:00:00.000Z');
   assert.strictEqual(updated.updatedAt, '2026-12-31T01:00:00.000Z');
   assert.strictEqual(store.data.audit.records.at(-1).action, 'BUYER_PROFILE_UPDATED');
 
