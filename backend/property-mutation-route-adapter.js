@@ -23,14 +23,18 @@ function createPropertyMutationHandlers({
   propertyEvidenceCommandService,
   buildProperty,
   createAuditRecord,
-  publicPropertyView
+  publicPropertyView,
+  buildEvidence,
+  isUnattestedVerifiedWrite
 }) {
   if (!propertyRecordService || typeof propertyRecordService.createProperty !== 'function' ||
       typeof propertyRecordService.updateProperty !== 'function' ||
       !propertyCommandService || typeof propertyCommandService.changeInventoryStatus !== 'function' ||
       !propertyEvidenceCommandService || typeof propertyEvidenceCommandService.appendEvidence !== 'function' ||
       typeof buildProperty !== 'function' || typeof createAuditRecord !== 'function' ||
-      typeof publicPropertyView !== 'function') {
+      typeof publicPropertyView !== 'function' ||
+      typeof buildEvidence !== 'function' ||
+      typeof isUnattestedVerifiedWrite !== 'function') {
     throw new TypeError('All property mutation services and route dependencies are required.');
   }
 
@@ -90,7 +94,16 @@ function createPropertyMutationHandlers({
     }),
 
     appendEvidence: (req, res) => respond(res, async () => {
-      const evidenceRecord = req.body && req.body.evidenceRecord;
+      const body = req.body || {};
+      if (isUnattestedVerifiedWrite(body.status)) {
+        return res.status(403).json({
+          error: 'VERIFIED requires a cryptographically authenticated reviewer decision.',
+          code: 'REVIEWER_ATTESTATION_REQUIRED'
+        });
+      }
+      // The builder must mirror the legacy /evidence request validation and generate
+      // the evidence ID server-side; never accept a client-authored evidenceRecord.
+      const evidenceRecord = buildEvidence(req.params.id, body);
       const auditRecord = createAuditRecord('EVIDENCE_ADDED', evidenceRecord && evidenceRecord.id, {});
       await propertyEvidenceCommandService.appendEvidence({
         propertyId: req.params.id, evidenceRecord, auditRecord
