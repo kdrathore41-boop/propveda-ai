@@ -67,7 +67,12 @@ const handlers = createPropertyMutationHandlers({
   res = response();
   await handlers.appendEvidence({ params: { id: 'PV-1' }, body: evidenceBody }, res);
   assert.strictEqual(res.statusCode, 201);
-  assert.deepStrictEqual(res.body, { id: 'server-evidence-id', propertyId: 'PV-1', dimension: 'PLANNING', observation: 'Layout record', source: 'PUBLIC_RECORD' });
+  assert.deepStrictEqual(res.body, {
+    id: 'server-evidence-id', propertyId: 'PV-1', dimension: 'PLANNING',
+    observation: 'Layout record', source: 'PUBLIC_RECORD', reference: '',
+    observedAt: '2026-12-31T00:00:00.000Z', status: 'NOT_CHECKED',
+    confidence: 'UNKNOWN', notes: '', createdAt: '2026-12-31T00:00:00.000Z'
+  });
   assert.strictEqual(calls[3][1].auditRecord.entityId, 'server-evidence-id');
 
   let evidenceBuilderCalled = false;
