@@ -181,14 +181,18 @@ class SupabaseLeadStore {
     return Array.isArray(rows) ? rows : [];
   }
 
-  async finishWhatsAppWebhookEvent(dedupeKey, { success, error } = {}) {
+  async finishWhatsAppWebhookEvent(dedupeKey, { claimToken, success, error } = {}) {
     if (typeof dedupeKey !== 'string' || !dedupeKey.trim()) {
       throw new TypeError('A webhook event dedupe key is required.');
+    }
+    if (typeof claimToken !== 'string' || !claimToken.trim()) {
+      throw new TypeError('A processing claim token is required to acknowledge a webhook event.');
     }
     const result = await this.request('rpc/finish_whatsapp_webhook_event', {
       method: 'POST',
       body: JSON.stringify({
         p_dedupe_key: dedupeKey,
+        p_claim_token: claimToken,
         p_success: success === true,
         p_error: success === true ? null : String(error || 'processing failed').slice(0, 1000)
       })
