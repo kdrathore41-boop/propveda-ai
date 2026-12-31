@@ -12,6 +12,7 @@ function createVerificationResultTransaction({ transactionRunner, applyResult, a
         typeof caseId !== 'string' || !caseId.trim()) {
       throw new TypeError('Property ID and verification case ID are required.');
     }
+    let evidenceUpdateResult = null;
     return transactionRunner.run(['verification_cases', 'evidence', 'audit'], snapshot => {
       const cases = snapshot.verification_cases.map(row => ({ ...row }));
       const evidence = snapshot.evidence.map(row => ({ ...row }));
@@ -25,6 +26,7 @@ function createVerificationResultTransaction({ transactionRunner, applyResult, a
 
       applyResult(row, result, notes, confidenceImpact, actor);
       const evidenceUpdate = applyEvidenceResult(evidence, row, result, actor);
+      evidenceUpdateResult = evidenceUpdate;
       const auditDetails = {
         caseId: row.caseId,
         result,
@@ -49,8 +51,7 @@ function createVerificationResultTransaction({ transactionRunner, applyResult, a
     }).then(committed => {
       const cases = committed.records.verification_cases;
       const updated = cases.find(item => item && item.propertyId === propertyId && item.caseId === caseId);
-      const evidenceUpdate = applyEvidenceResult.resultSummary || null;
-      return { ...updated, evidenceUpdate: committed.evidenceUpdate || evidenceUpdate };
+      return { ...updated, evidenceUpdate: evidenceUpdateResult };
     });
   }
 
