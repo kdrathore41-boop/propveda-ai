@@ -32,7 +32,7 @@ const fakeFetch = async (url, options = {}) => {
   if (url.includes('whatsapp_webhook_events?on_conflict=dedupe_key')) payload = JSON.parse(options.body).map(row => ({ dedupe_key: row.dedupe_key }));
   if (url.includes('rpc/claim_whatsapp_webhook_events')) payload = [{
     dedupe_key: 'message:wamid.pending', event_type: 'INBOUND_MESSAGE',
-    sender_id: '919999999999', payload: { text: 'YES' }, processing_status: 'PROCESSING'
+    sender_id: '919999999999', payload: { text: 'YES' }, processing_status: 'PROCESSING', processing_claim_token: 'claim-uuid'
   }];
   if (url.includes('rpc/finish_whatsapp_webhook_event')) payload = true;
   if (url.includes('lead_submissions?select=payload')) payload = [{ payload: { leadId: 'lead_1', name: 'Test' } }];
@@ -100,13 +100,15 @@ const fakeFetch = async (url, options = {}) => {
   assert(claimRequest.url.endsWith('/rpc/claim_whatsapp_webhook_events'));
   assert.deepStrictEqual(JSON.parse(claimRequest.options.body), { p_limit: 100, p_lease_seconds: 15 });
   assert.strictEqual(await eventStore.finishWhatsAppWebhookEvent('message:wamid.pending', {
-    success: false, error: 'temporary failure'
+    claimToken: 'claim-uuid', success: false, error: 'temporary failure'
   }), true);
   const finishRequest = calls[calls.length - 1];
   assert(finishRequest.url.endsWith('/rpc/finish_whatsapp_webhook_event'));
   assert.deepStrictEqual(JSON.parse(finishRequest.options.body), {
-    p_dedupe_key: 'message:wamid.pending', p_success: false, p_error: 'temporary failure'
+    p_dedupe_key: 'message:wamid.pending', p_claim_token: 'claim-uuid', p_success: false, p_error: 'temporary failure'
   });
+
+  await assert.rejects(() => eventStore.finishWhatsAppWebhookEvent('message:no-token', { success: true }), /claim token/);
 
   const emptyStore = new SupabaseLeadStore({ url: '', serviceRoleKey: '', fetchImpl: fakeFetch });
   assert.strictEqual(emptyStore.configured, false);
