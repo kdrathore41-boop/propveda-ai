@@ -4,7 +4,7 @@ const assert = require('assert');
 const { normalizePropertyPatch, normalizePropertyCreate, buildLegacyEvidenceRecord } = require('./property-mutation-validation');
 
 assert.deepStrictEqual(normalizePropertyCreate({ name: '  New Plot ', location: ' Barela ', price: null, size: '1000' }), {
-  name: 'New Plot', location: 'Barela', district: 'Jabalpur', tehsil: '', khasra: '', project: '', developer: '', coordinates: null, price: undefined, size: 1000
+  name: 'New Plot', location: 'Barela', district: 'Jabalpur', tehsil: '', khasra: '', project: '', developer: '', coordinates: null, size: 1000
 });
 assert.throws(() => normalizePropertyCreate({ location: 'Barela' }), /name and location are required/);
 assert.throws(() => normalizePropertyCreate({ name: 'Plot', location: 'Barela', price: -1 }), /price must be a non-negative number/);
