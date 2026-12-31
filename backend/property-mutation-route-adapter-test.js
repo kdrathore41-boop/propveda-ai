@@ -33,7 +33,9 @@ const handlers = createPropertyMutationHandlers({
   createAuditRecord(action, entityId, details) {
     return { id: 'audit-' + calls.length, action, entityId, details, actor: 'server' };
   },
-  publicPropertyView(row) { return { id: row.id, propertyId: row.propertyId, name: row.name }; }
+  publicPropertyView(row) { return { id: row.id, propertyId: row.propertyId, name: row.name }; },
+  buildEvidence(propertyId, body) { return { id: 'server-evidence-id', propertyId, dimension: String(body.dimension).toUpperCase(), observation: body.observation, source: body.source }; },
+  isUnattestedVerifiedWrite(status) { return status === 'VERIFIED'; }
 });
 
 (async () => {
@@ -60,12 +62,29 @@ const handlers = createPropertyMutationHandlers({
   assert.deepStrictEqual(res.body, { propertyId: 'PV-1', inventoryStatus: 'INACTIVE' });
   assert.strictEqual(calls[2][1].auditRecord.action, 'PROPERTY_INVENTORY_STATUS_CHANGED');
 
-  const evidence = { id: 'e1', propertyId: 'PV-1', status: 'REVIEW_REQUIRED' };
+  const evidenceBody = { dimension: 'planning', observation: 'Layout record', source: 'PUBLIC_RECORD', status: 'REVIEW_REQUIRED' };
   res = response();
-  await handlers.appendEvidence({ params: { id: 'PV-1' }, body: { evidenceRecord: evidence } }, res);
+  await handlers.appendEvidence({ params: { id: 'PV-1' }, body: evidenceBody }, res);
   assert.strictEqual(res.statusCode, 201);
-  assert.deepStrictEqual(res.body, evidence);
-  assert.strictEqual(calls[3][1].auditRecord.entityId, 'e1');
+  assert.deepStrictEqual(res.body, { id: 'server-evidence-id', propertyId: 'PV-1', dimension: 'PLANNING', observation: 'Layout record', source: 'PUBLIC_RECORD' });
+  assert.strictEqual(calls[3][1].auditRecord.entityId, 'server-evidence-id');
+
+  let evidenceBuilderCalled = false;
+  const verifiedGate = createPropertyMutationHandlers({
+    propertyRecordService: { async createProperty() {}, async updateProperty() {} },
+    propertyCommandService: { async changeInventoryStatus() {} },
+    propertyEvidenceCommandService: { async appendEvidence() { throw new Error('must not write'); } },
+    buildProperty: () => property,
+    createAuditRecord: (action, entityId, details) => ({ id: 'x', action, entityId, details }),
+    publicPropertyView: row => row,
+    buildEvidence() { evidenceBuilderCalled = true; return {}; },
+    isUnattestedVerifiedWrite(status) { return status === 'VERIFIED'; }
+  });
+  res = response();
+  await verifiedGate.appendEvidence({ params: { id: 'p1' }, body: { status: 'VERIFIED' } }, res);
+  assert.strictEqual(res.statusCode, 403);
+  assert.strictEqual(res.body.code, 'REVIEWER_ATTESTATION_REQUIRED');
+  assert.strictEqual(evidenceBuilderCalled, false);
 
   const failing = createPropertyMutationHandlers({
     propertyRecordService: {
@@ -76,7 +95,9 @@ const handlers = createPropertyMutationHandlers({
     propertyEvidenceCommandService: { async appendEvidence() {} },
     buildProperty: () => property,
     createAuditRecord: (action, entityId, details) => ({ id: 'x', action, entityId, details }),
-    publicPropertyView: row => row
+    publicPropertyView: row => row,
+    buildEvidence: (propertyId, body) => ({ id: 'e', propertyId, ...body }),
+    isUnattestedVerifiedWrite: () => false
   });
   res = response();
   await failing.create({ body: {} }, res);
