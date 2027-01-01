@@ -10,10 +10,13 @@ function validateProductionReviewConfig({
   sourceRegistry = [],
   trustedSourcePolicies = [],
   reviewers = [],
-  policyVersion
+  policyVersion,
+  now = new Date()
 } = {}) {
   const errors = [];
   const warnings = [];
+  const nowMs = now instanceof Date ? now.getTime() : Date.parse(now);
+  if (!Number.isFinite(nowMs)) errors.push('VALIDATION_TIME_INVALID');
 
   if (!Array.isArray(sourceRegistry)) errors.push('SOURCE_REGISTRY_MUST_BE_ARRAY');
   if (!Array.isArray(trustedSourcePolicies)) errors.push('SOURCE_POLICIES_MUST_BE_ARRAY');
@@ -105,6 +108,10 @@ function validateProductionReviewConfig({
       continue;
     }
     if (reviewer.status === 'ACTIVE') {
+      if (nowMs < Date.parse(reviewer.validFrom) || nowMs > Date.parse(reviewer.validUntil)) {
+        errors.push('ACTIVE_REVIEWER_KEY_OUTSIDE_VALIDITY_WINDOW:' + identity);
+        continue;
+      }
       if (reviewer.enabled !== true || reviewer.revokedAt || reviewer.revokedBy || reviewer.revocationReason) {
         errors.push('ACTIVE_REVIEWER_KEY_STATE_INVALID:' + identity);
         continue;

@@ -23,7 +23,7 @@ function fixture() {
       enabled: true,
       status: 'ACTIVE',
       validFrom: '2026-01-01T00:00:00.000Z',
-      validUntil: '2027-01-01T00:00:00.000Z',
+      validUntil: '2028-01-01T00:00:00.000Z',
       publicKeyPem: publicKey.export({ type: 'spki', format: 'pem' })
     }],
     policyVersion: 'test-policy-v1'
@@ -31,24 +31,29 @@ function fixture() {
 }
 
 const valid = fixture();
+const validationTime = new Date('2027-01-01T00:00:00.000Z');
+const validate = config => validateProductionReviewConfig({ ...config, now: validationTime });
 const checks = [
-  ['valid synthetic production config passes', validateProductionReviewConfig(valid).valid === true],
-  ['missing policy version fails closed', validateProductionReviewConfig({ ...valid, policyVersion: '' }).valid === false],
-  ['disabled source policy fails closed', validateProductionReviewConfig({ ...valid, trustedSourcePolicies: [{ ...valid.trustedSourcePolicies[0], enabled: false }] }).valid === false],
-  ['unallowlisted origin fails closed', validateProductionReviewConfig({ ...valid, trustedSourcePolicies: [{ ...valid.trustedSourcePolicies[0], allowedOrigins: [] }] }).valid === false],
-  ['HTTP source fails closed', validateProductionReviewConfig({ ...valid, sourceRegistry: [{ ...valid.sourceRegistry[0], baseUrl: 'http://records.example.gov' }] }).valid === false],
-  ['unknown source policy fails closed', validateProductionReviewConfig({ ...valid, trustedSourcePolicies: [{ ...valid.trustedSourcePolicies[0], sourceKey: 'UNKNOWN' }] }).valid === false],
-  ['private key material is rejected', validateProductionReviewConfig({ ...valid, reviewers: [{ ...valid.reviewers[0], publicKeyPem: '-----BEGIN PRIVATE KEY-----\nnot-a-key\n-----END PRIVATE KEY-----' }] }).valid === false],
+  ['valid synthetic production config passes', validate(valid).valid === true],
+  ['missing policy version fails closed', validate({ ...valid, policyVersion: '' }).valid === false],
+  ['disabled source policy fails closed', validate({ ...valid, trustedSourcePolicies: [{ ...valid.trustedSourcePolicies[0], enabled: false }] }).valid === false],
+  ['unallowlisted origin fails closed', validate({ ...valid, trustedSourcePolicies: [{ ...valid.trustedSourcePolicies[0], allowedOrigins: [] }] }).valid === false],
+  ['HTTP source fails closed', validate({ ...valid, sourceRegistry: [{ ...valid.sourceRegistry[0], baseUrl: 'http://records.example.gov' }] }).valid === false],
+  ['unknown source policy fails closed', validate({ ...valid, trustedSourcePolicies: [{ ...valid.trustedSourcePolicies[0], sourceKey: 'UNKNOWN' }] }).valid === false],
+  ['private key material is rejected', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], publicKeyPem: '-----BEGIN PRIVATE KEY-----\nnot-a-key\n-----END PRIVATE KEY-----' }] }).valid === false],
   ['non-Ed25519 key is rejected', (() => {
     const { publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
-    return validateProductionReviewConfig({ ...valid, reviewers: [{ ...valid.reviewers[0], publicKeyPem: publicKey.export({ type: 'spki', format: 'pem' }) }] }).valid === false;
+    return validate({ ...valid, reviewers: [{ ...valid.reviewers[0], publicKeyPem: publicKey.export({ type: 'spki', format: 'pem' }) }] }).valid === false;
   })()],
-  ['disabled reviewer does not count as active', validateProductionReviewConfig({ ...valid, reviewers: [{ ...valid.reviewers[0], enabled: false }] }).valid === false],
-  ['revoked key requires complete revocation metadata', validateProductionReviewConfig({ ...valid, reviewers: [{ ...valid.reviewers[0], status: 'REVOKED', enabled: false }] }).valid === false],
-  ['revoked key with metadata is retained but not active', validateProductionReviewConfig({ ...valid, reviewers: [{ ...valid.reviewers[0], status: 'REVOKED', enabled: false, revokedAt: '2026-12-27T08:00:00.000Z', revokedBy: 'security-admin-1', revocationReason: 'KEY_COMPROMISE' }] }).valid === false],
-  ['unknown key status fails closed', validateProductionReviewConfig({ ...valid, reviewers: [{ ...valid.reviewers[0], status: 'UNKNOWN' }] }).valid === false],
-  ['invalid key validity interval fails closed', validateProductionReviewConfig({ ...valid, reviewers: [{ ...valid.reviewers[0], validUntil: '2025-01-01T00:00:00.000Z' }] }).valid === false],
-  ['duplicate source policies fail closed', validateProductionReviewConfig({ ...valid, trustedSourcePolicies: [...valid.trustedSourcePolicies, valid.trustedSourcePolicies[0]] }).valid === false]
+  ['disabled reviewer does not count as active', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], enabled: false }] }).valid === false],
+  ['revoked key requires complete revocation metadata', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], status: 'REVOKED', enabled: false }] }).valid === false],
+  ['revoked key with metadata is retained but not active', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], status: 'REVOKED', enabled: false, revokedAt: '2026-12-27T08:00:00.000Z', revokedBy: 'security-admin-1', revocationReason: 'KEY_COMPROMISE' }] }).valid === false],
+  ['unknown key status fails closed', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], status: 'UNKNOWN' }] }).valid === false],
+  ['invalid key validity interval fails closed', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], validUntil: '2025-01-01T00:00:00.000Z' }] }).valid === false],
+  ['future-valid ACTIVE key fails readiness', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], validFrom: '2028-01-01T00:00:00.000Z' }] }).valid === false],
+  ['expired ACTIVE key fails readiness', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], validUntil: '2026-12-31T23:59:59.999Z' }] }).valid === false],
+  ['invalid validation clock fails closed', validateProductionReviewConfig({ ...valid, now: 'not-a-date' }).valid === false],
+  ['duplicate source policies fail closed', validate({ ...valid, trustedSourcePolicies: [...valid.trustedSourcePolicies, valid.trustedSourcePolicies[0]] }).valid === false]
 ];
 
 for (const [name, passed] of checks) {
