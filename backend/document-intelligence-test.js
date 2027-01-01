@@ -13,6 +13,7 @@ const cases = [
   ['enforces 10 MB maximum', MAX_FILE_BYTES === 10 * 1024 * 1024]
 ];
 const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+const analysisRouter = fs.readFileSync(path.join(__dirname, 'document-intelligence.js'), 'utf8');
 cases.push(
   ['document route is mounted behind the global API security guard',
     server.indexOf('app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));') < server.indexOf("app.use('/api', createDocumentAnalysisRouter({ isAuthorized: leadAdminAuthorized }))")],
