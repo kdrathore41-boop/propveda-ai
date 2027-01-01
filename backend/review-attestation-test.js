@@ -11,7 +11,7 @@ function run() {
   const policyVersion = 'narmada-x-review-v1';
   const reviewer = {
     reviewerId: 'owner-reviewer-001', keyId: 'owner-key-001', publicKeyPem, enabled: true,
-    status: 'ACTIVE', validFrom: '2026-01-01T00:00:00.000Z', validUntil: '2027-01-01T00:00:00.000Z'
+    status: 'ACTIVE', validFrom: '2026-01-01T00:00:00.000Z', validUntil: '2028-01-01T00:00:00.000Z'
   };
   const evidence = {
     sourceKey: 'MP_LGD_DIRECTORY',
