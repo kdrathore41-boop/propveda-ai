@@ -74,7 +74,7 @@ app.use((req,res,next)=>{
 app.use(express.json({ limit: '1mb', verify: (req, res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
 const { createApiSecurityGuard } = require('./api-security');
 app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));
-app.use('/api', createDocumentAnalysisRouter());
+app.use('/api', createDocumentAnalysisRouter({ isAuthorized: leadAdminAuthorized }));
 app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter({ eventStore: new SupabaseLeadStore(), onLeadReady: createWhatsAppLeadFromIntake, onOptOut: withdrawWhatsAppConsent }));
 app.use('/api/legal-intelligence', legalIntelligenceRouter);
 app.use('/api/narmada-x/reviewer-keys', createReviewerKeyAdminRouter({ keyStore: new SupabaseReviewerKeyStore() }));
@@ -874,6 +874,8 @@ app.get('/api/properties/:id/assessment', (req, res) => { const a = assessment(r
 
 app.get('/api/properties/:id/documents', (req,res) => res.json(read('documents').filter(d => d.propertyId === req.params.id)));
 app.post('/api/properties/:id/documents', (req,res) => {
+  // Keep authorization at the data-writing handler as well as the global API guard.
+  if(!leadAdminAuthorized(req)) return res.status(String(process.env.LEAD_ADMIN_TOKEN || '').trim() ? 401 : 503).json({error:String(process.env.LEAD_ADMIN_TOKEN || '').trim() ? 'Admin authorization required.' : 'Document storage is disabled until LEAD_ADMIN_TOKEN is configured.'});
   const p=read('properties').find(x=>x.id===req.params.id); if(!p) return res.status(404).json({error:'Property not found'});
   const b=req.body||{}, name=String(b.name||'').trim(), documentText=String(b.text||'').trim();
   if(!name||!documentText) return res.status(400).json({error:'name and text are required'});
@@ -1272,7 +1274,11 @@ async function startServer() {
   }
   app.listen(PORT, () => console.log(`PropVeda AI MVP running on ${PORT}`));
 }
-startServer().catch(error => {
-  console.error('PropVeda startup failed:', error.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  startServer().catch(error => {
+    console.error('PropVeda startup failed:', error.message);
+    process.exit(1);
+  });
+}
+
+module.exports = { app };
