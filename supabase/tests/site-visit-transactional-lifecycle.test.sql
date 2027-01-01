@@ -1,5 +1,5 @@
 -- Disposable PostgreSQL integration checks for the transactional site-visit RPC.
-BEGIN;
+-- CI runs this against a fresh, throwaway PostgreSQL database.
 
 CREATE TABLE public.lead_submissions (
   lead_id text PRIMARY KEY,
@@ -61,6 +61,27 @@ SELECT public.manage_site_visit(
   'request-1'
 );
 
+DO $
+DECLARE
+  v_result jsonb;
+BEGIN
+  v_result := public.manage_site_visit(
+    'SCHEDULE','lead-1',NULL,
+    jsonb_build_object(
+      'visitId','visit-1','project','Disposable integration test',
+      'scheduledAt',now()::text,'createdAt',now()::text,'updatedAt',now()::text
+    ),
+    NULL,'request-1'
+  );
+  IF coalesce((v_result->>'duplicate')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'same-key retry was not identified as a duplicate';
+  END IF;
+  IF (SELECT count(*) FROM public.site_visits WHERE request_key='request-1') <> 1 THEN
+    RAISE EXCEPTION 'same-key retry created more than one site visit';
+  END IF;
+END;
+$;
+
 CREATE FUNCTION public.reject_site_visit_update_event()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -104,4 +125,48 @@ BEGIN
 END;
 $$;
 
-ROLLBACK;
+
+DROP TRIGGER reject_site_visit_update_event ON public.site_visit_events;
+DROP FUNCTION public.reject_site_visit_update_event();
+
+-- Two visits may be active for one lead. Closing only one must not restore
+-- the lead status; closing the final active visit must restore the original.
+SELECT public.manage_site_visit(
+  'SCHEDULE','lead-1',NULL,
+  jsonb_build_object(
+    'visitId','visit-2','project','Second disposable visit',
+    'scheduledAt',now()::text,'createdAt',now()::text,'updatedAt',now()::text
+  ),
+  NULL,'request-2'
+);
+
+SELECT public.manage_site_visit(
+  'UPDATE','lead-1','visit-1',NULL,jsonb_build_object('status','COMPLETED'),NULL
+);
+
+DO $
+BEGIN
+  IF (SELECT payload->>'status' FROM public.lead_submissions WHERE lead_id='lead-1') <> 'VISIT_SCHEDULED' THEN
+    RAISE EXCEPTION 'closing one of multiple active visits changed the lead status';
+  END IF;
+  IF (SELECT count(*) FROM public.site_visits WHERE lead_id='lead-1' AND status IN ('SCHEDULED','CONFIRMED')) <> 1 THEN
+    RAISE EXCEPTION 'expected exactly one active visit after closing the first';
+  END IF;
+END;
+$;
+
+SELECT public.manage_site_visit(
+  'UPDATE','lead-1','visit-2',NULL,jsonb_build_object('status','CANCELLED'),NULL
+);
+
+DO $
+BEGIN
+  IF (SELECT payload->>'status' FROM public.lead_submissions WHERE lead_id='lead-1') <> 'QUALIFIED' THEN
+    RAISE EXCEPTION 'closing the final active visit did not restore the original lead status';
+  END IF;
+  IF (SELECT count(*) FROM public.site_visits WHERE lead_id='lead-1' AND status IN ('SCHEDULED','CONFIRMED')) <> 0 THEN
+    RAISE EXCEPTION 'active visit remained after closing the final visit';
+  END IF;
+END;
+$;
+
