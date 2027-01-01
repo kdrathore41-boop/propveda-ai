@@ -57,11 +57,14 @@ jobs:
             supabase/migrations/202612280002_narmada_x_reviewer_key_registration.sql \
             supabase/migrations/202612280003_narmada_x_reviewer_key_rotation.sql \
             supabase/migrations/202612280004_narmada_x_reviewer_key_bootstrap.sql \
+            supabase/migrations/202612280005_narmada_x_audit_events.sql \
             supabase/migrations/202612280006_narmada_x_reviewer_rpc_hmac_proof.sql
           do
             echo "Applying disposable CI migration: $migration"
             psql -v ON_ERROR_STOP=1 -f "$migration"
           done
+      - name: Verify durable audit table ACLs and append-only behavior
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-audit-events-security.integration.sql
       - name: Run real PostgreSQL HMAC integration tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-reviewer-rpc-hmac-postgres.integration.sql
       - name: Run SQL and Node proof-frame parity query
