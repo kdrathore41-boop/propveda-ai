@@ -1271,7 +1271,11 @@ async function startServer() {
   }
   app.listen(PORT, () => console.log(`PropVeda AI MVP running on ${PORT}`));
 }
-startServer().catch(error => {
-  console.error('PropVeda startup failed:', error.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  startServer().catch(error => {
+    console.error('PropVeda startup failed:', error.message);
+    process.exit(1);
+  });
+}
+
+module.exports = { app };
