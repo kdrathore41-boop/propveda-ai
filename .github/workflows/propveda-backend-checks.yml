@@ -7,8 +7,10 @@ on:
   pull_request:
     branches:
       - main
+      - security/document-upload-admin-auth
     paths:
       - "backend/**"
+      - "frontend/**"
       - ".github/workflows/propveda-backend-checks.yml"
   workflow_dispatch:
 
