@@ -61,7 +61,7 @@ SELECT public.manage_site_visit(
   'request-1'
 );
 
-DO $
+DO $$
 DECLARE
   v_result jsonb;
 BEGIN
@@ -80,7 +80,7 @@ BEGIN
     RAISE EXCEPTION 'same-key retry created more than one site visit';
   END IF;
 END;
-$;
+$$;
 
 CREATE FUNCTION public.reject_site_visit_update_event()
 RETURNS trigger
@@ -144,7 +144,7 @@ SELECT public.manage_site_visit(
   'UPDATE','lead-1','visit-1',NULL,jsonb_build_object('status','COMPLETED'),NULL
 );
 
-DO $
+DO $$
 BEGIN
   IF (SELECT payload->>'status' FROM public.lead_submissions WHERE lead_id='lead-1') <> 'VISIT_SCHEDULED' THEN
     RAISE EXCEPTION 'closing one of multiple active visits changed the lead status';
@@ -153,13 +153,13 @@ BEGIN
     RAISE EXCEPTION 'expected exactly one active visit after closing the first';
   END IF;
 END;
-$;
+$$;
 
 SELECT public.manage_site_visit(
   'UPDATE','lead-1','visit-2',NULL,jsonb_build_object('status','CANCELLED'),NULL
 );
 
-DO $
+DO $$
 BEGIN
   IF (SELECT payload->>'status' FROM public.lead_submissions WHERE lead_id='lead-1') <> 'QUALIFIED' THEN
     RAISE EXCEPTION 'closing the final active visit did not restore the original lead status';
@@ -168,5 +168,5 @@ BEGIN
     RAISE EXCEPTION 'active visit remained after closing the final visit';
   END IF;
 END;
-$;
+$$;
 
