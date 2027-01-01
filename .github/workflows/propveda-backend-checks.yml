@@ -9,6 +9,7 @@ on:
       - main
     paths:
       - "backend/**"
+      - "frontend/**"
       - ".github/workflows/propveda-backend-checks.yml"
   workflow_dispatch:
 
