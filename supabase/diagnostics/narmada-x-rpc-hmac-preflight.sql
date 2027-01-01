@@ -60,6 +60,11 @@ select
  coalesce((select overload_count=1 from public_rpc_counts where proname='revoke_narmada_x_reviewer_key'),false) as exactly_one_revoke_rpc_overload,
  (to_regprocedure('public.bootstrap_narmada_x_first_reviewer(text,text,text,timestamp with time zone,timestamp with time zone,text,uuid)') is not null
   and not has_function_privilege('service_role',to_regprocedure('public.bootstrap_narmada_x_first_reviewer(text,text,text,timestamp with time zone,timestamp with time zone,text,uuid)'),'EXECUTE')) as service_role_cannot_bootstrap_first_reviewer,
+ (to_regprocedure('public.operator_set_narmada_x_reviewer_capabilities(text,text,boolean,boolean,text,uuid)') is not null
+  and has_function_privilege('postgres',to_regprocedure('public.operator_set_narmada_x_reviewer_capabilities(text,text,boolean,boolean,text,uuid)'),'EXECUTE')
+  and not has_function_privilege('service_role',to_regprocedure('public.operator_set_narmada_x_reviewer_capabilities(text,text,boolean,boolean,text,uuid)'),'EXECUTE')
+  and not has_function_privilege('anon',to_regprocedure('public.operator_set_narmada_x_reviewer_capabilities(text,text,boolean,boolean,text,uuid)'),'EXECUTE')
+  and not has_function_privilege('authenticated',to_regprocedure('public.operator_set_narmada_x_reviewer_capabilities(text,text,boolean,boolean,text,uuid)'),'EXECUTE')) as owner_only_operator_capability_rpc,
  (to_regclass('public.narmada_x_reviewer_keys') is not null and not has_table_privilege('service_role',to_regclass('public.narmada_x_reviewer_keys'),'INSERT')
   and not has_table_privilege('service_role',to_regclass('public.narmada_x_reviewer_keys'),'UPDATE')
   and not has_table_privilege('service_role',to_regclass('public.narmada_x_reviewer_keys'),'DELETE')) as service_role_cannot_directly_mutate_reviewer_keys,

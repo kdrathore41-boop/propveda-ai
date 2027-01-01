@@ -45,3 +45,19 @@ The same 32-byte HMAC key must be present in the trusted application runtime and
 - all RPC state and event writes roll back if proof verification fails.
 
 No key is bootstrapped by migrations. Do not apply the migration or provision a live key without separate approval.
+
+
+## Owner-only reviewer capability grants (2026-12-29)
+
+The ordinary signed reviewer-registration API must never grant `canRegisterKeys=true`. The Node verifier and store reject that request, and the database HMAC-protected registration RPC independently rejects it. A registrar may grant `canRevokeKeys=true` only when the active registering key already has `can_revoke_keys=true`.
+
+After migration 006 is applied and its live grants are verified, the only supported elevation path is the SQL-operator-only function:
+
+`public.operator_set_narmada_x_reviewer_capabilities(reviewer_id, key_id, can_revoke_keys, can_register_keys, reason, event_id)`
+
+It is SECURITY INVOKER, checks `current_user = 'postgres'`, and EXECUTE is granted only to `postgres`; it is explicitly revoked from PUBLIC, anon, authenticated, and service_role. It updates the active reviewer key and appends a `KEY_CAPABILITIES_CHANGED` lifecycle event in the same transaction. Use this only from the authenticated Supabase SQL Editor/operator session, never through PostgREST or the application API.
+
+The migration remains unapplied until separately authorized. The read-only preflight now reports `owner_only_operator_capability_rpc`; require that check to be true before relying on the owner-only boundary. CI/static assertions do not replace live role/grant verification.
+
+
+**Identity limitation:** this is an operator-role gate (`current_user = 'postgres'`), not a cryptographic binding to one named human ChatGPT/GitHub user. Anyone who has project-level SQL Editor/database-owner access may be able to act as the operator. Before using it, verify the Supabase project membership and restrict SQL Editor access to the intended owner/operator. The live role mapping has not yet been verified.
