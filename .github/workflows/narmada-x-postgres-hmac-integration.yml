@@ -1,0 +1,83 @@
+name: Narmada X PostgreSQL HMAC Integration
+
+on:
+  push:
+    branches:
+      - test/narmada-x-postgres-hmac-integration
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reviewer-rpc-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: narmada_x_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d narmada_x_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: narmada_x_ci
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+      - name: Verify disposable PostgreSQL service
+        run: psql -v ON_ERROR_STOP=1 -c "select version();"
+      - name: Create isolated Supabase-compatible API roles
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          do $roles$
+          begin
+            if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+            if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+            if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
+          end
+          $roles$;
+          SQL
+      - name: Apply reviewer lifecycle migrations to disposable database only
+        run: |
+          set -euo pipefail
+          for migration in \
+            supabase/migrations/202612280001_narmada_x_reviewer_key_lifecycle.sql \
+            supabase/migrations/202612280002_narmada_x_reviewer_key_registration.sql \
+            supabase/migrations/202612280003_narmada_x_reviewer_key_rotation.sql \
+            supabase/migrations/202612280004_narmada_x_reviewer_key_bootstrap.sql \
+            supabase/migrations/202612280005_narmada_x_audit_events.sql \
+            supabase/migrations/202612280006_narmada_x_reviewer_rpc_hmac_proof.sql
+          do
+            echo "Applying disposable CI migration: $migration"
+            psql -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Verify durable audit table ACLs and append-only behavior
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-audit-events-security.integration.sql
+      - name: Run real PostgreSQL HMAC integration tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-reviewer-rpc-hmac-postgres.integration.sql
+      - name: Run SQL and Node proof-frame parity query
+        run: |
+          psql -At -F '|' -v ON_ERROR_STOP=1 -f supabase/diagnostics/narmada-x-rpc-proof-frame-helper-parity.sql | tee /tmp/frame-parity.log
+          test "$(awk -F'|' '$4 == "t" { n++ } END { print n+0 }' /tmp/frame-parity.log)" -eq 3
+      - name: Reject direct unsigned service-role RPC calls
+        run: psql -v ON_ERROR_STOP=1 -f supabase/diagnostics/narmada-x-reviewer-rpc-hmac-direct-call-negative.sql
+      - name: Reject altered register and rotate arguments without writes
+        run: psql -v ON_ERROR_STOP=1 -f supabase/diagnostics/narmada-x-reviewer-rpc-hmac-register-rotate-negative.sql
+      - name: Reject invalid, stale, future, replayed, retired and unknown proofs
+        run: psql -v ON_ERROR_STOP=1 -f supabase/diagnostics/narmada-x-reviewer-rpc-hmac-negative-cases.sql
+      - name: Verify non-superuser definer ownership and private proof boundaries
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-reviewer-rpc-hmac-owner-security.integration.sql
+      - name: Verify RLS event-trigger and ACL security semantics in disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/narmada-x-rls-acl-event-trigger-security.integration.sql
