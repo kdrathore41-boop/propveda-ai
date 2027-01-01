@@ -52,7 +52,7 @@ const required=[
 ['document API enforces text and metadata length limits',server.includes('documentText.length>200000')&&server.includes('reference.length>500')],
 ['document API rejects unsupported types and fixes review status',server.includes('if(!DOC_TYPES.includes(type))')&&server.includes("status:'REVIEW_REQUIRED'")],
 ['document API stores source and reference metadata',server.includes('text:documentText,source,reference,clauses:detectClauses(documentText)')],
-['document UI explains clause flags are not legal verification',front.includes('automated clause flags are not legal verification')&&front.includes('PDF/file upload is not available')],
+['document UI explains clause flags are not legal verification and transient upload retention',front.includes('Automated clause flags are not legal verification')&&front.includes('does not retain the original file')&&front.includes('only the text and metadata are stored as REVIEW_REQUIRED')],
 ['admin property creation form is present and submits to property API',front.includes('id="propertyCreatePanel"')&&front.includes("j('/api/properties',{method:'POST'")&&front.includes('createManagedProperty(event)')],
 ['property creation form is disabled until admin unlock',front.includes('id="newPropertyButton" disabled')&&front.includes('addButton.disabled=!adminToken')],
 ['property creation clearly labels records as unverified inventory',front.includes('ACTIVE INVENTORY, never VERIFIED')&&front.includes('title, ownership, approvals')],
