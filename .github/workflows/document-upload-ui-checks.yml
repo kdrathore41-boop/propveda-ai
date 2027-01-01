@@ -1,0 +1,22 @@
+name: Document Upload UI Checks
+
+on:
+  pull_request:
+    branches:
+      - security/document-upload-admin-auth
+    paths:
+      - "frontend/**"
+      - ".github/workflows/document-upload-ui-checks.yml"
+
+jobs:
+  document-upload-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run document upload UI regression checks
+        run: node frontend/document-upload-ui-test.js
