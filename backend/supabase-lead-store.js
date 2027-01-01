@@ -74,7 +74,7 @@ class SupabaseLeadStore {
       visitId: row.visit_id, leadId: row.lead_id, project: row.project,
       scheduledAt: row.scheduled_at, status: row.status,
       previousLeadStatus: row.previous_lead_status, assignedTo: row.assigned_to,
-      notes: row.notes, feedback: row.feedback,
+      notes: row.notes, feedback: row.feedback, requestKey: row.request_key || null,
       createdAt: row.created_at, updatedAt: row.updated_at
     }));
   }
@@ -87,7 +87,7 @@ class SupabaseLeadStore {
       visitId: row.visit_id, leadId: row.lead_id, project: row.project,
       scheduledAt: row.scheduled_at, status: row.status,
       previousLeadStatus: row.previous_lead_status, assignedTo: row.assigned_to,
-      notes: row.notes, feedback: row.feedback,
+      notes: row.notes, feedback: row.feedback, requestKey: row.request_key || null,
       createdAt: row.created_at, updatedAt: row.updated_at
     };
   }
@@ -101,13 +101,29 @@ class SupabaseLeadStore {
         scheduled_at: visit.scheduledAt, status: visit.status,
         previous_lead_status: visit.previousLeadStatus || 'QUALIFIED',
         assigned_to: visit.assignedTo || '', notes: visit.notes || '',
-        feedback: visit.feedback || '', created_at: visit.createdAt,
+        feedback: visit.feedback || '', request_key: visit.requestKey || null,
+        created_at: visit.createdAt,
         updated_at: visit.updatedAt || new Date().toISOString()
       })
     });
     return visit;
   }
 
+
+  async manageSiteVisit({ action, leadId, visitId = null, visit = null, patch = null, requestKey = null }) {
+    const result = await this.request('rpc/manage_site_visit', {
+      method: 'POST',
+      body: JSON.stringify({
+        p_action: action,
+        p_lead_id: leadId,
+        p_visit_id: visitId,
+        p_visit: visit,
+        p_patch: patch,
+        p_request_key: requestKey
+      })
+    });
+    return Array.isArray(result) ? result[0] : result;
+  }
 
   async getWhatsAppLeadIntake(senderId) {
     const rows = await this.request('whatsapp_lead_intakes?select=*&sender_id=eq.' + encodeURIComponent(senderId) + '&limit=1');
@@ -170,12 +186,94 @@ class SupabaseLeadStore {
     return Array.isArray(inserted) ? inserted.map(row => row.dedupe_key).filter(Boolean) : [];
   }
 
+  async listAllRows(tablePath, pageSize = 500) {
+    const rows = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const page = await this.request(tablePath + (tablePath.includes('?') ? '&' : '?') + 'limit=' + pageSize + '&offset=' + offset);
+      if (!Array.isArray(page)) throw new Error('Supabase paginated read returned an invalid response.');
+      rows.push(...page);
+      if (page.length < pageSize) return rows;
+    }
+  }
+
   async importLegacyIfEmpty(leads, visits) {
-    const existing = await this.request('lead_submissions?select=lead_id&limit=1');
-    if (existing.length) return { imported: false, reason: 'database_not_empty' };
-    for (const lead of leads) await this.saveLead(lead);
-    for (const visit of visits) await this.saveVisit(visit);
-    return { imported: Boolean(leads.length || visits.length), leads: leads.length, visits: visits.length };
+    // A durable marker prevents old local JSON from being re-imported after
+    // an operator intentionally removes records from Supabase. The marker is
+    // written only after every record has imported successfully.
+    const markerRows = await this.request('legacy_import_state?select=source&source=eq.local_json_leads_visits&limit=1');
+    if (markerRows.length) return { imported: false, leads: 0, visits: 0, reason: 'already_imported' };
+
+    // Import missing records individually. If startup is interrupted before
+    // the marker write, the next startup resumes from durable row identities.
+    const [existingLeadRows, existingVisitRows] = await Promise.all([
+      this.listAllRows('lead_submissions?select=lead_id'),
+      this.listAllRows('site_visits?select=visit_id,request_key')
+    ]);
+    const existingLeadIds = new Set(existingLeadRows.map(row => row.lead_id));
+    const existingVisitIds = new Set(existingVisitRows.map(row => row.visit_id));
+    const existingRequestKeys = new Map(
+      existingVisitRows.filter(row => row.request_key).map(row => [row.request_key, row.visit_id])
+    );
+    let importedLeads = 0;
+    let importedVisits = 0;
+
+    for (const lead of leads || []) {
+      if (!lead || !lead.leadId || existingLeadIds.has(lead.leadId)) continue;
+      await this.request('lead_submissions?on_conflict=lead_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: JSON.stringify({
+          lead_id: lead.leadId,
+          payload: lead,
+          created_at: lead.createdAt,
+          updated_at: lead.updatedAt || new Date().toISOString()
+        })
+      });
+      existingLeadIds.add(lead.leadId);
+      importedLeads++;
+    }
+
+    for (const visit of visits || []) {
+      if (!visit || !visit.visitId || existingVisitIds.has(visit.visitId)) continue;
+      const requestKey = visit.requestKey || null;
+      if (requestKey && existingRequestKeys.has(requestKey)) {
+        throw new Error('Legacy site visit request key is already assigned to a different visit; resolve the duplicate before import.');
+      }
+      await this.request('site_visits?on_conflict=visit_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: JSON.stringify({
+          visit_id: visit.visitId, lead_id: visit.leadId, project: visit.project,
+          scheduled_at: visit.scheduledAt, status: visit.status,
+          previous_lead_status: visit.previousLeadStatus || 'QUALIFIED',
+          assigned_to: visit.assignedTo || '', notes: visit.notes || '',
+          feedback: visit.feedback || '', request_key: requestKey,
+          created_at: visit.createdAt,
+          updated_at: visit.updatedAt || new Date().toISOString()
+        })
+      });
+      existingVisitIds.add(visit.visitId);
+      if (requestKey) existingRequestKeys.set(requestKey, visit.visitId);
+      importedVisits++;
+    }
+
+    // Do not mark an entirely empty first boot complete: legacy JSON may be
+    // mounted/populated on a later restart. Existing durable rows, however,
+    // are enough to establish that this source has already been reconciled.
+    if (existingLeadIds.size || existingVisitIds.size || (leads || []).length || (visits || []).length) {
+      await this.request('legacy_import_state?on_conflict=source', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        body: JSON.stringify({ source: 'local_json_leads_visits', completed_at: new Date().toISOString() })
+      });
+    }
+
+    return {
+      imported: Boolean(importedLeads || importedVisits),
+      leads: importedLeads,
+      visits: importedVisits,
+      reason: importedLeads || importedVisits ? 'missing_records_imported' : 'already_imported'
+    };
   }
 }
 

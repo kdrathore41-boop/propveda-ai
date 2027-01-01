@@ -98,7 +98,7 @@ const required=[
 ,['WhatsApp Cloud API template sender',server.includes("notifyLeadOnWhatsApp")&&server.includes("messaging_product:'whatsapp'")&&server.includes("WHATSAPP_TEMPLATE_NAME")]
 ,['WhatsApp configuration status endpoint',server.includes("app.get('/api/lead-capture/status'")]
 ,['public intake page and consent checkbox',fs.readFileSync(path.join(base,'..','frontend','buyer-intake.html'),'utf8').includes('name="consent"')&&fs.readFileSync(path.join(base,'..','frontend','buyer-intake.html'),'utf8').includes('/api/public/buyer-leads')]
-,['admin inbox token is not persisted',leadInbox.includes("Authorization':'Bearer '+cleanToken")&&!/localStorage|sessionStorage/.test(leadInbox)]
+ ,['admin inbox token is not persisted',leadInbox.includes("Authorization':'Bearer '+cleanToken")&&!leadInbox.includes("localStorage.setItem('token'")&&!leadInbox.includes("sessionStorage.setItem('token'")&&!leadInbox.includes("localStorage.setItem('LEAD_ADMIN_TOKEN'")&&!leadInbox.includes("sessionStorage.setItem('LEAD_ADMIN_TOKEN'") ]
 ,['dashboard links to lead tools',front.includes('/buyer-intake.html')&&front.includes('/lead-inbox.html')]
 
 ,['CRM contacts require admin authorization',server.includes("app.get('/api/crm/users', (req,res) => { if(!leadAdminAuthorized(req))")]

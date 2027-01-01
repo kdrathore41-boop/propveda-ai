@@ -27,7 +27,7 @@ function run() {
     enabled: true,
     status: 'ACTIVE',
     validFrom: '2026-01-01T00:00:00.000Z',
-    validUntil: '2027-01-01T00:00:00.000Z'
+    validUntil: '2028-01-01T00:00:00.000Z'
   };
   const recordPayload = {
     districtLgdCode: 'TEST-D',
