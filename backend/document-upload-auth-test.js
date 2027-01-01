@@ -12,6 +12,7 @@ async function postDocument(port, authorization) {
 
 (async () => {
   process.env.LEAD_ADMIN_TOKEN = 'configured-test-secret';
+  process.env.GEMINI_API_KEY = 'test-provider-key';
   let providerCalls = 0;
   const app = express();
   app.use('/api', createDocumentAnalysisRouter({
