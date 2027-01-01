@@ -16,6 +16,10 @@ const cases = [
  ['CORS preflight',run('OPTIONS','/api/properties',false).nextCalled],
  ['public buyer intake exception',run('POST','/api/public/buyer-leads',false).nextCalled],
  ['unauthorized property mutation blocked',!run('POST','/api/properties',false).nextCalled],
+ ['unauthorized document analysis upload blocked',!run('POST','/api/analyze-document',false).nextCalled],
+ ['authorized document analysis upload allowed',run('POST','/api/analyze-document',true).nextCalled],
+ ['unauthorized property document save blocked',!run('POST','/api/properties/p1/documents',false).nextCalled],
+ ['authorized property document save allowed',run('POST','/api/properties/p1/documents',true).nextCalled],
  ['unauthorized lead status mutation blocked',!run('PATCH','/api/lead-inbox/id',false).nextCalled],
  ['unauthorized site visit creation blocked',!run('POST','/api/lead-inbox/lead_1/site-visits',false).nextCalled],
  ['unauthorized site visit update blocked',!run('PATCH','/api/site-visits/visit_1',false).nextCalled],
@@ -77,6 +81,13 @@ cases.push(
   ['invalid admin token rejected with 401',invalidAdminToken.statusCode===401]
 );
 const serverSource = fs.readFileSync(path.join(__dirname,'server.js'),'utf8');
+cases.push(
+ ['document analysis router receives the Admin authorization callback',
+   serverSource.includes("createDocumentAnalysisRouter({ isAuthorized: leadAdminAuthorized })")],
+ ['document save route checks Admin authorization before reading or writing records',
+   serverSource.indexOf("app.post('/api/properties/:id/documents'") < serverSource.indexOf("if(!leadAdminAuthorized(req))", serverSource.indexOf("app.post('/api/properties/:id/documents'")) &&
+   serverSource.indexOf("if(!leadAdminAuthorized(req))", serverSource.indexOf("app.post('/api/properties/:id/documents'")) < serverSource.indexOf("const p=read('properties')", serverSource.indexOf("app.post('/api/properties/:id/documents'"))]
+);
 cases.push(['API security guard mounted at root to preserve full request path',
   serverSource.includes('app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));') &&
   !serverSource.includes("app.use('/api', createApiSecurityGuard")]);
