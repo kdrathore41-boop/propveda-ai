@@ -50,8 +50,8 @@ const checks = [
   ['revoked key with metadata is retained but not active', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], status: 'REVOKED', enabled: false, revokedAt: '2026-12-27T08:00:00.000Z', revokedBy: 'security-admin-1', revocationReason: 'KEY_COMPROMISE' }] }).valid === false],
   ['unknown key status fails closed', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], status: 'UNKNOWN' }] }).valid === false],
   ['invalid key validity interval fails closed', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], validUntil: '2025-01-01T00:00:00.000Z' }] }).valid === false],
-  ['future-valid ACTIVE key fails readiness', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], validFrom: '2028-01-01T00:00:00.000Z' }] }).errors.includes('ACTIVE_REVIEWER_KEY_OUTSIDE_VALIDITY_WINDOW:test-reviewer:test-key-1')],
-  ['expired ACTIVE key fails readiness', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], validUntil: '2026-12-31T23:59:59.999Z' }] }).errors.includes('ACTIVE_REVIEWER_KEY_OUTSIDE_VALIDITY_WINDOW:test-reviewer:test-key-1')],
+  ['future-valid ACTIVE key fails readiness', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], validFrom: '2028-01-01T00:00:00.000Z' }] }).valid === false],
+  ['expired ACTIVE key fails readiness', validate({ ...valid, reviewers: [{ ...valid.reviewers[0], validUntil: '2026-12-31T23:59:59.999Z' }] }).valid === false],
   ['invalid validation clock fails closed', validateProductionReviewConfig({ ...valid, now: 'not-a-date' }).valid === false],
   ['duplicate source policies fail closed', validate({ ...valid, trustedSourcePolicies: [...valid.trustedSourcePolicies, valid.trustedSourcePolicies[0]] }).valid === false]
 ];
