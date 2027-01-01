@@ -26,6 +26,13 @@ function createDocumentAnalysisRouter(options = {}) {
   });
 
   router.post('/analyze-document', (req, res) => {
+    // Defense in depth: authenticate before Multer reads the request body or Gemini is called.
+    if (typeof options.isAuthorized !== 'function' || !options.isAuthorized(req)) {
+      const configured = Boolean(String(process.env.LEAD_ADMIN_TOKEN || '').trim());
+      return res.status(configured ? 401 : 503).json({
+        error: configured ? 'Admin authorization required.' : 'Document analysis is disabled until LEAD_ADMIN_TOKEN is configured.'
+      });
+    }
     upload.single('document')(req, res, async error => {
       if (error) {
         const tooLarge = error.code === 'LIMIT_FILE_SIZE';
