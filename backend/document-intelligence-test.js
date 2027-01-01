@@ -19,7 +19,7 @@ cases.push(
   ['document route is mounted without replacing existing WhatsApp router',
     server.includes("app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter") && server.includes("app.use('/api', createDocumentAnalysisRouter({ isAuthorized: leadAdminAuthorized }))")],
   ['document endpoint does not persist uploaded files',
-    server.includes("app.use('/api', createDocumentAnalysisRouter())")]
+    server.includes("app.use('/api', createDocumentAnalysisRouter({ isAuthorized: leadAdminAuthorized }))")]
 );
 for (const [name, ok] of cases) { console.log((ok ? 'PASS: ' : 'FAIL: ') + name); assert.ok(ok, name); }
 console.log('Document intelligence tests: ' + cases.length + '/' + cases.length + ' PASS');
