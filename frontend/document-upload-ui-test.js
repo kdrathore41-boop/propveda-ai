@@ -20,7 +20,7 @@ assert.match(upload, /result\.verification!=='NOT_VERIFIED'/, 'upload must refus
 assert.match(upload, /result\.retention!=='NOT_STORED_BY_THIS_ENDPOINT'/, 'upload must confirm transient-only retention');
 assert.match(upload, /managedDocumentText.*\.value=result\.extractedText/s, 'extracted text must populate the review field');
 assert.match(form, /Save Extracted Text as Review-Required Record/, 'saving must be an explicit separate user action');
-assert.match(form, /original file is not retained/i, 'UI must disclose original-file non-retention');
+assert.match(form, /does not retain the original file/i, 'UI must disclose original-file non-retention');
 assert.match(form, /only the text and metadata are stored as REVIEW_REQUIRED/i, 'UI must distinguish text persistence from original-file storage');
 
 console.log('Document upload UI static checks: 10/10 PASS');
