@@ -15,9 +15,9 @@ const cases = [
 const server = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
 cases.push(
   ['document route is mounted behind the global API security guard',
-    server.indexOf('app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));') < server.indexOf("app.use('/api', createDocumentAnalysisRouter())")],
+    server.indexOf('app.use(createApiSecurityGuard({ isAuthorized: leadAdminAuthorized }));') < server.indexOf("app.use('/api', createDocumentAnalysisRouter({ isAuthorized: leadAdminAuthorized }))")],
   ['document route is mounted without replacing existing WhatsApp router',
-    server.includes("app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter") && server.includes("app.use('/api', createDocumentAnalysisRouter())")],
+    server.includes("app.use('/webhooks/whatsapp', createWhatsAppWebhookRouter") && server.includes("app.use('/api', createDocumentAnalysisRouter({ isAuthorized: leadAdminAuthorized }))")],
   ['document endpoint does not persist uploaded files',
     server.includes("app.use('/api', createDocumentAnalysisRouter())")]
 );
