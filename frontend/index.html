@@ -63,9 +63,10 @@
 <div><label>Document Type *</label><select id="managedDocumentType"><option>AGREEMENT</option><option>SALE_DEED</option><option>ALLOTMENT</option><option>RERA</option><option>TITLE_RECORD</option><option>APPROVAL</option><option>OTHER</option></select></div>
 <div><label>Source / Issuing Authority</label><input id="managedDocumentSource" maxlength="300" placeholder="Issuing authority / user provided"></div>
 <div><label>Reference / URL / Document No.</label><input id="managedDocumentReference" maxlength="500"></div>
-<div class="full"><label>Document Text *</label><textarea id="managedDocumentText" required rows="5" maxlength="200000" placeholder="Paste extracted text for clause screening"></textarea></div>
-<div class="full"><div class="mutedbox">Document text is stored for clause screening. Status will remain REVIEW_REQUIRED; automated clause flags are not legal verification. PDF/file upload is not available in this workflow.</div></div>
-<div class="full"><div class="row"><button type="submit">Save & Analyze Document</button><button type="button" class="secondary" onclick="closeDocumentEntry()">Cancel</button></div></div>
+<div class="full"><label>Upload Document (PDF, JPEG, PNG, WebP · max 10 MB)</label><input id="managedDocumentFile" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"><div class="row" style="margin-top:8px"><button type="button" class="secondary" onclick="analyzeManagedDocumentFile()">Upload & Extract Text</button></div></div>
+<div class="full"><label>Extracted / Document Text *</label><textarea id="managedDocumentText" required rows="5" maxlength="200000" placeholder="Upload a document to extract text, or paste text for clause screening"></textarea></div>
+<div class="full"><div class="mutedbox">Uploaded file is processed transiently for text extraction; this endpoint does not retain the original file. Extracted text is not saved until you click Save. If saved, only the text and metadata are stored as REVIEW_REQUIRED; extraction is NOT_VERIFIED and requires human review. Automated clause flags are not legal verification.</div></div>
+<div class="full"><div class="row"><button type="submit">Save Extracted Text as Review-Required Record</button><button type="button" class="secondary" onclick="closeDocumentEntry()">Cancel</button></div></div>
 </form><div id="documentEntryMessage" class="small" role="status" aria-live="polite"></div>
 <div id="managedDocumentList"></div></div><div id="evidenceEntryPanel" style="display:none;margin:14px 0;padding-top:12px;border-top:1px solid var(--line)">
 <h3 id="evidenceEntryTitle">Add Property Evidence</h3>
@@ -125,6 +126,27 @@ async function loadManagedDocuments(id){
  const box=document.getElementById('managedDocumentList');if(!adminToken){box.textContent='Admin unlock required.';return;}
  try{const rows=await j('/api/properties/'+encodeURIComponent(id)+'/documents');box.innerHTML='<h4>Stored Documents</h4>'+(rows||[]).map(d=>'<div class="riskrow"><div><b>'+esc(d.name)+'</b><div class="small">'+esc(d.type)+' · '+esc(d.source||'Source not stated')+' · '+esc(d.reference||'No reference')+'</div><div class="small">'+(d.clauses||[]).length+' clause flag(s)</div></div><span class="status warn">'+esc(d.status||'REVIEW_REQUIRED')+'</span></div>').join('')||'<div class="empty">No document records for this property.</div>';}
  catch(error){box.textContent='Could not load documents: '+error.message;}
+}
+async function analyzeManagedDocumentFile(){
+ if(!adminToken){document.getElementById('documentEntryMessage').textContent='Unlock Admin API Access first.';return;}
+ const file=document.getElementById('managedDocumentFile').files?.[0];
+ const msg=document.getElementById('documentEntryMessage');
+ if(!file){msg.textContent='पहले एक PDF, JPEG, PNG या WebP file चुनें.';return;}
+ if(file.size>10*1024*1024){msg.textContent='File 10 MB से बड़ी है. कृपया छोटी file चुनें.';return;}
+ const form=new FormData();form.append('document',file);
+ msg.textContent='File transiently process हो रही है; text extraction जारी है…';
+ try{
+  const response=await fetch('/api/analyze-document',{method:'POST',headers:{Authorization:'Bearer '+adminToken},body:form});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||'Document extraction failed');
+  if(result.verification!=='NOT_VERIFIED'||result.retention!=='NOT_STORED_BY_THIS_ENDPOINT')throw new Error('Unexpected analysis response; document was not accepted for saving.');
+  document.getElementById('managedDocumentText').value=result.extractedText||'';
+  const nameField=document.getElementById('managedDocumentName');
+  if(nameField&&!nameField.value.trim())nameField.value=file.name.slice(0,200);
+  const sourceField=document.getElementById('managedDocumentSource');
+  if(sourceField&&!sourceField.value.trim())sourceField.value='USER_UPLOADED_DOCUMENT · TRANSIENT ANALYSIS';
+  msg.textContent='Text extraction complete. Original file is not retained. Review the extracted text and metadata, then explicitly save it as REVIEW_REQUIRED.';
+ }catch(error){msg.textContent='Upload / extraction failed: '+error.message;}
 }
 async function savePropertyDocument(event){
  event.preventDefault();if(!adminToken)return;
